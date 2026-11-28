@@ -48,6 +48,9 @@ begin
     if v_existing.org_id<>v_org then
       raise exception 'audit_id_belongs_to_another_organization' using errcode='23505';
     end if;
+    update public.deeb_audit_logs
+       set actor_label=coalesce(actor_label,coalesce(nullif(v_log->>'actor',''),'مستخدم الجهاز'))
+     where id=v_id and org_id=v_org;
     return jsonb_build_object('ok',true,'duplicate',true,'audit_id',v_id);
   end if;
 
