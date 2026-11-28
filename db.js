@@ -640,9 +640,9 @@ window.DebooDB = (() => {
     await new Promise((resolve,reject)=>{
       const tx=d.transaction(names,"readwrite");
       const specs=[
-        ["audit_logs",input.audit_logs||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة"})],
-        ["approved_reports",input.approved_reports||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة"})],
-        ["handover_versions",input.handover_versions||[],row=>row],
+        ["audit_logs",input.audit_logs||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة",remote_synced_at:now()})],
+        ["approved_reports",input.approved_reports||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة",remote_synced_at:now()})],
+        ["handover_versions",input.handover_versions||[],row=>({...row,remote_synced_at:now()})],
         ["attachments",input.attachments||[],row=>({...row,name:row.name||row.file_name,type:row.type||row.mime_type,size:Number(row.size||row.size_bytes||0),upload_status:"uploaded"})]
       ];
       for(const [name,rows,map] of specs){
@@ -691,8 +691,8 @@ window.DebooDB = (() => {
     const activeMutations=outbox.filter(x=>x.status!=="superseded");
     const hasQueued=(entity,id)=>activeMutations.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
     return {
-      records:records.filter(x=>!hasQueued(x.entity_type,x.id)).length,
-      approved_reports:approved.filter(x=>!hasQueued("approved_reports",x.id)).length,
+      records:records.filter(x=>!x.server_revision&&!x.remote_synced_at&&!hasQueued(x.entity_type,x.id)).length,
+      approved_reports:approved.filter(x=>!x.remote_synced_at&&!hasQueued("approved_reports",x.id)).length,
       // Downloaded server attachments already have storage_path and must not be re-imported.
       attachments:attachments.filter(x=>!x.storage_path&&!hasQueued("attachments",x.id)).length,
       report_archives_local_only:archives.length,
@@ -713,6 +713,8 @@ window.DebooDB = (() => {
     const result={records:0,approved_reports:0,attachments:0,skipped:0,report_archives_local_only:(await getAll("report_archives")).length};
     records.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
     for(const row of records){
+      // Rows already received from the server are not part of the local legacy import.
+      if(row.server_revision||row.remote_synced_at){result.skipped++;continue;}
       if(hasQueued(row.entity_type,row.id)){
         result.skipped++;
         if(row.entity_type==="handovers"){
@@ -743,7 +745,7 @@ window.DebooDB = (() => {
       result.records++;
     }
     for(const item of approved){
-      if(hasQueued("approved_reports",item.id)){result.skipped++;continue;}
+      if(item.remote_synced_at||hasQueued("approved_reports",item.id)){result.skipped++;continue;}
       await enqueueSyncMutation({mutation_id:"legacy-approved-"+item.id,record_id:item.id,entity_type:"approved_reports",
         action:"approve",branch_id:item.snapshot?.branch_id||null,local_updated_at:item.created_at,
         snapshot:{approved_report:item,audit:latestAudit(item.id)}});
