@@ -387,12 +387,13 @@
         { method: "GET" }, session.access_token
       );
       if (!Array.isArray(profile) || !profile[0]?.is_active) throw new Error("حسابك غير مفعل داخل إدارة DEEB19.");
-      const currentTeam = await window.DebooDB.getTeamContext();
-      if (currentTeam.mode !== "team") {
-        const preview = await window.DebooDB.previewLocalTeamMigration();
-        if (preview.records || preview.approved_reports || preview.attachments) {
-          throw new Error("توجد بيانات محلية لم تُنقل بعد. اعرض معاينة النقل ثم نفّذ نقل البيانات المحلية قبل المزامنة الأولى.");
-        }
+      // Always enforce the legacy-data gate, including immediately after
+      // prepareLocalMigration() switches the local context to team mode.
+      // This prevents auto-sync/visibility events from pulling remote data
+      // before the local migration has queued every legacy item.
+      const preview = await window.DebooDB.previewLocalTeamMigration();
+      if (preview.records || preview.approved_reports || preview.attachments) {
+        throw new Error("توجد بيانات محلية لم تُنقل بعد. اعرض معاينة النقل ثم نفّذ نقل البيانات المحلية قبل المزامنة الأولى.");
       }
       const team = await window.DebooDB.setTeamContext({
         org_id: profile[0].org_id, user_id: user.id, display_name: profile[0].display_name
