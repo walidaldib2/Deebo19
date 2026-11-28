@@ -146,6 +146,12 @@
     await window.DebooDB.rebasePendingRecordMutations(mutation.record_id, result.server_revision || 1);
     return { synced: true };
   }
+  async function pushAuditLog(mutation, token) {
+    const result = await rpc("deeb_import_audit_log", { p_mutation: mutation }, token);
+    if (!result?.ok) throw new Error("لم يؤكد السيرفر نقل سجل المراجعة التاريخي.");
+    await window.DebooDB.markSyncMutationSynced(mutation.mutation_id, null);
+    return { synced: true, audit: true };
+  }
   async function pushApprovedReport(mutation, token) {
     const result = await rpc("deeb_apply_append_mutation", { p_mutation: mutation }, token);
     if (!result?.ok) throw new Error("لم يؤكد السيرفر اعتماد التقرير.");
@@ -231,6 +237,8 @@
           outcome = await pushApprovedReport(envelope, session.access_token);
         } else if (row.action === "attachment") {
           outcome = await pushAttachment(envelope, session.access_token);
+        } else if (row.action === "audit_import") {
+          outcome = await pushAuditLog(envelope, session.access_token);
         } else {
           throw new Error("نوع عملية المزامنة غير مدعوم: " + row.action);
         }
