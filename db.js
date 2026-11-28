@@ -773,11 +773,13 @@ window.DebooDB = (() => {
       // Server-origin attachments are already part of the team and are not legacy local uploads.
       if(item.storage_path||hasQueued("attachments",item.id)){result.skipped++;continue;}
       if(!item.blob)throw new Error("يوجد مرفق محلي بدون ملف فعلي: "+(item.name||item.id)+"؛ لم يكتمل النقل. لم نحذف أي بيانات.");
+      const audit=latestAudit(item.record_id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
       await enqueueSyncMutation({mutation_id:"legacy-attachment-"+item.id,record_id:item.id,entity_type:"attachments",
         action:"attachment",branch_id:records.find(x=>x.id===item.record_id)?.branch_id||null,
         local_updated_at:item.created_at,
         snapshot:{attachment:{id:item.id,record_id:item.record_id,name:item.name,type:item.type,size:item.size,created_at:item.created_at},
-          audit:latestAudit(item.record_id)}});
+          audit}});
       result.attachments++;
     }
     return result;
