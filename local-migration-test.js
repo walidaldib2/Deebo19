@@ -30,10 +30,17 @@ require("./db.js");
     id: "remote-attachment-1", record_id: roster.id, storage_path: "org/record/remote-attachment-1",
     file_name: "remote.txt", mime_type: "text/plain", size_bytes: 1
   }, new Blob(["x"], { type: "text/plain" }));
+  await db.applyRemoteSyncPage([{
+    id: "remote-record-1", entity_type: "daily_rosters", payload: { branch_id: "branch-1" },
+    branch_id: "branch-1", revision: 1, created_at: "2026-11-26T10:00:00.000Z"
+  }]);
+  await db.applyRemoteAuxData({ approved_reports: [{
+    id: "remote-approved-1", record_id: "remote-record-1", created_at: "2026-11-26T10:01:00.000Z"
+  }] });
 
   const before = await db.previewLocalTeamMigration();
-  assert.equal(before.records, 2);
-  assert.equal(before.approved_reports, 1);
+  assert.equal(before.records, 2, "Server-synced records must not be counted as local legacy records");
+  assert.equal(before.approved_reports, 1, "Server-synced approved reports must not be re-imported");
   assert.equal(before.attachments, 0, "Already-downloaded server attachments must not be treated as local legacy uploads");
   assert.equal(before.report_archives_local_only, 1);
 
@@ -43,8 +50,8 @@ require("./db.js");
     display_name: "مدير اختبار"
   });
   const migrated = await db.migrateLocalDataToTeam();
-  assert.equal(migrated.records, 2);
-  assert.equal(migrated.approved_reports, 1);
+  assert.equal(migrated.records, 2, "Only local legacy records should be queued");
+  assert.equal(migrated.approved_reports, 1, "Only local approved reports should be queued");
   assert.equal(migrated.attachments, 0, "Remote-origin attachments must not be re-enqueued for upload");
 
   const queue = await db.syncQueueForPush(100);
@@ -59,6 +66,8 @@ require("./db.js");
     "Migration must preserve the original local record");
   const after = await db.previewLocalTeamMigration();
   assert.equal(after.records, 0);
+  assert.equal((await db.getRecord("remote-record-1")).server_revision, 1,
+    "Server-synced records must remain intact and excluded from local migration");
   assert.equal(after.approved_reports, 0);
   assert.equal(after.attachments, 0);
   assert.equal(after.report_archives_local_only, 1);
