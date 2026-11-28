@@ -53,8 +53,8 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | tee apk-badging.txt
-          grep -F "package: name='com.deebo19.fieldops'" apk-badging.txt
-          grep -F "application-label:'DEEB19'" apk-badging.txt
+          grep -F "package: name='com.deebo19.fieldops.bikereporttest'" apk-badging.txt
+          grep -F "application-label:'DEEB19 تجربة 2'" apk-badging.txt
       - uses: actions/upload-artifact@v4
         with:
           name: DEEB19-Android-debug
