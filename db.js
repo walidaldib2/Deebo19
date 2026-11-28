@@ -761,7 +761,7 @@ window.DebooDB = (() => {
         local_updated_at:log.created_at,
         snapshot:{audit_log:{id:log.id,record_id:log.record_id||null,action:log.action,
           old_data:log.old_data||null,new_data:log.new_data||null,reason:log.reason||"",
-          actor:log.actor||"مستخدم الجهاز",created_at:log.created_at}});
+          actor:log.actor||"مستخدم الجهاز",created_at:log.created_at}}});
       result.audit_logs++;
     }
     for(const item of attachments){
