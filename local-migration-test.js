@@ -26,10 +26,15 @@ require("./db.js");
   });
   const approved = await db.approve({ title: "تقرير قديم", branch_id: "branch-1" });
   await db.archiveReport({ title: "أرشيف محلي", html: "<p>Report</p>", report_type: "daily" });
+  await db.saveRemoteAttachment({
+    id: "remote-attachment-1", record_id: roster.id, storage_path: "org/record/remote-attachment-1",
+    file_name: "remote.txt", mime_type: "text/plain", size_bytes: 1
+  }, new Blob(["x"], { type: "text/plain" }));
 
   const before = await db.previewLocalTeamMigration();
   assert.equal(before.records, 2);
   assert.equal(before.approved_reports, 1);
+  assert.equal(before.attachments, 0, "Already-downloaded server attachments must not be treated as local legacy uploads");
   assert.equal(before.report_archives_local_only, 1);
 
   await db.setTeamContext({
@@ -40,7 +45,7 @@ require("./db.js");
   const migrated = await db.migrateLocalDataToTeam();
   assert.equal(migrated.records, 2);
   assert.equal(migrated.approved_reports, 1);
-  assert.equal(migrated.attachments, 0);
+  assert.equal(migrated.attachments, 0, "Remote-origin attachments must not be re-enqueued for upload");
 
   const queue = await db.syncQueueForPush(100);
   assert.ok(queue.some(x => x.record_id === roster.id && x.action === "create"));
@@ -55,6 +60,7 @@ require("./db.js");
   const after = await db.previewLocalTeamMigration();
   assert.equal(after.records, 0);
   assert.equal(after.approved_reports, 0);
+  assert.equal(after.attachments, 0);
   assert.equal(after.report_archives_local_only, 1);
   console.log("DEEB local team migration tests passed");
 })().catch(error => {
