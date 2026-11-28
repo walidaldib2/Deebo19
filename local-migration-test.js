@@ -34,14 +34,21 @@ require("./db.js");
     id: "remote-record-1", entity_type: "daily_rosters", payload: { branch_id: "branch-1" },
     branch_id: "branch-1", revision: 1, created_at: "2026-11-26T10:00:00.000Z"
   }]);
-  await db.applyRemoteAuxData({ approved_reports: [{
-    id: "remote-approved-1", record_id: "remote-record-1", created_at: "2026-11-26T10:01:00.000Z"
-  }] });
+  await db.applyRemoteAuxData({
+    approved_reports: [{
+      id: "remote-approved-1", record_id: "remote-record-1", created_at: "2026-11-26T10:01:00.000Z"
+    }],
+    audit_logs: [{
+      id: "remote-audit-1", record_id: "remote-record-1", action: "create",
+      created_at: "2026-11-26T10:02:00.000Z", actor_label: "عضو آخر"
+    }]
+  });
 
   const before = await db.previewLocalTeamMigration();
   assert.equal(before.records, 2, "Server-synced records must not be counted as local legacy records");
   assert.equal(before.approved_reports, 1, "Server-synced approved reports must not be re-imported");
   assert.equal(before.attachments, 0, "Already-downloaded server attachments must not be treated as local legacy uploads");
+  assert.equal(before.audit_logs, 3, "Only local audit history should be counted for migration");
   assert.equal(before.report_archives_local_only, 1);
 
   await db.setTeamContext({
@@ -53,11 +60,14 @@ require("./db.js");
   assert.equal(migrated.records, 2, "Only local legacy records should be queued");
   assert.equal(migrated.approved_reports, 1, "Only local approved reports should be queued");
   assert.equal(migrated.attachments, 0, "Remote-origin attachments must not be re-enqueued for upload");
+  assert.equal(migrated.audit_logs, 3, "Every local audit event should be queued, not only the latest event per record");
 
   const queue = await db.syncQueueForPush(100);
   assert.ok(queue.some(x => x.record_id === roster.id && x.action === "create"));
   assert.ok(queue.some(x => x.record_id === handover.id && x.action === "handover_version"));
   assert.ok(queue.some(x => x.record_id === approved.id && x.action === "approve"));
+  assert.equal(queue.filter(x => x.action === "audit_import").length, 3);
+  assert.ok(queue.every(x => x.action !== "audit_import" || x.snapshot.audit_log?.id === x.record_id));
 
   await db.migrateLocalDataToTeam();
   assert.equal((await db.syncQueueForPush(100)).length, queue.length,
@@ -70,6 +80,9 @@ require("./db.js");
     "Server-synced records must remain intact and excluded from local migration");
   assert.equal(after.approved_reports, 0);
   assert.equal(after.attachments, 0);
+  assert.equal(after.audit_logs, 0);
+  assert.equal((await db.audit(100)).some(x => x.id === "remote-audit-1" && x.remote_synced_at),
+    true, "Server-origin audit events must remain intact and excluded from local migration");
   assert.equal(after.report_archives_local_only, 1);
   console.log("DEEB local team migration tests passed");
 })().catch(error => {
