@@ -714,23 +714,18 @@ window.DebooDB = (() => {
     for(const row of records){
       if(hasQueued(row.entity_type,row.id)){result.skipped++;continue;}
       const audit=latestAudit(row.id);
-      const action=row.is_deleted?"soft_delete":row.is_archived?"archive":"create";
+      // A first-time import must use "create" even for archived/deleted rows:
+      // the server has no row yet; lifecycle flags are already carried by the record snapshot.
+      await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
+        action:"create",branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
       if(row.entity_type==="handovers"){
         const history=versions.filter(v=>String(v.record_id)===String(row.id)).sort((a,b)=>(Number(a.version)||0)-(Number(b.version)||0));
-        if(history.length){
-          for(const version of history){
-            await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
-              entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
-              local_updated_at:version.created_at||row.updated_at,
-              snapshot:{record:row,handover_version:version,audit}});
-          }
-        }else{
-          await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
-            action,branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
+        for(const version of history){
+          await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
+            entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
+            local_updated_at:version.created_at||row.updated_at,
+            snapshot:{record:row,handover_version:version,audit:null}});
         }
-      }else{
-        await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
-          action,branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
       }
       result.records++;
     }
