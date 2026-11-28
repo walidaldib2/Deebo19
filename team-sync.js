@@ -355,6 +355,25 @@
     if (!result?.ok || !result.org_id) throw new Error("تعذر إنشاء إدارة DEEB19 الأولى.");
     return result;
   }
+  async function prepareLocalMigration() {
+    const cfg=config();
+    if(!cfg)throw new Error("لم يتم إعداد اتصال الإدارة بعد.");
+    const session=await activeSession();
+    const user=await currentUser(session.access_token);
+    const profile=await request(
+      "/rest/v1/deeb_profiles?select=user_id,org_id,display_name,role,is_active&user_id=eq."+
+      encodeURIComponent(user.id)+"&limit=1",
+      {method:"GET"},session.access_token
+    );
+    if(!Array.isArray(profile)||!profile[0]?.is_active)throw new Error("حسابك غير مفعل داخل إدارة DEEB19.");
+    const team=await window.DebooDB.setTeamContext({
+      org_id:profile[0].org_id,user_id:user.id,display_name:profile[0].display_name
+    });
+    const device=await window.DebooDB.deviceIdentity();
+    await enroll(session,profile[0],device);
+    await rpc("deeb_touch_device",{p_device_id:device.device_id},session.access_token);
+    return {ok:true,mode:team.mode,org_id:team.org_id};
+  }
   async function syncNow() {
     if (syncLock) return syncLock;
     syncLock = (async () => {
@@ -368,6 +387,13 @@
         { method: "GET" }, session.access_token
       );
       if (!Array.isArray(profile) || !profile[0]?.is_active) throw new Error("حسابك غير مفعل داخل إدارة DEEB19.");
+      const currentTeam = await window.DebooDB.getTeamContext();
+      if (currentTeam.mode !== "team") {
+        const preview = await window.DebooDB.previewLocalTeamMigration();
+        if (preview.records || preview.approved_reports || preview.attachments) {
+          throw new Error("توجد بيانات محلية لم تُنقل بعد. اعرض معاينة النقل ثم نفّذ نقل البيانات المحلية قبل المزامنة الأولى.");
+        }
+      }
       const team = await window.DebooDB.setTeamContext({
         org_id: profile[0].org_id, user_id: user.id, display_name: profile[0].display_name
       });
@@ -386,7 +412,7 @@
     return { configured: !!config(), signedIn: !!readSession, url: config()?.url || null };
   }
   window.DEEBTeamSync = {
-    configure: saveConfig, signIn, signOut, currentUser, bootstrapOrganization, syncNow,
+    configure: saveConfig, signIn, signOut, currentUser, bootstrapOrganization, prepareLocalMigration, syncNow,
     status: async () => ({ configured: !!config(), signedIn: !!(await readSession()), url: config()?.url || null })
   };
   window.addEventListener("online", () => {
