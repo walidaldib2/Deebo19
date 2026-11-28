@@ -50,12 +50,20 @@ require("./db.js");
     }]
   });
 
+  // A legacy audit event without a branch must remain local and must not block migration.
+  const branchlessRecord = await db.save("memos", {
+    work_date: "2026-11-27", note: "سجل محلي بلا فرع"
+  });
+  await db.setRecordServerRevision(branchlessRecord.id, 1);
+  const branchlessAudit = (await db.audit(100)).find(x => x.record_id === branchlessRecord.id);
+  assert.ok(branchlessAudit, "The branchless fixture must have an audit event");
   const localAuditIds = (await db.audit(100)).filter(x => !x.remote_synced_at).map(x => x.id);
   const before = await db.previewLocalTeamMigration();
   assert.equal(before.records, 2, "Server-synced records must not be counted as local legacy records");
   assert.equal(before.approved_reports, 1, "Server-synced approved reports must not be re-imported");
   assert.equal(before.attachments, 0, "Already-downloaded server attachments must not be treated as local legacy uploads");
-  assert.equal(before.audit_logs, 5, "All five local audit events should be identified before migration");
+  assert.equal(before.audit_logs, 5, "Only branch-authorized local audit events should be eligible for migration");
+  assert.equal(before.audit_logs_local_only, 1, "Branchless audit events must be reported as local-only");
   assert.equal(before.report_archives_local_only, 1);
 
   await db.setTeamContext({
@@ -67,7 +75,8 @@ require("./db.js");
   assert.equal(migrated.records, 2, "Only local legacy records should be queued");
   assert.equal(migrated.approved_reports, 1, "Only local approved reports should be queued");
   assert.equal(migrated.attachments, 0, "Remote-origin attachments must not be re-enqueued for upload");
-  assert.equal(migrated.audit_logs, 2, "Older audit events not embedded in record/report mutations should be queued separately");
+  assert.equal(migrated.audit_logs, 2, "Older branch-authorized audit events not embedded in record/report mutations should be queued separately");
+  assert.equal(migrated.audit_logs_local_only, 1, "Branchless audit events must remain local");
 
   const queue = await db.syncQueueForPush(100);
   assert.ok(queue.some(x => x.record_id === roster.id && x.action === "create"));
@@ -76,8 +85,10 @@ require("./db.js");
   assert.equal(queue.filter(x => x.action === "audit_import").length, 2);
   assert.ok(queue.every(x => x.action !== "audit_import" || x.snapshot.audit_log?.id === x.record_id));
   const queuedAuditIds = new Set(queue.flatMap(x => [x.snapshot?.audit?.id, x.snapshot?.audit_log?.id].filter(Boolean)));
-  assert.ok(localAuditIds.every(id => queuedAuditIds.has(id)),
-    "Every historical audit event must be present in a record/report mutation or its own audit-import mutation");
+  assert.ok(localAuditIds.filter(id => id !== branchlessAudit.id).every(id => queuedAuditIds.has(id)),
+    "Every branch-authorized historical audit event must be present in a record/report mutation or its own audit-import mutation");
+  assert.equal(queuedAuditIds.has(branchlessAudit.id), false,
+    "Branchless historical audit events must never be queued for server import");
 
   await db.migrateLocalDataToTeam();
   assert.equal((await db.syncQueueForPush(100)).length, queue.length,
@@ -91,6 +102,9 @@ require("./db.js");
   assert.equal(after.approved_reports, 0);
   assert.equal(after.attachments, 0);
   assert.equal(after.audit_logs, 0);
+  assert.equal(after.audit_logs_local_only, 1);
+  assert.ok((await db.audit(100)).some(x => x.id === branchlessAudit.id),
+    "Branchless audit events must remain stored locally after migration");
   assert.equal((await db.audit(100)).some(x => x.id === "remote-audit-1" && x.remote_synced_at),
     true, "Server-origin audit events must remain intact and excluded from local migration");
   assert.equal(after.report_archives_local_only, 1);
