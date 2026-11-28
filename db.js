@@ -712,7 +712,19 @@ window.DebooDB = (() => {
     const result={records:0,approved_reports:0,attachments:0,skipped:0,report_archives_local_only:(await getAll("report_archives")).length};
     records.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
     for(const row of records){
-      if(hasQueued(row.entity_type,row.id)){result.skipped++;continue;}
+      if(hasQueued(row.entity_type,row.id)){
+        result.skipped++;
+        if(row.entity_type==="handovers"){
+          const history=versions.filter(v=>String(v.record_id)===String(row.id)).sort((a,b)=>(Number(a.version)||0)-(Number(b.version)||0));
+          for(const version of history){
+            await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
+              entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
+              local_updated_at:version.created_at||row.updated_at,
+              snapshot:{record:row,handover_version:version,audit:null}});
+          }
+        }
+        continue;
+      }
       const audit=latestAudit(row.id);
       // A first-time import must use "create" even for archived/deleted rows:
       // the server has no row yet; lifecycle flags are already carried by the record snapshot.
