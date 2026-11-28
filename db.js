@@ -692,10 +692,13 @@ window.DebooDB = (() => {
     const hasQueued=(entity,id)=>activeMutations.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
     const queuedAuditIds=new Set(activeMutations.flatMap(x=>[x.snapshot?.audit?.id,x.snapshot?.audit_log?.id].filter(Boolean).map(String)));
     const recordById=new Map(records.map(row=>[String(row.id),row]));
-    const eligibleAudit=logs.filter(log=>{
+    const approvedById=new Map(approved.map(row=>[String(row.id),row]));
+    const auditBranchId=log=>{
       const linked=log.record_id?recordById.get(String(log.record_id)):null;
-      return !!(linked?.branch_id||log.branch_id);
-    });
+      const approvedReport=log.record_id?approvedById.get(String(log.record_id)):null;
+      return linked?.branch_id||approvedReport?.snapshot?.branch_id||log.branch_id||null;
+    };
+    const eligibleAudit=logs.filter(log=>!!auditBranchId(log));
     return {
       records:records.filter(x=>!x.server_revision&&!x.remote_synced_at&&!hasQueued(x.entity_type,x.id)).length,
       approved_reports:approved.filter(x=>!x.remote_synced_at&&!hasQueued("approved_reports",x.id)).length,
@@ -703,10 +706,7 @@ window.DebooDB = (() => {
       attachments:attachments.filter(x=>!x.storage_path&&!hasQueued("attachments",x.id)).length,
       // Audit events without a branch remain safely on this device; they must not block local use or first-sync preparation.
       audit_logs:eligibleAudit.filter(x=>!x.remote_synced_at&&!queuedAuditIds.has(String(x.id))&&!hasQueued("audit_logs",x.id)).length,
-      audit_logs_local_only:logs.filter(log=>{
-        const linked=log.record_id?recordById.get(String(log.record_id)):null;
-        return !linked?.branch_id&&!log.branch_id;
-      }).length,
+      audit_logs_local_only:logs.filter(log=>!auditBranchId(log)).length,
       report_archives_local_only:archives.length,
       total_records:records.length,total_approved_reports:approved.length,total_attachments:attachments.length,total_audit_logs:logs.length,
       already_queued:activeMutations.length
@@ -768,10 +768,12 @@ window.DebooDB = (() => {
       result.approved_reports++;
     }
     const recordById=new Map(records.map(row=>[String(row.id),row]));
+    const approvedById=new Map(approved.map(row=>[String(row.id),row]));
     for(const log of logs){
       if(log.remote_synced_at||queuedAuditIds.has(String(log.id))||hasQueued("audit_logs",log.id)){result.skipped++;continue;}
       const linked=log.record_id?recordById.get(String(log.record_id)):null;
-      const branchId=linked?.branch_id||log.branch_id||null;
+      const approvedReport=log.record_id?approvedById.get(String(log.record_id)):null;
+      const branchId=linked?.branch_id||approvedReport?.snapshot?.branch_id||log.branch_id||null;
       // Keep branchless historical events local instead of creating a mutation the server must reject.
       if(!branchId){result.audit_logs_local_only++;result.skipped++;continue;}
       await enqueueSyncMutation({mutation_id:"legacy-audit-"+log.id,record_id:log.id,entity_type:"audit_logs",
