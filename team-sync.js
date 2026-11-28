@@ -400,7 +400,7 @@
       // This prevents auto-sync/visibility events from pulling remote data
       // before the local migration has queued every legacy item.
       const preview = await window.DebooDB.previewLocalTeamMigration();
-      if (preview.records || preview.approved_reports || preview.attachments) {
+      if (preview.records || preview.approved_reports || preview.attachments || preview.audit_logs) {
         throw new Error("توجد بيانات محلية لم تُنقل بعد. اعرض معاينة النقل ثم نفّذ نقل البيانات المحلية قبل المزامنة الأولى.");
       }
       const team = await window.DebooDB.setTeamContext({
