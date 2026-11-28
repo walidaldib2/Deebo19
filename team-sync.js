@@ -424,14 +424,7 @@
     configure: saveConfig, signIn, signOut, currentUser, bootstrapOrganization, prepareLocalMigration, syncNow,
     status: async () => ({ configured: !!config(), signedIn: !!(await readSession()), url: config()?.url || null })
   };
-  window.addEventListener("online", () => {
-    if (config()) window.DebooDB?.getTeamContext?.().then(ctx => {
-      if (ctx?.mode === "team") syncNow().catch(error => console.warn("DEEB19 sync:", error));
-    });
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && config()) window.DebooDB?.getTeamContext?.().then(ctx => {
-      if (ctx?.mode === "team") syncNow().catch(error => console.warn("DEEB19 sync:", error));
-    });
-  });
+  // Local-only by default: reconnecting or reopening the app must never contact
+  // the team backend. Team operations remain explicit user actions only.
+  // Do not add online/visibility auto-sync listeners here.
 })();
