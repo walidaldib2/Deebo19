@@ -21,6 +21,12 @@ require("./db.js");
   const roster = await db.save("daily_rosters", {
     branch_id: "branch-1", work_date: "2026-11-27", shift: "night"
   });
+  await db.save("daily_rosters", {
+    branch_id: "branch-1", work_date: "2026-11-27", shift: "night", note: "تعديل أول"
+  }, roster.id);
+  await db.save("daily_rosters", {
+    branch_id: "branch-1", work_date: "2026-11-27", shift: "night", note: "تعديل ثان"
+  }, roster.id);
   const handover = await db.save("handovers", {
     branch_id: "branch-1", work_date: "2026-11-27", shift: "night", notes: "تسليم قديم"
   });
@@ -44,11 +50,12 @@ require("./db.js");
     }]
   });
 
+  const localAuditIds = (await db.audit(100)).filter(x => !x.remote_synced_at).map(x => x.id);
   const before = await db.previewLocalTeamMigration();
   assert.equal(before.records, 2, "Server-synced records must not be counted as local legacy records");
   assert.equal(before.approved_reports, 1, "Server-synced approved reports must not be re-imported");
   assert.equal(before.attachments, 0, "Already-downloaded server attachments must not be treated as local legacy uploads");
-  assert.equal(before.audit_logs, 3, "Only local audit history should be counted for migration");
+  assert.equal(before.audit_logs, 5, "All five local audit events should be identified before migration");
   assert.equal(before.report_archives_local_only, 1);
 
   await db.setTeamContext({
@@ -60,14 +67,17 @@ require("./db.js");
   assert.equal(migrated.records, 2, "Only local legacy records should be queued");
   assert.equal(migrated.approved_reports, 1, "Only local approved reports should be queued");
   assert.equal(migrated.attachments, 0, "Remote-origin attachments must not be re-enqueued for upload");
-  assert.equal(migrated.audit_logs, 3, "Every local audit event should be queued, not only the latest event per record");
+  assert.equal(migrated.audit_logs, 2, "Older audit events not embedded in record/report mutations should be queued separately");
 
   const queue = await db.syncQueueForPush(100);
   assert.ok(queue.some(x => x.record_id === roster.id && x.action === "create"));
   assert.ok(queue.some(x => x.record_id === handover.id && x.action === "handover_version"));
   assert.ok(queue.some(x => x.record_id === approved.id && x.action === "approve"));
-  assert.equal(queue.filter(x => x.action === "audit_import").length, 3);
+  assert.equal(queue.filter(x => x.action === "audit_import").length, 2);
   assert.ok(queue.every(x => x.action !== "audit_import" || x.snapshot.audit_log?.id === x.record_id));
+  const queuedAuditIds = new Set(queue.flatMap(x => [x.snapshot?.audit?.id, x.snapshot?.audit_log?.id].filter(Boolean)));
+  assert.ok(localAuditIds.every(id => queuedAuditIds.has(id)),
+    "Every historical audit event must be present in a record/report mutation or its own audit-import mutation");
 
   await db.migrateLocalDataToTeam();
   assert.equal((await db.syncQueueForPush(100)).length, queue.length,
