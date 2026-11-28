@@ -684,6 +684,75 @@ window.DebooDB = (() => {
     await txStore("attachments","readwrite",store=>store.put(item));
     return item;
   }
+  async function previewLocalTeamMigration() {
+    const [records,approved,attachments,archives,outbox]=await Promise.all([
+      getAll("records"),getAll("approved_reports"),getAll("attachments"),getAll("report_archives"),getAll("sync_outbox")
+    ]);
+    const activeMutations=outbox.filter(x=>x.status!=="superseded");
+    const hasQueued=(entity,id)=>activeMutations.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    return {
+      records:records.filter(x=>!hasQueued(x.entity_type,x.id)).length,
+      approved_reports:approved.filter(x=>!hasQueued("approved_reports",x.id)).length,
+      attachments:attachments.filter(x=>!hasQueued("attachments",x.id)).length,
+      report_archives_local_only:archives.length,
+      total_records:records.length,total_approved_reports:approved.length,total_attachments:attachments.length,
+      already_queued:activeMutations.length
+    };
+  }
+  async function migrateLocalDataToTeam() {
+    const context=await getTeamContext();
+    if(context.mode!=="team")throw new Error("يجب تجهيز حساب الإدارة قبل نقل البيانات المحلية.");
+    const [records,approved,attachments,logs,versions,outbox]=await Promise.all([
+      getAll("records"),getAll("approved_reports"),getAll("attachments"),getAll("audit_logs"),getAll("handover_versions"),getAll("sync_outbox")
+    ]);
+    const active=outbox.filter(x=>x.status!=="superseded");
+    const hasQueued=(entity,id)=>active.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    const latestAudit=(id)=>logs.filter(x=>String(x.record_id||"")===String(id))
+      .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0]||null;
+    const result={records:0,approved_reports:0,attachments:0,skipped:0,report_archives_local_only:(await getAll("report_archives")).length};
+    records.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
+    for(const row of records){
+      if(hasQueued(row.entity_type,row.id)){result.skipped++;continue;}
+      const audit=latestAudit(row.id);
+      const action=row.is_deleted?"soft_delete":row.is_archived?"archive":"create";
+      if(row.entity_type==="handovers"){
+        const history=versions.filter(v=>String(v.record_id)===String(row.id)).sort((a,b)=>(Number(a.version)||0)-(Number(b.version)||0));
+        if(history.length){
+          for(const version of history){
+            await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
+              entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
+              local_updated_at:version.created_at||row.updated_at,
+              snapshot:{record:row,handover_version:version,audit}});
+          }
+        }else{
+          await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
+            action,branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
+        }
+      }else{
+        await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
+          action,branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
+      }
+      result.records++;
+    }
+    for(const item of approved){
+      if(hasQueued("approved_reports",item.id)){result.skipped++;continue;}
+      await enqueueSyncMutation({mutation_id:"legacy-approved-"+item.id,record_id:item.id,entity_type:"approved_reports",
+        action:"approve",branch_id:item.snapshot?.branch_id||null,local_updated_at:item.created_at,
+        snapshot:{approved_report:item,audit:latestAudit(item.id)}});
+      result.approved_reports++;
+    }
+    for(const item of attachments){
+      if(hasQueued("attachments",item.id)){result.skipped++;continue;}
+      if(!item.blob)throw new Error("يوجد مرفق محلي بدون ملف فعلي: "+(item.name||item.id)+"؛ لم يكتمل النقل. لم نحذف أي بيانات.");
+      await enqueueSyncMutation({mutation_id:"legacy-attachment-"+item.id,record_id:item.id,entity_type:"attachments",
+        action:"attachment",branch_id:records.find(x=>x.id===item.record_id)?.branch_id||null,
+        local_updated_at:item.created_at,
+        snapshot:{attachment:{id:item.id,record_id:item.record_id,name:item.name,type:item.type,size:item.size,created_at:item.created_at},
+          audit:latestAudit(item.record_id)}});
+      result.attachments++;
+    }
+    return result;
+  }
   async function syncStatus() {
     const [context,outbox,conflicts]=await Promise.all([getTeamContext(),getAll("sync_outbox"),getAll("sync_conflicts")]);
     return {mode:context.mode||"local",pending:outbox.filter(x=>x.status==="pending").length,
@@ -694,5 +763,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
