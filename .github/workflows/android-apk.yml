@@ -1,6 +1,7 @@
 name: Build DEEB Android APK
 # Rebuild restored previous bike-map layout and route-opening behavior.
 # Fatima migration branch keeps report templates and existing app functions unchanged.
+# Re-run checks after excluding server-origin records, approvals, and attachments from local import.
 
 on:
   workflow_dispatch:
