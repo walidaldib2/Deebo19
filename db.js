@@ -693,7 +693,8 @@ window.DebooDB = (() => {
     return {
       records:records.filter(x=>!hasQueued(x.entity_type,x.id)).length,
       approved_reports:approved.filter(x=>!hasQueued("approved_reports",x.id)).length,
-      attachments:attachments.filter(x=>!hasQueued("attachments",x.id)).length,
+      // Downloaded server attachments already have storage_path and must not be re-imported.
+      attachments:attachments.filter(x=>!x.storage_path&&!hasQueued("attachments",x.id)).length,
       report_archives_local_only:archives.length,
       total_records:records.length,total_approved_reports:approved.length,total_attachments:attachments.length,
       already_queued:activeMutations.length
@@ -749,7 +750,8 @@ window.DebooDB = (() => {
       result.approved_reports++;
     }
     for(const item of attachments){
-      if(hasQueued("attachments",item.id)){result.skipped++;continue;}
+      // Server-origin attachments are already part of the team and are not legacy local uploads.
+      if(item.storage_path||hasQueued("attachments",item.id)){result.skipped++;continue;}
       if(!item.blob)throw new Error("يوجد مرفق محلي بدون ملف فعلي: "+(item.name||item.id)+"؛ لم يكتمل النقل. لم نحذف أي بيانات.");
       await enqueueSyncMutation({mutation_id:"legacy-attachment-"+item.id,record_id:item.id,entity_type:"attachments",
         action:"attachment",branch_id:records.find(x=>x.id===item.record_id)?.branch_id||null,
