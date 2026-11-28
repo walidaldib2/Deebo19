@@ -690,12 +690,13 @@ window.DebooDB = (() => {
     ]);
     const activeMutations=outbox.filter(x=>x.status!=="superseded");
     const hasQueued=(entity,id)=>activeMutations.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    const queuedAuditIds=new Set(activeMutations.flatMap(x=>[x.snapshot?.audit?.id,x.snapshot?.audit_log?.id].filter(Boolean).map(String)));
     return {
       records:records.filter(x=>!x.server_revision&&!x.remote_synced_at&&!hasQueued(x.entity_type,x.id)).length,
       approved_reports:approved.filter(x=>!x.remote_synced_at&&!hasQueued("approved_reports",x.id)).length,
       // Downloaded server attachments already have storage_path and must not be re-imported.
       attachments:attachments.filter(x=>!x.storage_path&&!hasQueued("attachments",x.id)).length,
-      audit_logs:logs.filter(x=>!x.remote_synced_at&&!hasQueued("audit_logs",x.id)).length,
+      audit_logs:logs.filter(x=>!x.remote_synced_at&&!queuedAuditIds.has(String(x.id))&&!hasQueued("audit_logs",x.id)).length,
       report_archives_local_only:archives.length,
       total_records:records.length,total_approved_reports:approved.length,total_attachments:attachments.length,total_audit_logs:logs.length,
       already_queued:activeMutations.length
@@ -709,6 +710,7 @@ window.DebooDB = (() => {
     ]);
     const active=outbox.filter(x=>x.status!=="superseded");
     const hasQueued=(entity,id)=>active.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    const queuedAuditIds=new Set(active.flatMap(x=>[x.snapshot?.audit?.id,x.snapshot?.audit_log?.id].filter(Boolean).map(String)));
     const latestAudit=(id)=>logs.filter(x=>String(x.record_id||"")===String(id))
       .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0]||null;
     const result={records:0,approved_reports:0,attachments:0,audit_logs:0,skipped:0,report_archives_local_only:(await getAll("report_archives")).length};
@@ -730,6 +732,7 @@ window.DebooDB = (() => {
         continue;
       }
       const audit=latestAudit(row.id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
       // A first-time import must use "create" even for archived/deleted rows:
       // the server has no row yet; lifecycle flags are already carried by the record snapshot.
       await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
@@ -747,14 +750,16 @@ window.DebooDB = (() => {
     }
     for(const item of approved){
       if(item.remote_synced_at||hasQueued("approved_reports",item.id)){result.skipped++;continue;}
+      const audit=latestAudit(item.id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
       await enqueueSyncMutation({mutation_id:"legacy-approved-"+item.id,record_id:item.id,entity_type:"approved_reports",
         action:"approve",branch_id:item.snapshot?.branch_id||null,local_updated_at:item.created_at,
-        snapshot:{approved_report:item,audit:latestAudit(item.id)}});
+        snapshot:{approved_report:item,audit}});
       result.approved_reports++;
     }
     const recordById=new Map(records.map(row=>[String(row.id),row]));
     for(const log of logs){
-      if(log.remote_synced_at||hasQueued("audit_logs",log.id)){result.skipped++;continue;}
+      if(log.remote_synced_at||queuedAuditIds.has(String(log.id))||hasQueued("audit_logs",log.id)){result.skipped++;continue;}
       const linked=log.record_id?recordById.get(String(log.record_id)):null;
       await enqueueSyncMutation({mutation_id:"legacy-audit-"+log.id,record_id:log.id,entity_type:"audit_logs",
         action:"audit_import",branch_id:linked?.branch_id||log.branch_id||null,
