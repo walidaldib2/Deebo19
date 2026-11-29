@@ -491,9 +491,9 @@ if (!app.includes('memos:"مذكرة"') || !app.includes('fields.memos=fields.wr
 if (!app.includes('@page branch-followup{size:A4 portrait;margin:2mm 3mm 1mm 3mm!important}') || !app.includes('.branch-pdf-mode .branch-sheet-section{page:branch-followup!important;box-sizing:border-box!important;width:204mm!important') || !app.includes('.branch-pdf-mode .branch-sheet-section .branch-table tbody tr{height:19mm!important;min-height:19mm!important') || !app.includes('outputHtml.replace("<body>","<body class=\\"branch-pdf-mode\\">")') || !app.includes('saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"}')) throw new Error("Branch PDF must use equal A4 side margins and ten 19mm rows without changing image export styling");
 if (branchPrint.includes('class="branch-page-number"') || branchPrint.includes("pageNumbering(269)")) throw new Error("Branch PDF must not show numbering at the bottom of any page");
 if (!app.includes('const pageNumber=""')) throw new Error("Bike patrol reports must omit page numbering entirely");
-const bikePrintStart=app.indexOf('if($("#reportType").value==="bike_patrols"){ '.trim(),app.indexOf("const printHtml="));
-const bikePrintEnd=app.indexOf('\n  }\n  const rows=rowsFor(d)',bikePrintStart);
-const bikePrint=app.slice(bikePrintStart,bikePrintEnd);
+const bikeTwentyRowPrintStart=app.indexOf('if($("#reportType").value==="bike_patrols"){ '.trim(),app.indexOf("const printHtml="));
+const bikeTwentyRowPrintEnd=app.indexOf('\n  }\n  const rows=rowsFor(d)',bikeTwentyRowPrintStart);
+const bikePrint=app.slice(bikeTwentyRowPrintStart,bikeTwentyRowPrintEnd);
 if (!bikePrint.includes('<th>الموقع</th><th>توقيت المرور</th><th>الإحداثيات</th>') || bikePrint.includes('<th>التاريخ</th>') || !bikePrint.includes('class="bike-meta-date"><span>التاريخ</span><b>') || !bikePrint.includes('class="bike-meta-total"')) throw new Error('Bike report must show the report date once in the header and keep the table to three columns');
 if (bikePrint.includes('<th>ملاحظات</th>') || bikePrint.includes('<td class="bike-notes">')) throw new Error('Bike patrol report must not render the removed notes column or cells');
 if (bikePrint.includes("pageNumbering(281)") || bikePrint.includes("صفحة '+currentPageNumber")) throw new Error("Bike patrol PDF must not show page numbers on any page");
@@ -796,7 +796,7 @@ if (!appSource.includes('else if(p==="data")dataManagementPage();')) throw new E
 if (appSource.includes('<button class="secondary" id="showArchive">الأرشيف العام</button>')) throw new Error('General Archive must be opened from its independent main navigation tile.');
 
 // Bike patrol print reports must render one table header followed by exactly 20 body rows per page.
-const bikePrintStart=appSource.indexOf('if($("#reportType").value==="bike_patrols"){',appSource.indexOf("const printHtml=d=>"));
-const bikePrintEnd=appSource.indexOf('const rows=rowsFor(d),counts={};',bikePrintStart);
-const bikePrintSource=bikePrintStart>=0&&bikePrintEnd>bikePrintStart?appSource.slice(bikePrintStart,bikePrintEnd):"";
-if(!bikePrintSource.includes("const maxRowsPerPage=20") || !bikePrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") || !bikePrintSource.includes(".bike-sheet-section .bike-table{display:table!important;flex:0 0 190mm!important") || !bikePrintSource.includes(".bike-sheet-section .bike-table tbody tr{height:9mm!important") || !bikePrintSource.includes(".bike-sheet-section .bike-table thead{display:table-header-group!important;height:10mm!important}")) throw new Error("Bike patrol print must preserve the header and all 20 rows on every page without clipping.");
+const bikeTwentyRowPrintStart=appSource.indexOf('if($("#reportType").value==="bike_patrols"){',appSource.indexOf("const printHtml=d=>"));
+const bikeTwentyRowPrintEnd=appSource.indexOf('const rows=rowsFor(d),counts={};',bikeTwentyRowPrintStart);
+const bikeTwentyRowPrintSource=bikeTwentyRowPrintStart>=0&&bikeTwentyRowPrintEnd>bikeTwentyRowPrintStart?appSource.slice(bikeTwentyRowPrintStart,bikeTwentyRowPrintEnd):"";
+if(!bikeTwentyRowPrintSource.includes("const maxRowsPerPage=20") || !bikeTwentyRowPrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") || !bikeTwentyRowPrintSource.includes(".bike-sheet-section .bike-table{display:table!important;flex:0 0 190mm!important") || !bikeTwentyRowPrintSource.includes(".bike-sheet-section .bike-table tbody tr{height:9mm!important") || !bikeTwentyRowPrintSource.includes(".bike-sheet-section .bike-table thead{display:table-header-group!important;height:10mm!important}")) throw new Error("Bike patrol print must preserve the header and all 20 rows on every page without clipping.");
