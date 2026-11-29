@@ -1085,24 +1085,25 @@ async function reports(){
   main.sheet{padding:4mm 3mm 0!important}
   .brand{margin-top:2mm!important}
  }
- /* Bike patrol print fit: 20 compact rows plus table heading on one A4 page. */
+ /* Bike patrol print: preserve report typography and allow every cell's text to remain visible. */
 @page{size:A4 portrait;margin:2mm 3mm 1mm!important}
 @media print{
- .bike-sheet-section{box-sizing:border-box!important;width:204mm!important;height:285mm!important;min-height:285mm!important;max-height:285mm!important;margin:0 auto!important;padding:3mm!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
+ .bike-sheet-section{box-sizing:border-box!important;width:204mm!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0 auto!important;padding:3mm!important;display:flex!important;flex-direction:column!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
  .bike-sheet-section:last-child{break-after:auto!important;page-break-after:auto!important}
- .bike-sheet-section .brand{flex:0 0 16mm!important;min-height:16mm!important;margin:0 0 2mm!important;padding:1mm 2mm!important}
+ .bike-sheet-section .brand{flex:0 0 auto!important;min-height:16mm!important;margin:0 0 2mm!important;padding:1mm 2mm!important}
  .bike-sheet-section .bike-report-heading{flex:0 0 auto!important;margin:1mm 0 2mm!important;padding:1mm 2mm!important}
- .bike-sheet-section .bike-report-heading h1{font-size:19px!important;line-height:1.15!important;padding:2mm 3mm!important;margin:0!important}
+ .bike-sheet-section .bike-report-heading h1{font-size:26px!important;line-height:1.25!important;padding:3mm 3mm!important;margin:0!important}
  .bike-sheet-section .bike-meta{flex:0 0 auto!important;gap:1mm!important;margin:0 0 2mm!important}
- .bike-sheet-section .bike-meta>div{padding:1mm 1.5mm!important;gap:1.5mm!important;line-height:1.1!important}
- .bike-sheet-section .bike-meta span{font-size:9px!important;line-height:1.1!important}
- .bike-sheet-section .bike-meta b{font-size:10px!important;line-height:1.1!important}
- .bike-sheet-section .bike-table{display:table!important;flex:0 0 118mm!important;width:100%!important;height:118mm!important;min-height:118mm!important;max-height:118mm!important;table-layout:fixed!important;border-collapse:collapse!important}
- .bike-sheet-section .bike-table thead{display:table-header-group!important;height:8mm!important}
- .bike-sheet-section .bike-table thead tr,.bike-sheet-section .bike-table thead th{height:8mm!important;max-height:8mm!important;padding:0 1mm!important;font-size:10px!important;line-height:1.1!important;white-space:nowrap!important;vertical-align:middle!important}
- .bike-sheet-section .bike-table tbody tr{height:5.5mm!important;min-height:5.5mm!important;max-height:5.5mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
- .bike-sheet-section .bike-table tbody td,.bike-sheet-section .bike-table td.bike-coordinates,.bike-sheet-section .bike-table td.bike-patrol-times{height:5.5mm!important;min-height:5.5mm!important;max-height:5.5mm!important;padding:0 1mm!important;font-size:9px!important;line-height:1.05!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;vertical-align:middle!important}
- .bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{flex:0 0 auto!important;margin-top:auto!important;padding-top:1.5mm!important;font-size:9px!important;line-height:1.1!important}
+ .bike-sheet-section .bike-meta>div{padding:1mm 1.5mm!important;gap:1.5mm!important;line-height:1.15!important}
+ .bike-sheet-section .bike-meta span{font-size:14px!important;line-height:1.3!important}
+ .bike-sheet-section .bike-meta b{font-size:16px!important;line-height:1.3!important}
+ .bike-sheet-section .bike-table{display:table!important;flex:none!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;table-layout:fixed!important;border-collapse:collapse!important}
+ .bike-sheet-section .bike-table thead{display:table-header-group!important}
+ .bike-sheet-section .bike-table thead th{height:8mm!important;padding:1mm 2px!important;font-size:14px!important;line-height:1.25!important;white-space:nowrap!important;vertical-align:middle!important}
+ .bike-sheet-section .bike-table tbody tr{height:auto!important;min-height:6.5mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .bike-sheet-section .bike-table tbody td{height:auto!important;min-height:6.5mm!important;max-height:none!important;padding:1mm 2px!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-overflow:clip!important;vertical-align:middle!important}
+ .bike-sheet-section .bike-table td.bike-coordinates,.bike-sheet-section .bike-table td.bike-patrol-times{font-size:12px!important;line-height:1.25!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
+ .bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{flex:0 0 auto!important;margin-top:2mm!important;padding-top:1.5mm!important;font-size:10px!important;line-height:1.2!important}
 }
 `+"</style>");
 
