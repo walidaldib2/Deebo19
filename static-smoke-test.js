@@ -800,4 +800,13 @@ if (appSource.includes('<button class="secondary" id="showArchive">الأرشي�
 const bikeTwentyRowPrintStart=appSource.indexOf('if($("#reportType").value==="bike_patrols"){',appSource.indexOf("const printHtml=d=>"));
 const bikeTwentyRowPrintEnd=appSource.indexOf('const rows=rowsFor(d),counts={};',bikeTwentyRowPrintStart);
 const bikeTwentyRowPrintSource=bikeTwentyRowPrintStart>=0&&bikeTwentyRowPrintEnd>bikeTwentyRowPrintStart?appSource.slice(bikeTwentyRowPrintStart,bikeTwentyRowPrintEnd):"";
-if(!bikeTwentyRowPrintSource.includes("const maxRowsPerPage=20") || !bikeTwentyRowPrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") || !appSource.includes("Bike patrol print fit: 20 compact rows plus table heading on one A4 page.") || !appSource.includes(".bike-sheet-section .bike-table{display:table!important;flex:0 0 118mm!important") || !appSource.includes(".bike-sheet-section .bike-table tbody tr{height:5.5mm!important") || !appSource.includes(".bike-sheet-section .bike-table thead{display:table-header-group!important;height:8mm!important}")) throw new Error("Bike patrol print must preserve the header and all 20 rows inside one A4 page.");
+const bikePrintFitStart=appSource.indexOf("Bike patrol print: preserve report typography and allow every cell's text to remain visible.");
+const bikePrintFitEnd=appSource.indexOf('`+"</style>");',bikePrintFitStart);
+const bikePrintFitSource=bikePrintFitStart>=0&&bikePrintFitEnd>bikePrintFitStart?appSource.slice(bikePrintFitStart,bikePrintFitEnd):"";
+if(!bikeTwentyRowPrintSource.includes("const maxRowsPerPage=20") ||
+    !bikeTwentyRowPrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") ||
+    !bikePrintFitSource.includes(".bike-sheet-section .bike-table tbody tr{height:auto!important;min-height:6.5mm!important") ||
+    !bikePrintFitSource.includes("overflow:visible!important;overflow-wrap:anywhere!important") ||
+    !bikePrintFitSource.includes("font-size:12px!important;line-height:1.25!important") ||
+    bikePrintFitSource.includes("overflow:hidden") ||
+    bikePrintFitSource.includes("text-overflow:ellipsis")) throw new Error("Bike patrol print must preserve the header and all 20 rows inside one A4 page.");
