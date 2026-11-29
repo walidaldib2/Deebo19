@@ -1104,6 +1104,15 @@ async function reports(){
  .bike-sheet-section .bike-table tbody td{height:auto!important;min-height:6.5mm!important;max-height:none!important;padding:1mm 2px!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-overflow:clip!important;vertical-align:middle!important}
  .bike-sheet-section .bike-table td.bike-coordinates,.bike-sheet-section .bike-table td.bike-patrol-times{font-size:12px!important;line-height:1.25!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
  .bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{flex:0 0 auto!important;margin-top:2mm!important;padding-top:1.5mm!important;font-size:10px!important;line-height:1.2!important}
+ /* Match the proven ملك page-fill layout: reserve the page, then let the table flex from a 1px basis. */
+ .bike-sheet-section{height:281mm!important;min-height:281mm!important;max-height:281mm!important;overflow:hidden!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important}
+ .bike-sheet-section .brand,.bike-sheet-section .bike-report-heading,.bike-sheet-section .bike-meta,.bike-sheet-section .bike-section-title,.bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{flex:0 0 auto!important}
+ .bike-sheet-section .bike-table{display:table!important;flex:1 1 auto!important;width:100%!important;height:1px!important;min-height:0!important;max-height:none!important;table-layout:fixed!important;border-collapse:collapse!important}
+ .bike-sheet-section .bike-table thead{display:table-header-group!important;height:10mm!important}
+ .bike-sheet-section .bike-table tbody{height:calc(100% - 10mm)!important}
+ .bike-sheet-section .bike-table tbody tr{height:calc((100% - 10mm)/20)!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .bike-sheet-section .bike-table tbody td{height:calc((100% - 10mm)/20)!important;min-height:0!important;max-height:none!important;vertical-align:middle!important;padding:5px 3px!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-overflow:clip!important}
+ .bike-sheet-section .bike-table thead th{height:10mm!important;vertical-align:middle!important}
 }
 `+"</style>");
 
