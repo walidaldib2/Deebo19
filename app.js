@@ -850,10 +850,10 @@ async function reports(){
     const p=v.payload||{},site=String(p.site||p.branch||p.location||"غير محدد").trim();
     const lat=String(p.lat??"").trim(),lng=String(p.lng??"").trim(),locationUrl=String(p.location_url??"").trim();const coordinates=validCoordinatePair(lat,lng)?("خط العرض: "+lat+" | خط الطول: "+lng):(locationUrl||"—");
     const person=String(p.person||p.responsible||"").trim()||"غير مسجل";
-    return {site,entries:[{date:dayOf(v),time:String(p.patrol_time||"—"),person,coordinates,notes:String(p.notes||"").trim()}],times:[String(p.patrol_time||"—")+" | فرد المرور: "+person]};
+    return {site,entries:[{date:dayOf(v),time:String(p.patrol_time||"—"),person,coordinates,notes:String(p.notes||"").trim()}],times:[String(p.patrol_time||"—")]};
    });
    const persons=[...new Set(g.visits.map(v=>String(v.payload?.person||v.payload?.responsible||"").trim()).filter(Boolean))];
-   const reportPerson=persons.length===1?persons[0]:persons.length>1?"الأسماء موضحة بجوار كل زيارة":"غير مسجل";
+   const reportPerson=persons.length?persons.join("، "):"غير مسجل";
    return {date:g.date,bike:g.bike,reportNumber:registrationOrder.get(normalize(g.bike))||index+1,person:reportPerson,code:bp.code||"—",type:bp.type||bp.description||"—",visits:g.visits,sites};
   });
   return result;
@@ -1085,26 +1085,6 @@ async function reports(){
   main.sheet{padding:4mm 3mm 0!important}
   .brand{margin-top:2mm!important}
  }
- /* Bike patrol print: preserve report typography and allow every cell's text to remain visible. */
-@page{size:A4 portrait;margin:2mm 3mm 1mm!important}
-@media print{
- .bike-sheet-section{box-sizing:border-box!important;width:204mm!important;height:289mm!important;min-height:289mm!important;max-height:289mm!important;margin:0 auto!important;padding:3mm!important;display:flex!important;flex-direction:column!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
- .bike-sheet-section:last-child{break-after:auto!important;page-break-after:auto!important}
- .bike-sheet-section .brand{flex:0 0 auto!important;min-height:16mm!important;margin:0 0 2mm!important;padding:1mm 2mm!important}
- .bike-sheet-section .bike-report-heading{flex:0 0 auto!important;margin:1mm 0 2mm!important;padding:1mm 2mm!important}
- .bike-sheet-section .bike-report-heading h1{font-size:26px!important;line-height:1.25!important;padding:3mm 3mm!important;margin:0!important}
- .bike-sheet-section .bike-meta{flex:0 0 auto!important;gap:1mm!important;margin:0 0 2mm!important}
- .bike-sheet-section .bike-meta>div{padding:1mm 1.5mm!important;gap:1.5mm!important;line-height:1.15!important}
- .bike-sheet-section .bike-meta span{font-size:14px!important;line-height:1.3!important}
- .bike-sheet-section .bike-meta b{font-size:16px!important;line-height:1.3!important}
- .bike-sheet-section .bike-table{display:table!important;flex:1 1 0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;table-layout:fixed!important;border-collapse:collapse!important}
- .bike-sheet-section .bike-table thead{display:table-header-group!important}
- .bike-sheet-section .bike-table thead th{height:8mm!important;padding:1mm 2px!important;font-size:14px!important;line-height:1.25!important;white-space:nowrap!important;vertical-align:middle!important}
- .bike-sheet-section .bike-table tbody tr{height:auto!important;min-height:6.5mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
- .bike-sheet-section .bike-table tbody td{height:auto!important;min-height:6.5mm!important;max-height:none!important;padding:1mm 2px!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-overflow:clip!important;vertical-align:middle!important}
- .bike-sheet-section .bike-table td.bike-coordinates,.bike-sheet-section .bike-table td.bike-patrol-times{font-size:12px!important;line-height:1.25!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
- .bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{flex:0 0 auto!important;margin-top:2mm!important;padding-top:1.5mm!important;font-size:10px!important;line-height:1.2!important}
-}
 `+"</style>");
 
  $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
