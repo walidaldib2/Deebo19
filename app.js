@@ -990,7 +990,7 @@ async function reports(){
     const pages=Array.from({length:pageCount},(_,page)=>entries.slice(page*maxRowsPerPage,(page+1)*maxRowsPerPage));
     return pages.map((pageRows,pageIndex)=>{
      const siteRows=pageRows.map(v=>{
-      const patrol=esc((v.time||"—")+" | فرد المرور: "+(v.person||"غير مسجل"));
+      const patrol=esc(v.time||"—");
       const coordinates=esc(v.coordinates||"—").replace(/\n/g,"<br>");
       return '<tr><td>'+esc(v.site)+'</td><td class="bike-patrol-times">'+patrol+'</td><td class="bike-coordinates">'+coordinates+'</td></tr>';
      }).join("")+Array.from({length:Math.max(0,20-pageRows.length)},()=>'<tr class="bike-empty-row"><td> </td><td> </td><td> </td></tr>').join("");
