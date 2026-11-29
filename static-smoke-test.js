@@ -491,9 +491,9 @@ if (!app.includes('memos:"مذكرة"') || !app.includes('fields.memos=fields.wr
 if (!app.includes('@page branch-followup{size:A4 portrait;margin:2mm 3mm 1mm 3mm!important}') || !app.includes('.branch-pdf-mode .branch-sheet-section{page:branch-followup!important;box-sizing:border-box!important;width:204mm!important') || !app.includes('.branch-pdf-mode .branch-sheet-section .branch-table tbody tr{height:19mm!important;min-height:19mm!important') || !app.includes('outputHtml.replace("<body>","<body class=\\"branch-pdf-mode\\">")') || !app.includes('saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"}')) throw new Error("Branch PDF must use equal A4 side margins and ten 19mm rows without changing image export styling");
 if (branchPrint.includes('class="branch-page-number"') || branchPrint.includes("pageNumbering(269)")) throw new Error("Branch PDF must not show numbering at the bottom of any page");
 if (!app.includes('const pageNumber=""')) throw new Error("Bike patrol reports must omit page numbering entirely");
-const bikeTwentyRowPrintStart=app.indexOf('if($("#reportType").value==="bike_patrols"){ '.trim(),app.indexOf("const printHtml="));
-const bikeTwentyRowPrintEnd=app.indexOf('\n  }\n  const rows=rowsFor(d)',bikeTwentyRowPrintStart);
-const bikePrint=app.slice(bikeTwentyRowPrintStart,bikeTwentyRowPrintEnd);
+const bikePrintStart=app.indexOf('if($("#reportType").value==="bike_patrols"){ '.trim(),app.indexOf("const printHtml="));
+const bikePrintEnd=app.indexOf('\n  }\n  const rows=rowsFor(d)',bikePrintStart);
+const bikePrint=app.slice(bikePrintStart,bikePrintEnd);
 if (!bikePrint.includes('<th>الموقع</th><th>توقيت المرور</th><th>الإحداثيات</th>') || bikePrint.includes('<th>التاريخ</th>') || !bikePrint.includes('class="bike-meta-date"><span>التاريخ</span><b>') || !bikePrint.includes('class="bike-meta-total"')) throw new Error('Bike report must show the report date once in the header and keep the table to three columns');
 if (bikePrint.includes('<th>ملاحظات</th>') || bikePrint.includes('<td class="bike-notes">')) throw new Error('Bike patrol report must not render the removed notes column or cells');
 if (bikePrint.includes("pageNumbering(281)") || bikePrint.includes("صفحة '+currentPageNumber")) throw new Error("Bike patrol PDF must not show page numbers on any page");
