@@ -794,3 +794,9 @@ if (!settingsSource.includes('settingsHome') || !settingsSource.includes('id="se
 if (!appSource.includes('async function openBackupPage()') || !appSource.includes('else if(p==="backup")openBackupPage();')) throw new Error('Backup and restore must have their own page and route.');
 if (!appSource.includes('else if(p==="data")dataManagementPage();')) throw new Error('Basic data must have its own independent route.');
 if (appSource.includes('<button class="secondary" id="showArchive">الأرشيف العام</button>')) throw new Error('General Archive must be opened from its independent main navigation tile.');
+
+// Bike patrol print reports must render one table header followed by exactly 20 body rows per page.
+const bikePrintStart=appSource.indexOf('if($("#reportType").value==="bike_patrols"){',appSource.indexOf("const printHtml=d=>"));
+const bikePrintEnd=appSource.indexOf('const rows=rowsFor(d),counts={};',bikePrintStart);
+const bikePrintSource=bikePrintStart>=0&&bikePrintEnd>bikePrintStart?appSource.slice(bikePrintStart,bikePrintEnd):"";
+if(!bikePrintSource.includes("const maxRowsPerPage=20") || !bikePrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") || !bikePrintSource.includes(".bike-sheet-section .bike-table{display:table!important;flex:0 0 190mm!important") || !bikePrintSource.includes(".bike-sheet-section .bike-table tbody tr{height:9mm!important") || !bikePrintSource.includes(".bike-sheet-section .bike-table thead{display:table-header-group!important;height:10mm!important}")) throw new Error("Bike patrol print must preserve the header and all 20 rows on every page without clipping.");
