@@ -706,23 +706,57 @@ function generalFileVaultPage(){
   $("#vaultCancelEdit")?.addEventListener("click",()=>{editing=null;load();});
   $$("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
   $$("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
+  let vaultPreviewUrl=null;
+  const closeVaultPreview=()=>{
+   const modal=document.getElementById("vaultPreviewModal");
+   if(modal)modal.remove();
+   if(vaultPreviewUrl){URL.revokeObjectURL(vaultPreviewUrl);vaultPreviewUrl=null;}
+  };
   const openFile=async(id,download)=>{
    if(!id)return;
-   // Open a blank tab synchronously before IndexedDB awaits, otherwise Android/Chrome
-   // treats the later window.open as a popup and silently blocks the preview.
-   const previewWindow=download?null:window.open("about:blank","_blank");
    try{
     const item=await DebooDB.getAttachment(id);
     if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
     if(download){await DebooDB.downloadBlob(item.blob,item.name);return;}
-    const url=URL.createObjectURL(item.blob);
-    if(previewWindow){previewWindow.location.href=url;}
-    else{await DebooDB.downloadBlob(item.blob,item.name);toast("تعذر فتح المعاينة داخل التطبيق؛ تم تجهيز نسخة للتنزيل.");}
-    setTimeout(()=>URL.revokeObjectURL(url),120000);
-   }catch(error){
-    try{if(previewWindow)previewWindow.close();}catch(_){}
-    toast(error.message||"تعذر فتح الملف.");
-   }
+    closeVaultPreview();
+    const modal=document.createElement("div");
+    modal.id="vaultPreviewModal";
+    modal.style.cssText="position:fixed;inset:0;z-index:100000;background:#101820f2;display:flex;flex-direction:column;padding:10px;gap:8px";
+    const bar=document.createElement("div");
+    bar.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;color:white;min-height:44px";
+    const title=document.createElement("strong");title.textContent=item.name||"معاينة الملف";title.style.cssText="overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    const close=document.createElement("button");close.type="button";close.textContent="إغلاق";close.className="primary";close.onclick=closeVaultPreview;
+    bar.append(title,close);
+    const body=document.createElement("div");
+    body.style.cssText="background:#fff;border-radius:8px;overflow:auto;flex:1;min-height:0;text-align:center";
+    modal.append(bar,body);document.body.appendChild(modal);
+    modal.addEventListener("click",e=>{if(e.target===modal)closeVaultPreview();});
+    const type=(item.blob.type||"").toLowerCase();
+    const name=(item.name||"").toLowerCase();
+    if(type==="application/pdf"||name.endsWith(".pdf")){
+     if(!window.pdfjsLib)throw new Error("عارض PDF الداخلي غير جاهز.");
+     const pdf=await window.pdfjsLib.getDocument({data:await item.blob.arrayBuffer()}).promise;
+     for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+      if(!modal.isConnected)return;
+      const page=await pdf.getPage(pageNo);
+      const base=page.getViewport({scale:1});
+      const scale=Math.min(2,Math.max(.7,(body.clientWidth||window.innerWidth-24)/base.width));
+      const viewport=page.getViewport({scale});
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.ceil(viewport.width*devicePixelRatio);
+      canvas.height=Math.ceil(viewport.height*devicePixelRatio);
+      canvas.style.cssText="display:block;margin:8px auto;max-width:100%;height:auto";
+      body.appendChild(canvas);
+      await page.render({canvasContext:canvas.getContext("2d"),viewport,transform:devicePixelRatio===1?null:[devicePixelRatio,0,0,devicePixelRatio,0,0]}).promise;
+     }
+    }else if(type.startsWith("image/")||/\.(png|jpe?g|gif|webp|bmp)$/i.test(name)){
+     vaultPreviewUrl=URL.createObjectURL(item.blob);
+     const img=document.createElement("img");img.src=vaultPreviewUrl;img.alt=item.name||"صورة";img.style.cssText="max-width:100%;height:auto;object-fit:contain";body.appendChild(img);
+    }else{
+     vaultPreviewUrl=URL.createObjectURL(item.blob);
+     const frame=document.createElement("iframe");frame.src=vaultPreviewUrl;frame.title=item.name||"معاينة الملف";frame.style.cssText="width:100%;height:100%;min-height:70vh;border:0";body.appendChild(frame);
+    }
+   }catch(error){closeVaultPreview();toast(error.message||"تعذر فتح الملف داخل التطبيق.");}
   };
   $$("[data-vault-open]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultOpen,false));
   $$("[data-vault-download]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultDownload,true));
