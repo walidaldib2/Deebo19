@@ -73,6 +73,9 @@ jobs:
       - name: Build local PDF reader
         run: npm run build:pdf-tools
 
+      - name: Build offline Arabic OCR
+        run: npm run build:ocr-tools
+
       - name: Prepare web assets
         run: npm run prepare:android
 
