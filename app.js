@@ -1861,7 +1861,7 @@ function render(p){
   else if(p==="managerRounds")singleSectionPage("مرور المديرين","manager_rounds");
   else if(p==="handovers")singleSectionPage("تسليم واستلام الشفت","handovers");
   else if(p==="data")dataManagementPage();
-  else if(["branches","patrol_people","bikes","patrol_sites","managers","employees","emergency_people","documents","custom_data"].includes(p))singleSectionPage(labels[p],p);
+  else if(p==="branches"||p==="patrol_people"||p==="bikes"||p==="patrol_sites"||p==="managers"||p==="employees"||p==="emergency_people"||p==="documents"||p==="custom_data")singleSectionPage(labels[p],p);
   else if(p==="smartDocuments")smartDocumentsPage();
   else if(p==="staffDailyRoster")staffDailyRosterPage();
   else if(p==="generalFileVault")generalFileVaultPage();
