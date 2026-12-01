@@ -26,3 +26,20 @@ vm.runInContext(fs.readFileSync("pdf-roster-import.js","utf8"),context);
  assert.equal(result.rows[0].phone,"01012345678");
  console.log("PDF roster import tests passed.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+(async()=>{
+ const emptyPage={getTextContent:async()=>({items:[]}),getViewport:()=>({width:20,height:20}),render:()=>({promise:Promise.resolve()})};
+ context.document={createElement:()=>({width:0,height:0,getContext:()=>({})})};
+ context.window.pdfjsLib={getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>emptyPage})})};
+ let terminated=false;
+ context.window.DEEBArabicOCR={createWorker:async()=>({recognize:async()=> "الوردية الثانية\nسارة محمود رقم ساب 99887 01098765432 أكتوبر",terminate:async()=>{terminated=true;}})};
+ const scanned=await context.window.DEEBPDFRoster.read({arrayBuffer:async()=>new ArrayBuffer(0)},{branches:["أكتوبر"],defaultShift:"الوردية الأولى"});
+ assert.equal(scanned.ocrPages,1);
+ assert.equal(scanned.rows.length,1);
+ assert.equal(scanned.rows[0].name,"سارة محمود");
+ assert.equal(scanned.rows[0].shift,"الوردية الثانية");
+ assert.equal(scanned.rows[0].branch,"أكتوبر");
+ assert.equal(terminated,true);
+ console.log("Scanned Arabic PDF OCR fallback test passed.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
