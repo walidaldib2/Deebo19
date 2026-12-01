@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const vm=require("node:vm"),fs=require("node:fs");
+const context={window:{}};vm.runInNewContext(fs.readFileSync("document-intelligence.js","utf8"),context);
+const api=context.window.DEEBDocumentIntelligence;
+const rows=api.parseEmployeeRows("الاسم\nأحمد محمد علي 01012345678\nسارة إبراهيم رقم ساب: 78321 01123456789");
+assert.equal(rows.length,2);
+assert.equal(rows[0].phone,"01012345678");
+assert.equal(rows[0].sap_no,"");
+assert.equal(rows[1].sap_no,"78321");
+assert.equal(rows[1].phone,"01123456789");
+assert.equal(api.findEmployeeDuplicate({name:"احمد محمد علي",sap_no:""},[{id:"x",payload:{name:"أحمد محمد علي"}}]).kind,"name-review");
+assert.equal(api.extractSap("رقم الهاتف 01012345678"),[].length);
+console.log("Document intelligence parser tests passed.");
