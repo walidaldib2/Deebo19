@@ -403,7 +403,69 @@ function renderEntity(type){
  currentType=type;
  const editing=currentEdit;
  const host=$("#groupContent")||area;
- host.innerHTML=`${host===area?pageHead(labels[type],`<button class="primary" id="addRecord">+ إضافة سجل</button>`):`<div class="page-head"><h2>${labels[type]}</h2><button class="primary" id="addRecord">${type==="written_reports"?"+ إضافة تقرير يومي":type==="memos"?"+ إضافة مذكرة":type==="bike_shift_assignments"?"+ إضافة توزيع":"+ إضافة سجل"}</button></div>`}<div class="card"><div class="inline"><span class="pill">${rows(type).length} سجل</span><input id="localFilter" placeholder="تصفية النتائج..." value="${esc(searchTerm)}"></div></div>${patrolShiftContextMarkup(type)}${editing?.id||editing?formHTML(type,editing):""}<div class="card">${table(type)}</div>`;
+ host.innerHTML=`${host===area?pageHead(labels[type],`<button class="primary" id="addRecord">+ إضافة سجل</button>`):`<div class="page-head"><h2>${labels[type]}</h2><button class="primary" id="addRecord">${type==="written_reports"?"+ إضافة تقرير يومي":type==="memos"?"+ إضافة مذكرة":type==="bike_shift_assignments"?"+ إضافة توزيع":"+ إضافة سجل"}</button></div>`}<div class="card"><div class="inline"><span class="pill">${rows(type).length} سجل</span><input id="localFilter" placeholder="تصفية النتائج..." value="${esc(searchTerm)}"></div></div>${type==="employees"?`<section class="employee-import-panel"><div class="employee-import-copy"><span class="roster-eyebrow">إضافة جماعية</span><h3>استيراد أسماء الموظفين من ملف</h3><p>ارفع كشف PDF، راجع الأسماء وأرقام ساب والهواتف، ثم احفظها في بيانات الموظفين فقط.</p></div><label class="roster-file-button">اختيار ملف PDF<input id="employeeImportPdf" type="file" accept="application/pdf"></label><p id="employeeImportStatus" class="roster-status"></p><div id="employeeImportPreview"></div></section>`:""}${patrolShiftContextMarkup(type)}${editing?.id||editing?formHTML(type,editing):""}<div class="card">${table(type)}</div>`;
+
+ if(type==="employees"){
+  let employeeImportRows=[],employeeImportFile=null;
+  const importHost=$("#employeeImportPreview"),importStatus=$("#employeeImportStatus"),fileInput=$("#employeeImportPdf");
+  const drawEmployeeImport=()=>{
+   if(!importHost)return;
+   if(!employeeImportRows.length){importHost.innerHTML="";return;}
+   const existing=cache.filter(x=>x.entity_type==="employees"&&!x.is_archived);
+   const known=new Set(existing.map(x=>normalize(x.payload?.sap_no||x.payload?.name)));
+   const incoming=new Set();
+   const duplicates=employeeImportRows.map(r=>{const key=normalize(r.sap_no||r.name);const dup=known.has(key)||incoming.has(key);incoming.add(key);return dup;});
+   importHost.innerHTML='<div class="notice">تم استخراج '+employeeImportRows.length+' اسم. راجع البيانات قبل الحفظ. السجلات الموجودة سيتم تحديثها بدل تكرارها.</div><div class="table-wrap"><table><thead><tr><th>اسم الموظف</th><th>رقم ساب</th><th>الهاتف</th><th>الفرع / المكان</th></tr></thead><tbody>'+employeeImportRows.map((r,i)=>'<tr><td><input data-emp-imp="name" data-i="'+i+'" value="'+esc(r.name||"")+'" required></td><td><input data-emp-imp="sap_no" data-i="'+i+'" value="'+esc(r.sap_no||"")+'"></td><td><input data-emp-imp="phone" data-i="'+i+'" value="'+esc(r.phone||"")+'"></td><td><input data-emp-imp="branch" data-i="'+i+'" value="'+esc(r.branch||"")+'"></td></tr>').join("")+'</tbody></table></div><p class="muted">الاسم ورقم ساب والهاتف قابلون للتعديل. لن يتم تخمين أي بيانات غير موجودة في الملف.</p><div class="actions"><button type="button" class="primary" id="employeeImportSave">حفظ الأسماء في بيانات الموظفين</button><button type="button" class="secondary" id="employeeImportCancel">إلغاء</button></div>';
+   importHost.querySelectorAll("[data-emp-imp]").forEach(el=>el.onchange=()=>{employeeImportRows[Number(el.dataset.i)][el.dataset.empImp]=el.value;});
+   $("#employeeImportCancel").onclick=()=>{employeeImportRows=[];employeeImportFile=null;if(fileInput)fileInput.value="";drawEmployeeImport();if(importStatus)importStatus.textContent="تم إلغاء الاستيراد.";};
+   $("#employeeImportSave").onclick=async()=>{
+    const button=$("#employeeImportSave"),valid=employeeImportRows.filter(r=>String(r.name||"").trim().length>=3);
+    if(!valid.length){toast("لم يتم العثور على أسماء صالحة للحفظ.");return;}
+    const duplicateNames=new Set();for(const r of valid){const key=normalize(r.sap_no||r.name);if(duplicateNames.has(key)){toast("يوجد اسم أو رقم ساب مكرر داخل الملف. راجع الكشف قبل الحفظ.");return;}duplicateNames.add(key);}
+    button.disabled=true;button.textContent="جارٍ حفظ الموظفين...";
+    let added=0,updated=0;
+    try{
+     for(const row of valid){
+      const name=String(row.name||"").trim(),sap=String(row.sap_no||"").trim(),phone=String(row.phone||"").trim(),branch=String(row.branch||"").trim();
+      let old=sap?cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&String(x.payload?.sap_no||"").trim()===sap):null;
+      if(!old)old=cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&normalize(x.payload?.name)===normalize(name));
+      if(old){
+       const p=old.payload||{};
+       const saved=await DebooDB.save("employees",{...p,name,sap_no:sap||p.sap_no||"",phone:phone||p.phone||"",branch:branch||p.branch||""},old.id);
+       const idx=cache.findIndex(x=>x.id===saved.id);if(idx>=0)cache[idx]=saved;else cache.push(saved);updated++;
+      }else{
+       const saved=await DebooDB.save("employees",{name,sap_no:sap,phone,branch,job:""});
+       cache.push(saved);added++;
+      }
+     }
+     if(employeeImportFile){
+      const doc=await DebooDB.save("documents",{title:"استيراد بيانات الموظفين",category:"ملفات بيانات الموظفين",reference:employeeImportFile.name,notes:"الملف الأصلي المستخدم لاستيراد سجل الموظفين",source:"employee-import"});
+      await DebooDB.saveAttachment(doc.id,employeeImportFile);
+     }
+     await refresh();currentEdit=null;searchTerm="";renderEntity("employees");
+     toast("تم حفظ بيانات الموظفين: إضافة "+added+" وتحديث "+updated+".");
+    }catch(error){
+     await refresh().catch(()=>{});
+     if(importStatus)importStatus.textContent="توقف الحفظ بعد إضافة "+added+" وتحديث "+updated+". يمكنك مراجعة القائمة وإعادة الاستيراد؛ سيتم تحديث السجلات المطابقة بدل تكرارها. "+(error.message||"");
+     toast("تعذر إكمال الحفظ: "+(error.message||error));
+     button.disabled=false;button.textContent="إعادة المحاولة / استكمال الحفظ";
+    }
+   };
+  };
+  if(fileInput)fileInput.onchange=async()=>{
+   const file=fileInput.files?.[0];if(!file)return;
+   if(file.size>15*1024*1024){toast("الحد الأقصى لحجم الملف 15 ميجابايت.");fileInput.value="";return;}
+   if(importStatus)importStatus.textContent="جارٍ قراءة الملف محليًا...";
+   try{
+    if(!window.DEEBPDFRoster)throw new Error("محرك قراءة PDF غير جاهز.");
+    const result=await window.DEEBPDFRoster.read(file,{branches:cache.filter(x=>x.entity_type==="branches"&&!x.is_archived).map(x=>x.payload?.name).filter(Boolean),defaultShift:null});
+    if(!result.rows?.length)throw new Error("لم يتم العثور على أسماء. تأكد أن الملف واضح ويحتوي على نص أو صورة مقروءة.");
+    employeeImportRows=result.rows.map(r=>({name:r.name||"",sap_no:r.sap_no||"",phone:r.phone||"",branch:r.branch||""}));
+    employeeImportFile=file;drawEmployeeImport();
+    if(importStatus)importStatus.textContent="تمت قراءة "+result.pages+" صفحة واستخراج "+employeeImportRows.length+" سجل"+(result.ocrPages?" باستخدام OCR عربي محلي":"")+".";
+   }catch(error){if(importStatus)importStatus.textContent=error.message||"تعذرت قراءة الملف.";toast(importStatus.textContent);}
+  };
+ }
  const saveShiftContext=$("#savePatrolShiftContext");
  if(saveShiftContext)saveShiftContext.addEventListener("click",()=>{
   const branch=$("#patrolSessionBranch")?.value.trim()||"",supervisor=$("#patrolSessionSupervisor")?.value.trim()||"",shift=$("#patrolSessionShift")?.value||"";
