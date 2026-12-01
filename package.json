@@ -12,12 +12,14 @@
     "prepare:android": "node prepare-android.js",
     "configure:android:share": "node configure-android-share.js",
     "build:native-plugins": "esbuild native-plugins-entry.js --bundle --format=iife --outfile=www/native-plugins.bundle.js",
-    "prepare:android:icons": "node prepare-android-icons.js"
+    "prepare:android:icons": "node prepare-android-icons.js",
+    "build:pdf-tools": "esbuild pdfjs-entry.js --bundle --format=iife --outfile=pdfjs.bundle.js && esbuild node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs --bundle --format=esm --outfile=pdf.worker.bundle.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor/android": "^8.0.2",
-    "@capacitor/core": "^8.0.2"
+    "@capacitor/core": "^8.0.2",
+    "pdfjs-dist": "^5.4.394"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.2",
