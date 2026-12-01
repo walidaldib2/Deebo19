@@ -70,6 +70,9 @@ jobs:
           node --check native-plugins-entry.js
           node --check biometric-entry.js
 
+      - name: Build local PDF reader
+        run: npm run build:pdf-tools
+
       - name: Prepare web assets
         run: npm run prepare:android
 
