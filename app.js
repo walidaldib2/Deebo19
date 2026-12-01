@@ -642,8 +642,6 @@ function staffDailyRosterPage(){
    };
   };
   $("#rosterDate").onchange=e=>{date=e.target.value||today;paint();};
-  $("#rosterShift").onchange=e=>{shift=e.target.value;$$("[data-roster-shift]").forEach(b=>b.classList.toggle("active",b.dataset.rosterShift===shift));paint();};
-  $$("[data-roster-shift]").forEach(b=>b.onclick=()=>{$("#rosterShift").value=b.dataset.rosterShift;shift=b.dataset.rosterShift;$$("[data-roster-shift]").forEach(x=>x.classList.toggle("active",x===b));paint();});
   $("#rosterToday").onclick=()=>{$("#rosterDate").value=today;date=today;paint();};$("#rosterSearch").oninput=paint;
   $("#rosterCancel").onclick=()=>{editId=null;draw();};
   form.onsubmit=async e=>{e.preventDefault();const p=Object.fromEntries(new FormData(form).entries());p.work_date=date;p.shift=p.shift||shift;p.employee_id=employees.find(x=>normalize(x.payload?.name)===normalize(p.employee_name))?.id||"";const dup=cache.find(x=>x.entity_type==="staff_daily_roster_entries"&&!x.is_archived&&!x.is_deleted&&x.payload?.work_date===date&&x.payload?.shift===p.shift&&normalize(x.payload?.employee_name)===normalize(p.employee_name));if(dup&&!editId){if(!confirm("الموظف مسجل بالفعل في هذه الوردية. تحديث سجله؟"))return;editId=dup.id;}try{await DebooDB.save("staff_daily_roster_entries",p,editId);editId=null;await refresh();draw();toast("تم حفظ بيانات اليومية.");}catch(err){toast(err.message||"تعذر الحفظ.");}};
