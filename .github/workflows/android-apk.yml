@@ -84,6 +84,9 @@ jobs:
 
       - name: Verify Android web assets
         run: |
+          test -s www/pdfjs.bundle.js
+          test -s www/pdf.worker.bundle.mjs
+          test -s www/pdf-roster-import.js
           test -s www/index.html
           test -s www/biometric.bundle.js
           test -s www/native-plugins.bundle.js
