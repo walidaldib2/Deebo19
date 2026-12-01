@@ -630,16 +630,20 @@ function generalFileVaultPage(){
   $("#vaultUpload").onsubmit=async e=>{
    e.preventDefault();const files=[...($("#vaultFiles").files||[])];if(!files.length){toast("اختر ملفًا واحدًا على الأقل.");return;}
    const fd=new FormData(e.currentTarget),baseTitle=String(fd.get("title")||"").trim(),category=String(fd.get("category")||"مستندات عامة").trim()||"مستندات عامة",document_date=String(fd.get("document_date")||""),notes=String(fd.get("notes")||"");
+   const oversized=files.find(file=>file.size>15*1024*1024);
+   if(oversized){const message="الملف "+oversized.name+" أكبر من الحد المسموح (15 ميجابايت). لم يبدأ حفظ أي ملف.";$("#vaultUploadStatus").textContent=message;toast(message);return;}
    const status=$("#vaultUploadStatus");status.textContent="جارٍ حفظ الملفات...";
+   const submitButton=e.currentTarget.querySelector('button[type="submit"]');
+   if(submitButton){submitButton.disabled=true;submitButton.textContent="جارٍ الحفظ...";}
    try{
     for(const file of files){
-     if(file.size>15*1024*1024)throw new Error("الملف "+file.name+" أكبر من الحد المسموح (15 ميجابايت).");
      const title=baseTitle?(files.length===1?baseTitle:baseTitle+" - "+file.name.replace(/\.[^.]+$/,"")):file.name.replace(/\.[^.]+$/,"");
      const row=await DebooDB.save("documents",{title,category,reference:file.name,document_date,notes,source:"general-vault"});
      await DebooDB.saveAttachment(row.id,file);
     }
     toast("تم حفظ "+files.length+" ملف/ملفات في الخزنة محليًا.");editing=null;await load();
    }catch(error){status.textContent=error.message||"تعذر الحفظ.";toast(status.textContent);}
+   finally{if(submitButton){submitButton.disabled=false;submitButton.textContent="حفظ الملفات في الخزنة";}}
   };
   $("#vaultEditForm")?.addEventListener("submit",async e=>{
    e.preventDefault();const fd=new FormData(e.currentTarget),id=String(fd.get("id")),old=editing;
