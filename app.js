@@ -589,8 +589,8 @@ function staffDailyRosterPage(){
    $("#rosterRows").querySelectorAll("[data-roster-remove]").forEach(b=>b.onclick=async()=>{if(!confirm("حذف هذا السطر من اليومية فقط؟"))return;await DebooDB.archive(b.dataset.rosterRemove,"حذف من يومية الموظفين");await refresh();paint();});
   };
   $("#rosterDate").onchange=e=>{date=e.target.value||today;paint();};
-  $("#rosterShift").onchange=e=>{shift=e.target.value;$("[data-roster-shift]").forEach(b=>b.classList.toggle("active",b.dataset.rosterShift===shift));paint();};
-  $("[data-roster-shift]").forEach(b=>b.onclick=()=>{$("#rosterShift").value=b.dataset.rosterShift;shift=b.dataset.rosterShift;$("[data-roster-shift]").forEach(x=>x.classList.toggle("active",x===b));paint();});
+  $("#rosterShift").onchange=e=>{shift=e.target.value;$$("[data-roster-shift]").forEach(b=>b.classList.toggle("active",b.dataset.rosterShift===shift));paint();};
+  $$("[data-roster-shift]").forEach(b=>b.onclick=()=>{$("#rosterShift").value=b.dataset.rosterShift;shift=b.dataset.rosterShift;$$("[data-roster-shift]").forEach(x=>x.classList.toggle("active",x===b));paint();});
   $("#rosterToday").onclick=()=>{$("#rosterDate").value=today;date=today;paint();};
   $("#rosterSearch").oninput=paint;
   $("#rosterCancel").onclick=()=>{editId=null;draw();};
@@ -647,16 +647,16 @@ function generalFileVaultPage(){
    catch(error){toast(error.message||"تعذر تعديل البيانات.");}
   });
   $("#vaultCancelEdit")?.addEventListener("click",()=>{editing=null;load();});
-  $("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
-  $("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
+  $$("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
+  $$("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
   const openFile=async(id,download)=>{
    if(!id)return;try{const item=await DebooDB.getAttachment(id);if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
     if(download){await DebooDB.downloadBlob(item.blob,item.name);return;}
     const url=URL.createObjectURL(item.blob),win=window.open(url,"_blank");if(!win){await DebooDB.downloadBlob(item.blob,item.name);}setTimeout(()=>URL.revokeObjectURL(url),60000);
    }catch(error){toast(error.message||"تعذر فتح الملف.");}
   };
-  $("[data-vault-open]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultOpen,false));
-  $("[data-vault-download]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultDownload,true));
+  $$("[data-vault-open]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultOpen,false));
+  $$("[data-vault-download]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultDownload,true));
  };
  let paintTimer=null;const paintSoon=()=>{clearTimeout(paintTimer);paintTimer=setTimeout(()=>load(),250);};
  load().catch(error=>{console.error("DEEB file vault:",error);area.innerHTML=pageHead("خزنة المستندات والملفات")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
