@@ -594,7 +594,48 @@ function staffDailyRosterPage(){
    target.innerHTML='<div class="notice">تم التعرف على '+importRows.length+' سجل. راجع وعدّل البيانات قبل الاعتماد.</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>ساب</th><th>الهاتف</th><th>الوردية</th><th>الفرع / الموقع</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input data-imp="name" data-i="'+i+'" value="'+esc(r.name)+'"></td><td><input data-imp="sap_no" data-i="'+i+'" value="'+esc(r.sap_no||"")+'"></td><td><input data-imp="phone" data-i="'+i+'" value="'+esc(r.phone||"")+'"></td><td><select data-imp="shift" data-i="'+i+'">'+shifts.map(x=>'<option '+(x===r.shift?'selected':'')+'>'+x+'</option>').join("")+'</select></td><td><input data-imp="branch" data-i="'+i+'" list="rosterBranchNames" value="'+esc(r.branch||"")+'"></td></tr>').join("")+'</tbody></table></div><div class="actions"><button class="primary" id="rosterImportSave">اعتماد وإضافة الأسماء لليومية</button><button class="secondary" id="rosterImportCancel">إلغاء</button></div>';
    target.querySelectorAll("[data-imp]").forEach(el=>el.onchange=()=>{importRows[+el.dataset.i][el.dataset.imp]=el.value;});
    $("#rosterImportCancel").onclick=()=>{importRows=[];importFile=null;preview();};
-   $("#rosterImportSave").onclick=async()=>{const valid=importRows.filter(r=>String(r.name||"").trim().length>=3);if(!valid.length){toast("لا توجد أسماء صالحة.");return;}try{for(const r of valid){const p={employee_name:String(r.name).trim(),sap_no:String(r.sap_no||"").trim(),phone:String(r.phone||"").trim(),branch:String(r.branch||"").trim()||"غير محدد",status:"موجود",notes:"مستخرج من "+(importFile?.name||"ملف PDF"),work_date:date,shift:r.shift||shift,source:"pdf-import",employee_id:employees.find(x=>normalize(x.payload?.name)===normalize(r.name))?.id||""};const dup=cache.find(x=>x.entity_type==="staff_daily_roster_entries"&&!x.is_archived&&!x.is_deleted&&x.payload?.work_date===date&&x.payload?.shift===p.shift&&normalize(x.payload?.employee_name)===normalize(p.employee_name));await DebooDB.save("staff_daily_roster_entries",p,dup?.id||null);}if(importFile){const doc=await DebooDB.save("documents",{title:"كشف اليومية "+date,category:"ملف اليومية",reference:importFile.name,notes:"الملف الأصلي المرتبط بالاستيراد",source:"daily-roster"});await DebooDB.saveAttachment(doc.id,importFile);}const count=valid.length;importRows=[];importFile=null;await refresh();draw();toast("تم تجهيز اليومية من الملف: "+count+" اسم.");}catch(err){toast(err.message||"تعذر اعتماد اليومية.");}};
+   $("#rosterImportSave").onclick=async(event)=>{
+    event.preventDefault();
+    const button=$("#rosterImportSave"),status=$("#rosterPdfStatus");
+    const valid=importRows.filter(r=>String(r.name||"").trim().length>=3);
+    if(!valid.length){toast("لا توجد أسماء صالحة.");return;}
+    button.disabled=true;button.textContent="جارٍ حفظ اليومية وبيانات الموظفين...";
+    if(status)status.textContent="جارٍ الحفظ محليًا، لا تغلق الصفحة...";
+    let savedRoster=0,savedEmployees=0;
+    try{
+     for(const r of valid){
+      const name=String(r.name||"").trim(),sap=String(r.sap_no||"").trim(),phone=String(r.phone||"").trim(),branch=String(r.branch||"").trim();
+      let employee=cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&((sap&&String(x.payload?.sap_no||"").trim()===sap)||normalize(x.payload?.name)===normalize(name)));
+      if(employee){
+       const old=employee.payload||{};
+       const updated=await DebooDB.save("employees",{...old,name,sap_no:sap||old.sap_no||"",phone:phone||old.phone||"",branch:branch||old.branch||""},employee.id);
+       Object.assign(employee,updated);savedEmployees++;
+      }else{
+       const created=await DebooDB.save("employees",{name,sap_no:sap,phone,branch,job:""});
+       cache.push(created);savedEmployees++;
+      }
+      const p={employee_name:name,sap_no:sap,phone,branch:branch||"غير محدد",status:"موجود",notes:"مستخرج من "+(importFile?.name||"ملف PDF"),work_date:date,shift:r.shift||shift,source:"pdf-import",employee_id:(cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&normalize(x.payload?.name)===normalize(name))?.id)||""};
+      const dup=cache.find(x=>x.entity_type==="staff_daily_roster_entries"&&!x.is_archived&&!x.is_deleted&&x.payload?.work_date===date&&x.payload?.shift===p.shift&&normalize(x.payload?.employee_name)===normalize(p.employee_name));
+      const saved=await DebooDB.save("staff_daily_roster_entries",p,dup?.id||null);
+      const existingIndex=cache.findIndex(x=>x.id===saved.id);if(existingIndex>=0)cache[existingIndex]=saved;else cache.push(saved);
+      savedRoster++;
+     }
+     if(importFile){
+      const doc=await DebooDB.save("documents",{title:"كشف اليومية "+date,category:"ملف اليومية",reference:importFile.name,notes:"الملف الأصلي المرتبط بالاستيراد",source:"daily-roster"});
+      await DebooDB.saveAttachment(doc.id,importFile);
+     }
+     await refresh();
+     const count=savedRoster;importRows=[];importFile=null;draw();
+     toast("تم الحفظ بنجاح: "+count+" سجل يومية، وتحديث/إضافة "+savedEmployees+" موظف في بيانات الموظفين.");
+    }catch(err){
+     await refresh().catch(()=>{});
+     if(status)status.textContent="تعذر إكمال الحفظ بعد حفظ "+savedRoster+" سجل يومية و"+savedEmployees+" موظف. السبب: "+(err?.message||err);
+     toast("خطأ في الحفظ: "+(err?.message||"تعذر حفظ البيانات."));
+     console.error("DEEB daily roster import save failed",err,{savedRoster,savedEmployees});
+    }finally{
+     const current=$("#rosterImportSave");if(current){current.disabled=false;current.textContent="إعادة المحاولة / استكمال الحفظ";}
+    }
+   };
   };
   $("#rosterDate").onchange=e=>{date=e.target.value||today;paint();};
   $("#rosterShift").onchange=e=>{shift=e.target.value;$$("[data-roster-shift]").forEach(b=>b.classList.toggle("active",b.dataset.rosterShift===shift));paint();};
