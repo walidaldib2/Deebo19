@@ -609,16 +609,18 @@ function staffDailyRosterPage(){
     try{
      for(const r of valid){
       const name=String(r.name||"").trim(),sap=String(r.sap_no||"").trim(),phone=String(r.phone||"").trim(),branch=String(r.branch||"").trim();
-      let employee=cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&((sap&&String(x.payload?.sap_no||"").trim()===sap)||normalize(x.payload?.name)===normalize(name)));
+      let employee=sap?cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&String(x.payload?.sap_no||"").trim()===sap):null;
+      if(!employee)employee=cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&normalize(x.payload?.name)===normalize(name));
+      let employeeId="";
       if(employee){
        const old=employee.payload||{};
        const updated=await DebooDB.save("employees",{...old,name,sap_no:sap||old.sap_no||"",phone:phone||old.phone||"",branch:branch||old.branch||""},employee.id);
-       Object.assign(employee,updated);savedEmployees++;
+       Object.assign(employee,updated);employeeId=updated.id;savedEmployees++;
       }else{
        const created=await DebooDB.save("employees",{name,sap_no:sap,phone,branch,job:""});
-       cache.push(created);savedEmployees++;
+       cache.push(created);employeeId=created.id;savedEmployees++;
       }
-      const p={employee_name:name,sap_no:sap,phone,branch:branch||"غير محدد",status:"موجود",notes:"مستخرج من "+(importFile?.name||"ملف PDF"),work_date:date,shift:r.shift||shift,source:"pdf-import",employee_id:(cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&normalize(x.payload?.name)===normalize(name))?.id)||""};
+      const p={employee_name:name,sap_no:sap,phone,branch:branch||"غير محدد",status:"موجود",notes:"مستخرج من "+(importFile?.name||"ملف PDF"),work_date:date,shift:r.shift||shift,source:"pdf-import",employee_id:employeeId};
       const dup=cache.find(x=>x.entity_type==="staff_daily_roster_entries"&&!x.is_archived&&!x.is_deleted&&x.payload?.work_date===date&&x.payload?.shift===p.shift&&normalize(x.payload?.employee_name)===normalize(p.employee_name));
       const saved=await DebooDB.save("staff_daily_roster_entries",p,dup?.id||null);
       const existingIndex=cache.findIndex(x=>x.id===saved.id);if(existingIndex>=0)cache[existingIndex]=saved;else cache.push(saved);
