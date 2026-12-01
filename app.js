@@ -650,10 +650,22 @@ function generalFileVaultPage(){
   $$("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
   $$("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
   const openFile=async(id,download)=>{
-   if(!id)return;try{const item=await DebooDB.getAttachment(id);if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
+   if(!id)return;
+   // Open a blank tab synchronously before IndexedDB awaits, otherwise Android/Chrome
+   // treats the later window.open as a popup and silently blocks the preview.
+   const previewWindow=download?null:window.open("about:blank","_blank");
+   try{
+    const item=await DebooDB.getAttachment(id);
+    if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
     if(download){await DebooDB.downloadBlob(item.blob,item.name);return;}
-    const url=URL.createObjectURL(item.blob),win=window.open(url,"_blank");if(!win){await DebooDB.downloadBlob(item.blob,item.name);}setTimeout(()=>URL.revokeObjectURL(url),60000);
-   }catch(error){toast(error.message||"تعذر فتح الملف.");}
+    const url=URL.createObjectURL(item.blob);
+    if(previewWindow){previewWindow.location.href=url;}
+    else{await DebooDB.downloadBlob(item.blob,item.name);toast("تعذر فتح المعاينة داخل التطبيق؛ تم تجهيز نسخة للتنزيل.");}
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+   }catch(error){
+    try{if(previewWindow)previewWindow.close();}catch(_){}
+    toast(error.message||"تعذر فتح الملف.");
+   }
   };
   $$("[data-vault-open]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultOpen,false));
   $$("[data-vault-download]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultDownload,true));
