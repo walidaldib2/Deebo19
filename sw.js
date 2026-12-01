@@ -1,4 +1,4 @@
-const CACHE = "deebo-local-v10-29";
+const CACHE = "deebo-local-v10-30";
 
 const CORE = [
   "./",
@@ -12,6 +12,17 @@ const CORE = [
   "./pdfjs.bundle.js",
   "./pdf.worker.bundle.mjs",
   "./pdf-roster-import.js",
+  "./ocr.bundle.js",
+  "./ocr/worker.min.js",
+  "./ocr/lang/ara.traineddata.gz",
+  "./ocr/core/tesseract-core.wasm.js",
+  "./ocr/core/tesseract-core-simd.wasm.js",
+  "./ocr/core/tesseract-core-lstm.wasm.js",
+  "./ocr/core/tesseract-core-simd-lstm.wasm.js",
+  "./ocr/core/tesseract-core.wasm",
+  "./ocr/core/tesseract-core-simd.wasm",
+  "./ocr/core/tesseract-core-lstm.wasm",
+  "./ocr/core/tesseract-core-simd-lstm.wasm",
   "./manifest.json",
   "./icon.svg",
   "./preferences.js",
