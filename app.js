@@ -565,7 +565,7 @@ function home(){if(localStorage.getItem("deboo_weather_city")==="Shibin El Kom")
 async function weather(city){if(!city)return;localStorage.setItem("deboo_weather_city",city);$("#weatherDesc").textContent="جارٍ جلب البيانات...";try{const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ar&format=json`);const j=await g.json();if(!j.results?.length)throw Error("لم يتم العثور على الموقع");await weatherCoords(j.results[0].latitude,j.results[0].longitude,j.results[0].name)}catch(e){$("#weatherDesc").textContent="تعذر تحديث الطقس";$("#weatherExtra").textContent=e.message}}
 async function weatherCoords(lat,lon,name="موقعك"){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&timezone=auto`);if(!r.ok)throw Error("خدمة الطقس غير متاحة");const j=await r.json(),c=j.current;const desc=({0:"سماء صافية",1:"غالبًا صافٍ",2:"غائم جزئيًا",3:"غائم",45:"ضباب",48:"ضباب متجمد",51:"رذاذ خفيف",61:"مطر خفيف",63:"مطر متوسط",65:"مطر غزير",71:"ثلوج خفيفة",80:"زخات مطر",95:"عواصف رعدية"})[c.weather_code]||"حالة جوية متغيرة";$("#weatherTemp").textContent=Math.round(c.temperature_2m)+"°";$("#weatherDesc").textContent=desc+" — "+name;$("#weatherExtra").textContent=`الرطوبة ${c.relative_humidity_2m}% • الرياح ${c.wind_speed_10m} كم/س • المحسوسة ${c.apparent_temperature}°`;$("#weatherUpdated").textContent="آخر تحديث: "+new Date().toLocaleTimeString("ar-EG")}catch(e){$("#weatherDesc").textContent="تعذر تحديث الطقس";$("#weatherExtra").textContent=e.message}}
 function groupPage(p){const list=pageGroups[p]||[];area.innerHTML=pageHead(p==="follow"?"متابعة الفروع":"البيانات الأساسية")+"<div class=\"subnav\">"+list.map((t,i)=>"<button data-type=\""+t+"\" class=\""+(i===0?"active":"")+"\">"+labels[t]+"</button>").join("")+"</div><div id=\"groupContent\"></div>";$$(".subnav button").forEach(b=>b.onclick=()=>{$$(".subnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentEdit=null;currentEmployeeDetailId=null;renderEntity(b.dataset.type)});renderEntity(list[0]);}
-function dataManagementPage(){area.innerHTML=pageHead("البيانات الأساسية","<button class=\"secondary\" id=\"backSystem\">رجوع للقائمة الرئيسية</button>")+"<p class=\"muted\">سجّل البيانات الأساسية للفروع وأفراد الدوريات والدراجات والمواقع والمديرين والمستندات والبيانات الإضافية من مكان واحد. ستظهر البيانات المسجلة في قوائم الاختيار بالنماذج المرتبطة بها.</p><div class=\"subnav\">"+pageGroups.data.map((t,i)=>"<button data-type=\""+t+"\" class=\""+(i===0?"active":"")+"\">"+labels[t]+"</button>").join("")+"<button data-special=\"smartDocuments\">المستندات الذكية</button><button data-special=\"staffDailyRoster\">اليومية</button></div><div id=\"groupContent\"></div>";$("#backSystem").onclick=()=>render("landing");$$(".subnav button").forEach(b=>b.onclick=()=>{$$(".subnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentEdit=null;currentEmployeeDetailId=null;if(b.dataset.special==="smartDocuments")render("smartDocuments");else if(b.dataset.special==="staffDailyRoster")render("staffDailyRoster");else renderEntity(b.dataset.type)});renderEntity(pageGroups.data[0]);}
+function dataManagementPage(){area.innerHTML=pageHead("البيانات الأساسية","<button class=\"secondary\" id=\"backSystem\">رجوع للقائمة الرئيسية</button>")+"<p class=\"muted\">سجّل البيانات الأساسية للفروع وأفراد الدوريات والدراجات والمواقع والمديرين والمستندات والبيانات الإضافية من مكان واحد. ستظهر البيانات المسجلة في قوائم الاختيار بالنماذج المرتبطة بها.</p><div class=\"subnav\">"+pageGroups.data.map((t,i)=>"<button data-type=\""+t+"\" class=\""+(i===0?"active":"")+"\">"+labels[t]+"</button>").join("")+"<button data-special=\"smartDocuments\">المستندات الذكية</button><button data-special=\"staffDailyRoster\">اليومية</button><button data-special=\"generalFileVault\">خزنة المستندات والملفات</button></div><div id=\"groupContent\"></div>";$("#backSystem").onclick=()=>render("landing");$$(".subnav button").forEach(b=>b.onclick=()=>{$$(".subnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentEdit=null;currentEmployeeDetailId=null;if(b.dataset.special==="smartDocuments")render("smartDocuments");else if(b.dataset.special==="staffDailyRoster")render("staffDailyRoster");else if(b.dataset.special==="generalFileVault")render("generalFileVault");else renderEntity(b.dataset.type)});renderEntity(pageGroups.data[0]);}
 function smartDocumentsPage(){area.innerHTML=pageHead("المستندات الذكية",'<button class="secondary" id="backToData">العودة إلى البيانات</button>')+'<div class="card"><h3>قراءة المستندات وإضافة بياناتها</h3><p class="muted">هذا القسم مخصص لاستيراد صور المستندات وملفات PDF، واستخراج البيانات منها ثم مراجعتها قبل إضافتها إلى السجلات المناسبة.</p><div class="notice">واجهة القراءة والاعتماد ستُفعّل بعد تجهيز محرك OCR العربي وقراءة PDF محليًا داخل التطبيق. لن تُرسل الملفات أو البيانات إلى الإنترنت، ولن تُضاف أي بيانات تلقائيًا دون مراجعتك.</div></div>';$("#backToData").onclick=()=>render("data");}
 function staffDailyRosterPage(){
  const today=localISODate(),shifts=["الوردية الأولى","الوردية الثانية","الوردية الثالثة"];
@@ -599,6 +599,67 @@ function staffDailyRosterPage(){
   paint();
  };
  draw();
+}
+function generalFileVaultPage(){
+ let search="",editing=null,selectedCategory="الكل";
+ const today=localISODate();
+ const load=async()=>{
+  const rows=await DebooDB.all({archived:false});
+  const docs=rows.filter(r=>r.entity_type==="documents"&&r.payload?.source==="general-vault"&&!r.is_deleted);
+  const enriched=await Promise.all(docs.map(async r=>({record:r,files:await DebooDB.attachments(r.id)})));
+  const categories=[...new Set(enriched.map(x=>x.record.payload?.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
+  const q=normalize(search);
+  const visible=enriched.filter(x=>{
+   const p=x.record.payload||{},hay=[p.title,p.category,p.reference,p.notes,...x.files.map(f=>f.name)].join(" ");
+   return (!q||normalize(hay).includes(q))&&(selectedCategory==="الكل"||p.category===selectedCategory);
+  });
+  const categoryOptions=["الكل",...categories].map(c=>'<option value="'+esc(c)+'" '+(selectedCategory===c?'selected':'')+'>'+esc(c)+'</option>').join("");
+  const cards=visible.map(x=>{
+   const p=x.record.payload||{},file=x.files[0],name=file?.name||p.reference||"ملف بدون مرفق";
+   return '<article class="card vault-file"><h3>'+esc(p.title||name)+'</h3><p class="muted">'+esc(p.category||"بدون تصنيف")+' · '+esc(p.document_date||"تاريخ غير محدد")+'</p><p>'+esc(name)+'</p>'+(p.notes?'<p>'+esc(p.notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-vault-open="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>فتح الملف</button><button type="button" class="secondary" data-vault-download="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>حفظ نسخة</button><button type="button" class="secondary" data-vault-edit="'+esc(x.record.id)+'">تعديل البيانات</button><button type="button" class="danger" data-vault-archive="'+esc(x.record.id)+'">أرشفة / إزالة من العرض</button></div></article>';
+  }).join("");
+  area.innerHTML=pageHead("خزنة المستندات والملفات",'<button class="secondary" id="vaultBack">العودة إلى البيانات</button>')+
+   '<div class="card"><p class="muted">أرشيف مستقل لحفظ الصور وملفات PDF وWord وExcel وغيرها. تُحفظ الملفات الأصلية محليًا على الجهاز، ولا تُقرأ محتوياتها أو تُضاف بياناتها تلقائيًا من هذا القسم.</p><div class="notice">الحد الحالي للمرفق الواحد 15 ميجابايت. الملفات لا تُرفع إلى أي خدمة خارجية.</div>'+
+   '<form id="vaultUpload" class="form"><div class="field"><label>اختيار الملفات</label><input id="vaultFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.ppt,.pptx,.csv"></div><div class="field"><label>عنوان الحفظ (اختياري)</label><input name="title" placeholder="مثال: كشوف أسماء الموظفين"></div><div class="field"><label>التصنيف</label><input name="category" list="vaultCategories" value="مستندات عامة"><datalist id="vaultCategories">'+categories.map(c=>'<option value="'+esc(c)+'">').join("")+'</datalist></div><div class="field"><label>تاريخ المستند</label><input name="document_date" type="date" value="'+today+'"></div><div class="field"><label>ملاحظات</label><textarea name="notes" rows="2"></textarea></div><button class="primary" type="submit">حفظ الملفات في الخزنة</button><span id="vaultUploadStatus" class="muted"></span></form></div>'+
+   '<div class="card"><div class="form"><div class="field"><label>بحث</label><input id="vaultSearch" value="'+esc(search)+'" placeholder="ابحث بالعنوان أو اسم الملف أو الملاحظات"></div><div class="field"><label>التصنيف</label><select id="vaultCategory">'+categoryOptions+'</select></div></div><p class="muted">عدد الملفات المحفوظة: '+visible.length+'</p></div>'+
+   (editing?'<div class="card"><h3>تعديل بيانات الملف</h3><form id="vaultEditForm" class="form"><input type="hidden" name="id" value="'+esc(editing.id)+'"><div class="field"><label>العنوان</label><input name="title" required value="'+esc(editing.payload?.title||"")+'"></div><div class="field"><label>التصنيف</label><input name="category" list="vaultCategoriesEdit" value="'+esc(editing.payload?.category||"مستندات عامة")+'"><datalist id="vaultCategoriesEdit">'+categories.map(c=>'<option value="'+esc(c)+'">').join("")+'</datalist></div><div class="field"><label>تاريخ المستند</label><input name="document_date" type="date" value="'+esc(editing.payload?.document_date||"")+'"></div><div class="field"><label>ملاحظات</label><textarea name="notes" rows="2">'+esc(editing.payload?.notes||"")+'</textarea></div><button class="primary" type="submit">حفظ التعديلات</button><button class="secondary" type="button" id="vaultCancelEdit">إلغاء</button></form></div>':'')+
+   '<div class="vault-files">'+(cards||'<div class="card muted">لا توجد ملفات مطابقة. ارفع ملفًا من النموذج أعلاه للبدء.</div>')+'</div>';
+  $("#vaultBack").onclick=()=>render("data");
+  $("#vaultSearch").oninput=e=>{search=e.target.value;paintSoon();};
+  $("#vaultCategory").onchange=e=>{selectedCategory=e.target.value;load();};
+  $("#vaultUpload").onsubmit=async e=>{
+   e.preventDefault();const files=[...($("#vaultFiles").files||[])];if(!files.length){toast("اختر ملفًا واحدًا على الأقل.");return;}
+   const fd=new FormData(e.currentTarget),baseTitle=String(fd.get("title")||"").trim(),category=String(fd.get("category")||"مستندات عامة").trim()||"مستندات عامة",document_date=String(fd.get("document_date")||""),notes=String(fd.get("notes")||"");
+   const status=$("#vaultUploadStatus");status.textContent="جارٍ حفظ الملفات...";
+   try{
+    for(const file of files){
+     if(file.size>15*1024*1024)throw new Error("الملف "+file.name+" أكبر من الحد المسموح (15 ميجابايت).");
+     const title=baseTitle?(files.length===1?baseTitle:baseTitle+" - "+file.name.replace(/\.[^.]+$/,"")):file.name.replace(/\.[^.]+$/,"");
+     const row=await DebooDB.save("documents",{title,category,reference:file.name,document_date,notes,source:"general-vault"});
+     await DebooDB.saveAttachment(row.id,file);
+    }
+    toast("تم حفظ "+files.length+" ملف/ملفات في الخزنة محليًا.");editing=null;await load();
+   }catch(error){status.textContent=error.message||"تعذر الحفظ.";toast(status.textContent);}
+  };
+  $("#vaultEditForm")?.addEventListener("submit",async e=>{
+   e.preventDefault();const fd=new FormData(e.currentTarget),id=String(fd.get("id")),old=editing;
+   try{await DebooDB.save("documents",{...old.payload,title:String(fd.get("title")||"").trim(),category:String(fd.get("category")||"").trim(),document_date:String(fd.get("document_date")||""),notes:String(fd.get("notes")||""),source:"general-vault"},id);editing=null;toast("تم تعديل بيانات الملف.");await load();}
+   catch(error){toast(error.message||"تعذر تعديل البيانات.");}
+  });
+  $("#vaultCancelEdit")?.addEventListener("click",()=>{editing=null;load();});
+  $("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
+  $("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
+  const openFile=async(id,download)=>{
+   if(!id)return;try{const item=await DebooDB.getAttachment(id);if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
+    if(download){await DebooDB.downloadBlob(item.blob,item.name);return;}
+    const url=URL.createObjectURL(item.blob),win=window.open(url,"_blank");if(!win){await DebooDB.downloadBlob(item.blob,item.name);}setTimeout(()=>URL.revokeObjectURL(url),60000);
+   }catch(error){toast(error.message||"تعذر فتح الملف.");}
+  };
+  $("[data-vault-open]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultOpen,false));
+  $("[data-vault-download]").forEach(b=>b.onclick=()=>openFile(b.dataset.vaultDownload,true));
+ };
+ let paintTimer=null;const paintSoon=()=>{clearTimeout(paintTimer);paintTimer=setTimeout(()=>load(),250);};
+ load().catch(error=>{console.error("DEEB file vault:",error);area.innerHTML=pageHead("خزنة المستندات والملفات")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
 }
 function emergencyPage(){area.innerHTML=`${pageHead("الطوارئ")}<div class="subnav"><button data-type="emergencies">حالات الطوارئ</button><button data-type="emergency_people">أفراد الطوارئ</button></div><div id="groupContent"></div>`;$$(".subnav button").forEach(b=>b.onclick=()=>{currentEdit=null;renderEntity(b.dataset.type)});renderEntity("emergencies")}
 function patrolTimeMinutes(value){
@@ -1790,6 +1851,7 @@ function render(p){
   else if(p==="data")dataManagementPage();
   else if(p==="smartDocuments")smartDocumentsPage();
   else if(p==="staffDailyRoster")staffDailyRosterPage();
+  else if(p==="generalFileVault")generalFileVaultPage();
   else if(p==="attendance")singleSectionPage("سجل الغياب والاستئذان","absences");
   else if(p==="incidents")singleSectionPage("الحوادث والبلاغات","incidents");
   else if(p==="tasks")singleSectionPage("المهام والتكليفات","tasks");
