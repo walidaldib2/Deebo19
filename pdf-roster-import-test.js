@@ -43,3 +43,13 @@ vm.runInContext(fs.readFileSync("pdf-roster-import.js","utf8"),context);
  assert.equal(terminated,true);
  console.log("Scanned Arabic PDF OCR fallback test passed.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+(async()=>{
+ const items=[{str:"يوسف حسن رقم ساب 76543 01011112222",transform:[1,0,0,1,300,90]}];
+ context.window.pdfjsLib={getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items})})})})};
+ const unassigned=await context.window.DEEBPDFRoster.read({arrayBuffer:async()=>new ArrayBuffer(0)},{branches:[]});
+ assert.equal(unassigned.rows.length,1);
+ assert.equal(unassigned.rows[0].shift,"غير محددة");
+ console.log("Unassigned shift review test passed.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
