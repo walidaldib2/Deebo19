@@ -36,6 +36,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install
+      - run: npm run build:pdf-tools
       - run: npm run prepare:android
       - run: npm run build:biometric
       - run: npm run build:native-plugins
