@@ -3,7 +3,7 @@
 const digits=v=>String(v??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 function shiftOf(s,current){if(/الوردية\s*(?:الأولى|الاولى|1|١)/.test(s))return "الوردية الأولى";if(/الوردية\s*(?:الثانية|2|٢)/.test(s))return "الوردية الثانية";if(/الوردية\s*(?:الثالثة|3|٣)/.test(s))return "الوردية الثالثة";return current;}
 function linesOf(items){const rows=[];for(const it of items||[]){const str=String(it.str||"").trim();if(!str)continue;const t=it.transform||[],x=+t[4]||0,y=+t[5]||0;let row=rows.find(r=>Math.abs(r.y-y)<2.5);if(!row){row={y,parts:[]};rows.push(row);}row.parts.push({x,str});}return rows.sort((a,b)=>b.y-a.y).map(r=>r.parts.sort((a,b)=>b.x-a.x).map(p=>p.str).join(" ").replace(/\s+/g," ").trim()).filter(Boolean);}
-async function read(file,{branches=[],defaultShift="الوردية الأولى",onProgress=()=>{}}={}){
+async function read(file,{branches=[],defaultShift=null,onProgress=()=>{}}={}){
  if(!window.pdfjsLib)throw Error("مكتبة PDF غير محملة.");
  const doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,rows=[];
  let active=defaultShift,activeBranch="",ocrWorker=null,ocrPages=0;
@@ -20,7 +20,7 @@ async function read(file,{branches=[],defaultShift="الوردية الأولى"
    const name=String(p.name||"").trim();
    if(name.length<4||!/[ء-ي]/.test(name)||/^(?:الوردية|وردية|كشف اليومية|اسم الموظف|الاسم)$/i.test(name))continue;
    const ns=digits(line).match(/\b\d{4,12}\b/g)||[],phone=p.phone||"",sap=p.sap_no||(ns.find(v=>v!==phone.replace(/\D/g,"")&&v.length>=5)||"");
-   rows.push({name,sap_no:sap,phone,shift:active,branch:branchHit||activeBranch,source_line:line,page:pageNo,source:ocrPages?"ocr":"pdf-text"});
+   rows.push({name,sap_no:sap,phone,shift:active||"غير محددة",branch:branchHit||activeBranch,source_line:line,page:pageNo,source:ocrPages?"ocr":"pdf-text"});
   }
  };
  try{
