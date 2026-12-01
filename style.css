@@ -229,3 +229,72 @@ html[data-theme="light"] .branch-directory-card h3{color:#6b263b}
 html[data-theme="light"] .branch-directory-card p,html[data-theme="light"] .branch-directory-meta{color:#4b5563}
 @media(max-width:720px){.branch-directory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.branch-directory-card{padding:12px;min-height:185px}}
 @media(max-width:380px){.branch-directory-grid{grid-template-columns:1fr}}
+
+
+/* Employee PDF import and daily roster visual refinement */
+.employee-import-panel{margin:14px 0 18px;padding:20px;border:1px solid rgba(228,189,101,.55);border-radius:20px;background:linear-gradient(145deg,rgba(76,22,43,.72),rgba(8,30,29,.88));box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.employee-import-copy h3{margin:5px 0 8px;color:var(--gold2);font-size:clamp(19px,3vw,24px)}
+.employee-import-copy p{margin:0 0 14px;color:var(--muted);line-height:1.8}
+.employee-import-panel .roster-file-button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;border:1px solid var(--gold);border-radius:12px;background:rgba(8,43,37,.9);color:#fff;font-weight:700;cursor:pointer}
+.employee-import-panel .roster-file-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.employee-import-panel .roster-status{min-height:22px;color:var(--gold2);line-height:1.7}
+.employee-import-panel #employeeImportPreview{margin-top:12px}
+.employee-import-panel #employeeImportPreview .table-wrap{max-height:440px;overflow:auto;border:1px solid rgba(228,189,101,.28);border-radius:12px}
+.employee-import-panel #employeeImportPreview input{min-width:110px;width:100%;max-width:220px}
+.roster-overview{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:12px 0 16px;padding:22px;border:1px solid rgba(228,189,101,.55);border-radius:20px;background:linear-gradient(120deg,rgba(78,23,45,.9),rgba(8,43,37,.92))}
+.roster-overview h2{margin:5px 0 7px;color:var(--gold2);font-size:clamp(22px,4vw,30px)}
+.roster-overview p{margin:0;color:#d5d2cb;line-height:1.7}
+.roster-eyebrow{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.04em}
+.roster-date-fields label{display:grid;gap:7px;color:var(--gold2);font-weight:700;white-space:nowrap}
+.roster-date-fields input{min-height:44px;padding:8px 10px;border:1px solid rgba(228,189,101,.55);border-radius:10px;background:#071326;color:#fff}
+.roster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.roster-stat{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border:1px solid rgba(228,189,101,.3);border-radius:15px;background:linear-gradient(145deg,#102b2a,#101b2d)}
+.roster-stat span{color:#d6d1c7;font-size:14px}.roster-stat strong{color:var(--gold2);font-size:26px}
+.roster-import-card,.roster-manual,.roster-list-section{margin:14px 0;padding:18px;border:1px solid rgba(228,189,101,.38);border-radius:18px;background:rgba(9,23,38,.88)}
+.roster-import-card h3,.roster-list-section h3{margin:0 0 6px;color:var(--gold2)}
+.roster-import-card p{color:var(--muted);line-height:1.7}
+.roster-file-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 16px;border:1px solid var(--gold);border-radius:11px;background:#123c32;color:#fff;font-weight:700;cursor:pointer}
+.roster-file-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.roster-manual{padding:0;overflow:hidden}
+.roster-manual summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;color:var(--gold2);font-weight:800;cursor:pointer;list-style:none}
+.roster-manual summary::-webkit-details-marker{display:none}
+.roster-manual summary:after{content:"＋";color:var(--gold);font-size:20px}
+.roster-manual[open] summary:after{content:"−"}
+.roster-manual summary small{color:var(--muted);font-weight:400}
+.roster-manual-body{padding:0 18px 18px;border-top:1px solid rgba(228,189,101,.18)}
+.roster-list-heading{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:14px}
+.roster-list-heading input{max-width:280px;min-height:42px}
+.roster-shift-group{margin:14px 0;padding:14px;border:1px solid rgba(228,189,101,.3);border-right:4px solid #8c2947;border-radius:15px;background:linear-gradient(110deg,rgba(75,24,43,.32),rgba(8,43,37,.3))}
+.roster-shift-group:nth-child(2){border-right-color:#24705c}
+.roster-shift-group:nth-child(3){border-right-color:var(--gold)}
+.roster-shift-group>h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;color:var(--gold2);font-size:18px}
+.roster-shift-group>h3 small{padding:4px 10px;border:1px solid rgba(228,189,101,.35);border-radius:20px;color:#e8d7ad;font-size:12px;font-weight:500}
+.roster-simple-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.roster-simple-table th,.roster-simple-table td{padding:12px 10px;border-bottom:1px solid rgba(228,189,101,.16);text-align:right;vertical-align:middle;overflow-wrap:anywhere}
+.roster-simple-table th{color:var(--gold2);background:rgba(6,15,26,.55);font-weight:800}
+.roster-simple-table th:first-child{width:56%}
+.roster-simple-table tr:last-child td{border-bottom:0}
+.roster-row-actions{display:inline-block;position:relative;margin-inline-start:5px;vertical-align:middle}
+.roster-row-actions summary{display:inline-flex;align-items:center;justify-content:center;width:28px;height:25px;border:1px solid rgba(228,189,101,.4);border-radius:8px;color:var(--gold);cursor:pointer;list-style:none;font-weight:900;letter-spacing:1px}
+.roster-row-actions summary::-webkit-details-marker{display:none}
+.roster-row-actions>div{position:absolute;z-index:5;top:28px;right:0;display:flex;gap:5px;min-width:max-content;padding:7px;border:1px solid rgba(228,189,101,.4);border-radius:10px;background:#091629;box-shadow:0 8px 20px #0008}
+.roster-row-actions button{font-size:12px;padding:5px 8px}
+@media(max-width:620px){
+ .roster-overview{align-items:stretch;flex-direction:column;padding:16px}
+ .roster-date-fields label{white-space:normal}
+ .roster-date-fields input{width:100%}
+ .roster-stats{gap:7px}
+ .roster-stat{align-items:flex-start;flex-direction:column;padding:10px}
+ .roster-stat span{font-size:12px}
+ .roster-stat strong{font-size:23px}
+ .roster-import-card,.roster-list-section{padding:13px}
+ .roster-list-heading{align-items:stretch;flex-direction:column}
+ .roster-list-heading input{max-width:none;width:100%}
+ .roster-shift-group{padding:9px}
+ .roster-simple-table th,.roster-simple-table td{padding:10px 6px;font-size:13px}
+ .roster-simple-table th:first-child{width:58%}
+ .roster-row-actions{margin-inline-start:2px}
+ .roster-row-actions summary{width:24px;height:23px}
+ .roster-manual summary{align-items:flex-start;flex-direction:column}
+ .employee-import-panel{padding:14px}
+}
