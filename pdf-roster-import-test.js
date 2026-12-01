@@ -19,7 +19,7 @@ vm.runInContext(fs.readFileSync("pdf-roster-import.js","utf8"),context);
  const result=await context.window.DEEBPDFRoster.read({arrayBuffer:async()=>new ArrayBuffer(0)},{branches:["العباسية","مصر الجديدة"],defaultShift:"الوردية الثانية"});
  assert.equal(result.pages,1);
  assert.equal(result.rows.length,3);
- assert.deepEqual(Array.from(result.rows,r=>r.name),["أحمد محمد","منى إبراهيم","محمود علي"]);
+ assert.deepEqual(Array.from(result.rows,r=>r.name),["احمد محمد","مني ابراهيم","محمود علي"]);
  assert.deepEqual(Array.from(result.rows,r=>r.shift),["الوردية الأولى","الوردية الأولى","الوردية الثالثة"]);
  assert.deepEqual(Array.from(result.rows,r=>r.branch),["العباسية","مصر الجديدة","العباسية"]);
  assert.equal(result.rows[0].sap_no,"12345");
