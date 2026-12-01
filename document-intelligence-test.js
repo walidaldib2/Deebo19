@@ -9,5 +9,5 @@ assert.equal(rows[0].sap_no,"");
 assert.equal(rows[1].sap_no,"78321");
 assert.equal(rows[1].phone,"01123456789");
 assert.equal(api.findEmployeeDuplicate({name:"احمد محمد علي",sap_no:""},[{id:"x",payload:{name:"أحمد محمد علي"}}]).kind,"name-review");
-assert.equal(api.extractSap("رقم الهاتف 01012345678"),[].length);
+assert.equal(api.extractSap("رقم الهاتف 01012345678").length,0);
 console.log("Document intelligence parser tests passed.");
