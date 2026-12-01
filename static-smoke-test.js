@@ -643,8 +643,8 @@ const dataTypes = pageGroupsDataTypes();
 if (dataTypes.includes('employees') || dataTypes.includes('emergency_people')) {
   throw new Error('Employee registry and emergency responders must not be duplicated in master-data navigation.');
 }
-if (!menuSource.includes('["employees","سجل الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
-  throw new Error('Employee registry must remain under Security and emergency responders must remain under Emergency.');
+if (!menuSource.includes('["employees","بيانات الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
+  throw new Error('Employee registry must remain under Master Data and emergency responders must remain under Emergency.');
 }
 const allGroupedTypes = [...groupsSource.matchAll(/(?:follow|data|emergency):\[([^\]]*)\]/g)]
   .flatMap(match => [...match[1].matchAll(/"([^"]+)"/g)].map(item => item[1]));
