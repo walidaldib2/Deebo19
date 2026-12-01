@@ -210,3 +210,22 @@ html[data-theme="light"] .employee-profile{
 }
 html[data-theme="light"] .employee-name{color:#243b5a!important}
 html[data-theme="light"] .employee-meta{color:#536174!important}
+
+
+/* Branch directory cards: visual language shared with the Bikes section tiles. */
+.branch-directory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.branch-directory-card{min-width:0;min-height:190px;padding:15px;border:1.5px solid var(--gold);border-radius:22px;background:linear-gradient(145deg,#10213a,#081629);color:#f5f4f1;display:flex;flex-direction:column;gap:9px;box-shadow:0 5px 16px #0002}
+.branch-directory-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.branch-directory-icon{display:grid;place-items:center;width:42px;height:42px;border:1px solid #b58a43;border-radius:13px;background:linear-gradient(145deg,#26364b,#101c2b);font-size:25px}
+.branch-directory-order{font-size:12px;color:#d9bd7b}
+.branch-directory-card h3{margin:0;color:#f5d98f;font-size:18px;overflow-wrap:anywhere}
+.branch-directory-card p{margin:0;color:#c2cad5;font-size:13px;min-height:18px;overflow-wrap:anywhere}
+.branch-directory-meta{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#b9c2d0;font-size:12px}
+.branch-directory-meta b{color:#d9bd7b;font-weight:600}
+.branch-directory-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+.branch-directory-actions button{min-width:32px}
+html[data-theme="light"] .branch-directory-card{background:linear-gradient(145deg,#fff,#f2eee5);color:#172033}
+html[data-theme="light"] .branch-directory-card h3{color:#6b263b}
+html[data-theme="light"] .branch-directory-card p,html[data-theme="light"] .branch-directory-meta{color:#4b5563}
+@media(max-width:720px){.branch-directory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.branch-directory-card{padding:12px;min-height:185px}}
+@media(max-width:380px){.branch-directory-grid{grid-template-columns:1fr}}
