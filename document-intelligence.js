@@ -3,7 +3,7 @@
 const normalizeDigits = value => String(value ?? "").replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 const normalizeArabic = value => String(value ?? "").normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
 function extractPhones(text) {
-  const source=normalizeDigits(text), matches=source.match(/(?:\+?20[\s-]?)?0?1[0125][\s-]?\d{3}[\s-]?\d{4}/g)||[];
+  const source=normalizeDigits(text), matches=source.match(/(?:\+?20[\s-]?)?0?1[0125][\s-]?\d{4}[\s-]?\d{4}/g)||[];
   return [...new Set(matches.map(v=>v.replace(/[\s-]/g,"").replace(/^\+?20/,"0")).filter(v=>/^01[0125]\d{8}$/.test(v)))];
 }
 function extractSap(text) {
