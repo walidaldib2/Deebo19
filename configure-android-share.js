@@ -301,24 +301,34 @@ public class FileExportPlugin extends Plugin {
             final int width=webWidth;
             final int height=(int)Math.ceil(cssPageHeight*density);
             v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            v.setLayoutParams(new FrameLayout.LayoutParams(width,height));
-            v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
-            v.layout(0,0,width,height);
             int contentHeight=(int)Math.ceil(v.getContentHeight()*v.getScale());
             if(contentHeight<1)throw new Exception("تعذر تحديد ارتفاع محتوى التقرير.");
+            // Lay out the entire document, not a viewport-sized WebView. Drawing a
+            // scrolled viewport can repeat the first page on some Android WebView builds.
+            v.setLayoutParams(new FrameLayout.LayoutParams(width,contentHeight));
+            v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(contentHeight,View.MeasureSpec.EXACTLY));
+            v.layout(0,0,width,contentHeight);
+            int laidOutHeight=(int)Math.ceil(v.getContentHeight()*v.getScale());
+            if(laidOutHeight>contentHeight){
+              contentHeight=laidOutHeight;
+              v.setLayoutParams(new FrameLayout.LayoutParams(width,contentHeight));
+              v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(contentHeight,View.MeasureSpec.EXACTLY));
+              v.layout(0,0,width,contentHeight);
+            }
             int pageCount=Math.max(1,(int)Math.ceil(contentHeight/(double)height));
             if(pageCount>100)throw new Exception("عدد صفحات التقرير يتجاوز الحد الآمن ("+pageCount+").");
             document=new android.graphics.pdf.PdfDocument();
             for(int index=0;index<pageCount;index++){
               if(finished.get())return;
-              int scrollY=Math.min(index*height,Math.max(0,contentHeight-height));
-              v.scrollTo(0,scrollY);
               android.graphics.pdf.PdfDocument.PageInfo info=
                 new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create();
               android.graphics.pdf.PdfDocument.Page page=document.startPage(info);
               Canvas canvas=page.getCanvas();
               canvas.drawColor(Color.WHITE);
+              canvas.save();
+              canvas.translate(0f,-(float)(index*height));
               v.draw(canvas);
+              canvas.restore();
               document.finishPage(page);
             }
             try(FileOutputStream output=new FileOutputStream(tempPdf,false)){
@@ -327,7 +337,6 @@ public class FileExportPlugin extends Plugin {
             }
             document.close();
             document=null;
-            v.scrollTo(0,0);
             new Thread(()->renderPdfPages()).start();
           }catch(Exception error){
             if(document!=null){try{document.close();}catch(Exception ignored){}}
@@ -343,6 +352,7 @@ public class FileExportPlugin extends Plugin {
             int pageCount=renderer.getPageCount();
             if(pageCount<1||pageCount>100)throw new Exception("عدد صفحات PDF الناتج غير صالح ("+pageCount+").");
             final int width=landscape?2246:1588,height=landscape?1588:2246;
+            int savedCount=0;
             for(int index=0;index<pageCount;index++){
               if(finished.get())return;
               android.graphics.pdf.PdfRenderer.Page page=renderer.openPage(index);
@@ -357,9 +367,11 @@ public class FileExportPlugin extends Plugin {
                   int pixel=bitmap.getPixel(x,y);
                   if(Color.red(pixel)<248||Color.green(pixel)<248||Color.blue(pixel)<248){nonWhite++;break;}
                 }
-                if(nonWhite==0)throw new Exception("صفحة التقرير رقم "+(index+1)+" فارغة؛ تم إيقاف الحفظ.");
+                // Skip genuinely blank trailing/intermediate pages instead of failing
+                // the whole multi-page export. Saved images are numbered consecutively.
+                if(nonWhite==0)continue;
                 ContentValues values=new ContentValues();
-                values.put(MediaStore.Images.Media.DISPLAY_NAME,baseName+"-"+String.format(java.util.Locale.US,"%02d",index+1)+".png");
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
                 if(Build.VERSION.SDK_INT>=29){
                   values.put(MediaStore.Images.Media.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/DEEB");
@@ -378,11 +390,13 @@ public class FileExportPlugin extends Plugin {
                   ContentValues ready=new ContentValues();ready.put(MediaStore.Images.Media.IS_PENDING,0);
                   getContext().getContentResolver().update(uri,ready,null,null);
                 }
+                savedCount++;
               }finally{if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();page.close();}
             }
+            if(savedCount<1)throw new Exception("لم يحتوِ التقرير على صفحات قابلة للحفظ كصور.");
             if(finished.compareAndSet(false,true)){
               cleanup.run();
-              JSObject result=new JSObject();result.put("count",pageCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PdfDocument + PdfRenderer");
+              JSObject result=new JSObject();result.put("count",savedCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PdfDocument + PdfRenderer");
               call.resolve(result);
             }
           }catch(Exception e){fail.reject("تعذر تحويل صفحات التقرير إلى صور: "+e.getMessage());}
