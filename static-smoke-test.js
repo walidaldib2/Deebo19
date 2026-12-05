@@ -114,7 +114,10 @@ if (!androidPrep.includes('"team-sync.js"')) throw new Error('Android preparatio
 if (!html.includes('<title>DEEB19') || !html.includes('class="wordmark">DEEB19')) throw new Error('DEEB19 app shell branding is missing');
 if (!pkg.dependencies?.['@capacitor/android'] || !pkg.dependencies?.['@capacitor/core']) throw new Error('Capacitor dependencies missing');
 if (!pkg.dependencies?.['pdfjs-dist'] || !pkg.dependencies?.['tesseract.js'] || !pkg.dependencies?.['@tesseract.js-data/ara'] || !pkg.scripts?.['build:pdf-tools'] || !pkg.scripts?.['build:ocr-tools']) throw new Error('Local PDF parsing and Arabic OCR dependencies/build scripts are required');
-for (const asset of ['./pdfjs.bundle.js','./pdf.worker.bundle.mjs','./pdf-roster-import.js','./ocr.bundle.js','./ocr/worker.min.js','./ocr/lang/ara.traineddata.gz']) if (!sw.includes(asset)) throw new Error('Offline document-intelligence asset missing from service worker cache: '+asset);
+for (const asset of ['./pdfjs.bundle.js','./pdf.worker.bundle.mjs','./pdf-roster-import.js','./ocr.bundle.js','./ocr/worker.min.js','./ocr/lang/ara.traineddata']) if (!sw.includes(asset)) throw new Error('Offline document-intelligence asset missing from service worker cache: '+asset);
+const ocrEntry = fs.readFileSync(path.join(root,'ocr-entry.js'),'utf8');
+const ocrPrep = fs.readFileSync(path.join(root,'prepare-ocr.js'),'utf8');
+if (!ocrEntry.includes('gzip: false') || !ocrPrep.includes('zlib.gunzipSync') || !ocrPrep.includes('"ara.traineddata"')) throw new Error('Android Arabic OCR must load the uncompressed traineddata asset');
 if (!html.includes('src="ocr.bundle.js"') || !html.includes('src="pdf-roster-import.js"')) throw new Error('PDF/OCR import scripts must be loaded by the app shell');
 if (!pkg.dependencies['@capacitor/android'].startsWith('^8.') || !pkg.dependencies['@capacitor/core'].startsWith('^8.') || !pkg.devDependencies?.['@capacitor/cli']?.startsWith('^8.')) throw new Error('Google Play API 36 build requires Capacitor 8');
 if (!pkg.dependencies?.['@aparajita/capacitor-biometric-auth']?.startsWith('^10.')) throw new Error('Capacitor 8 biometric plugin compatibility is required');
