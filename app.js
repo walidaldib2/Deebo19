@@ -2070,6 +2070,10 @@ async function bikeAnalyticsDetailPage(kind){
  const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
  const all=[...active,...archived].filter(r=>!r.is_deleted);
  const visits=all.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date);
+ const shiftAssignments=all.filter(r=>r.entity_type==="bike_shift_assignments"&&!r.is_archived);
+ const bikeNamesById=new Map(all.filter(r=>r.entity_type==="bikes").map(r=>[r.id,String(r.payload?.number||"").trim()]));
+ const personNamesById=new Map(all.filter(r=>r.entity_type==="patrol_people").map(r=>[r.id,String(r.payload?.name||"").trim()]));
+ const shiftForVisit=r=>{const p=r.payload||{};const explicit=String(p.shift||p.shift_name||p.work_shift||"").trim();if(explicit)return explicit;const matches=[];shiftAssignments.filter(x=>String(x.payload?.work_date||"").slice(0,10)===String(p.patrol_date||"").slice(0,10)).forEach(x=>(Array.isArray(x.payload?.assignments)?x.payload.assignments:[]).forEach(a=>{const bn=bikeNamesById.get(a.bike_id)||"",pn=personNamesById.get(a.person_id)||"";if(bn&&pn&&normalize(bn)===normalize(String(p.bike||""))&&normalize(pn)===normalize(String(p.person||"")))matches.push(String(x.payload?.shift||"").trim());}));const unique=[...new Set(matches.filter(Boolean))];return unique.length===1?unique[0]:"وردية غير محددة";};
  const today=localISODate(),monthStart=today.slice(0,8)+"01";
  const dateVal=v=>String(v||"").slice(0,10);
  const escHtml=v=>esc(String(v??""));
@@ -2106,7 +2110,7 @@ async function bikeAnalyticsDetailPage(kind){
    headers=["الساعة","مرات المرور"];const hours=Array(24).fill(0);filtered.forEach(r=>{const m=String(p(r).patrol_time||"").match(/(\d{1,2}):(\d{2})/);if(m&&Number(m[1])<24&&Number(m[2])<60)hours[Number(m[1])]++;});rows=hours.map((n,h)=>[String(h).padStart(2,"0")+":00",n]).filter(x=>x[1]>0);
   }else if(kind==="bikeStatShift"){
    headers=["الوردية المسجلة","مرات المرور","عدد المسؤولين","عدد الدراجات"];
-   const map=new Map();filtered.forEach(r=>{const k=String(p(r).shift||p(r).shift_name||p(r).work_shift||"وردية غير محددة");if(!map.has(k))map.set(k,{n:0,people:new Set(),bikes:new Set()});const x=map.get(k);x.n++;if(person(r))x.people.add(String(person(r)));if(bike(r))x.bikes.add(String(bike(r)));});
+   const map=new Map();filtered.forEach(r=>{const k=shiftForVisit(r);if(!map.has(k))map.set(k,{n:0,people:new Set(),bikes:new Set()});const x=map.get(k);x.n++;if(person(r))x.people.add(String(person(r)));if(bike(r))x.bikes.add(String(bike(r)));});
    rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.people.size,x.bikes.size]);
   }else if(kind==="bikeStatQuality"){
    headers=["عنصر البيانات","عدد السجلات"];const seen=new Set();let duplicateCount=0;filtered.forEach(r=>{const x=p(r),key=[x.bike,x.person,x.patrol_date,x.patrol_time,x.site||x.branch].map(v=>normalize(String(v||""))).join("|");if(seen.has(key))duplicateCount++;else seen.add(key);});rows=[["اسم المسؤول ناقص",filtered.filter(r=>!person(r)).length],["الدراجة ناقصة",filtered.filter(r=>!bike(r)).length],["وقت المرور ناقص",filtered.filter(r=>!p(r).patrol_time).length],["الموقع ناقص",filtered.filter(r=>!site(r)).length],["الإحداثيات غير متاحة",filtered.filter(r=>!validCoordinatePair(p(r).lat,p(r).lng)).length],["تكرارات محتملة (مطابقة البيانات)",duplicateCount]];
@@ -2114,7 +2118,7 @@ async function bikeAnalyticsDetailPage(kind){
    headers=["المؤشر","القيمة"];rows=[["إجمالي مرات المرور",filtered.length],["عدد الدراجات المستخدمة",new Set(filtered.map(bike).filter(Boolean)).size],["عدد المسؤولين",new Set(filtered.map(person).filter(Boolean)).size],["عدد المواقع",new Set(filtered.map(site).filter(Boolean)).size],["عدد الأيام في الفترة",days],["عدد أيام بها سجلات",new Set(filtered.map(r=>dateVal(p(r).patrol_date))).size]];
   }
   const statsHtml=stats([["إجمالي الزيارات",filtered.length],["من تاريخ",from],["إلى تاريخ",to],["أيام الفترة",days]]);
-  const notes=kind==="bikeStatShift"?"يتم الاعتماد على اسم الوردية إذا كان محفوظًا في سجل المرور. ظهور «وردية غير محددة» يعني أن السجل لا يحتوي على هذه المعلومة.":kind==="bikeStatTime"?"التوزيع مبني على وقت الوصول المحفوظ فقط؛ الساعات التي لا تظهر لا تحتوي على زيارات مسجلة في هذه الفترة.":"كل صف مبني على سجلات مرور الدراجات المحفوظة فقط، ولا يتم استنتاج بيانات غير موجودة.";
+  const notes=kind==="bikeStatShift"?"يتم تحديد الوردية من سجل توزيع الدراجات والأفراد المطابق للتاريخ والدراجة والمسؤول. إذا لم يوجد تطابق وحيد، تظهر «وردية غير محددة» لتجنب التخمين.":kind==="bikeStatTime"?"التوزيع مبني على وقت الوصول المحفوظ فقط؛ الساعات التي لا تظهر لا تحتوي على زيارات مسجلة في هذه الفترة.":"كل صف مبني على سجلات مرور الدراجات المحفوظة فقط، ولا يتم استنتاج بيانات غير موجودة.";
   const body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+title+'</title><style>body{font-family:Arial,sans-serif;color:#111;padding:20px}h1{text-align:center;font-size:22px}.meta{margin:16px 0;text-align:center}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.stat{border:1px solid #bbb;padding:10px;flex:1;text-align:center}.stat strong{display:block;font-size:20px}table{width:100%;border-collapse:collapse;margin-top:15px}td,th{border:1px solid #999;padding:8px;text-align:center}th{background:#eee}.note{margin-top:16px;font-size:13px}</style></head><body><h1>'+title+'</h1><div class="meta">الفترة: '+from+' إلى '+to+' — عدد الأيام: '+days+'</div>'+statsHtml+table(headers,rows)+'<p class="note">'+notes+'</p></body></html>';
   reportHtml=body;
   host.innerHTML=statsHtml+table(headers,rows)+'<p class="muted">'+notes+'</p><p class="muted">عدد السجلات الداخلة في التقرير: '+filtered.length+'</p>';
