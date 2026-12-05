@@ -25,7 +25,10 @@ const required = [
   "writeWebViewToPdf",
   "new android.graphics.pdf.PdfDocument()",
   "new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create()",
-  "v.scrollTo(0,scrollY)",
+  "v.layout(0,0,width,contentHeight)",
+  "canvas.translate(0f,-(float)(index*height))",
+  "if(nonWhite==0)continue;",
+  "result.put(\"count\",savedCount)",
   "v.draw(canvas)",
   "document.writeTo(output)",
   "WebView.enableSlowWholeDocumentDraw()",
@@ -45,4 +48,4 @@ if (missing.length) {
 if (source.includes("nativeAdapter.onLayout(") || source.includes("nativeAdapter.onWrite(")) {
   throw new Error("Image export must not invoke hidden Android print callbacks directly.");
 }
-console.log("Verified whole-document WebView rendering, paginated PdfDocument-to-PNG export, blank-page detection, and cleanup.");
+console.log("Verified whole-document page slicing, consecutive PNG export, blank-page skipping, and cleanup.");

@@ -477,7 +477,7 @@ window.DebooDB = (() => {
     const context=await getTeamContext();
     if(context.mode!=="team") throw new Error("المزامنة غير مفعلة؛ التطبيق يعمل في الوضع الفردي المحلي.");
     if(!input||!input.record_id||!input.entity_type||!input.action) throw new Error("بيانات عملية المزامنة غير مكتملة.");
-    const allowed=new Set(["create","update","archive","unarchive","soft_delete","restore_deleted","attachment","approve","handover_version"]);
+    const allowed=new Set(["create","update","archive","unarchive","soft_delete","restore_deleted","attachment","approve","handover_version","audit_import"]);
     if(!allowed.has(input.action)) throw new Error("نوع عملية المزامنة غير مسموح.");
     const device=await deviceIdentity(),stamp=syncMutationTimestamp();
     const row={
@@ -640,9 +640,9 @@ window.DebooDB = (() => {
     await new Promise((resolve,reject)=>{
       const tx=d.transaction(names,"readwrite");
       const specs=[
-        ["audit_logs",input.audit_logs||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة"})],
-        ["approved_reports",input.approved_reports||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة"})],
-        ["handover_versions",input.handover_versions||[],row=>row],
+        ["audit_logs",input.audit_logs||[],row=>({...row,actor:row.actor||row.actor_label||row.actor_user_id||"عضو الإدارة",remote_synced_at:now()})],
+        ["approved_reports",input.approved_reports||[],row=>({...row,actor:row.actor||row.actor_user_id||"عضو الإدارة",remote_synced_at:now()})],
+        ["handover_versions",input.handover_versions||[],row=>({...row,remote_synced_at:now()})],
         ["attachments",input.attachments||[],row=>({...row,name:row.name||row.file_name,type:row.type||row.mime_type,size:Number(row.size||row.size_bytes||0),upload_status:"uploaded"})]
       ];
       for(const [name,rows,map] of specs){
@@ -684,6 +684,121 @@ window.DebooDB = (() => {
     await txStore("attachments","readwrite",store=>store.put(item));
     return item;
   }
+  async function previewLocalTeamMigration() {
+    const [records,approved,attachments,archives,logs,outbox]=await Promise.all([
+      getAll("records"),getAll("approved_reports"),getAll("attachments"),getAll("report_archives"),getAll("audit_logs"),getAll("sync_outbox")
+    ]);
+    const activeMutations=outbox.filter(x=>x.status!=="superseded");
+    const hasQueued=(entity,id)=>activeMutations.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    const queuedAuditIds=new Set(activeMutations.flatMap(x=>[x.snapshot?.audit?.id,x.snapshot?.audit_log?.id].filter(Boolean).map(String)));
+    const recordById=new Map(records.map(row=>[String(row.id),row]));
+    const approvedById=new Map(approved.map(row=>[String(row.id),row]));
+    const auditBranchId=log=>{
+      const linked=log.record_id?recordById.get(String(log.record_id)):null;
+      const approvedReport=log.record_id?approvedById.get(String(log.record_id)):null;
+      return linked?.branch_id||approvedReport?.snapshot?.branch_id||log.branch_id||null;
+    };
+    const eligibleAudit=logs.filter(log=>!!auditBranchId(log));
+    return {
+      records:records.filter(x=>!x.server_revision&&!x.remote_synced_at&&!hasQueued(x.entity_type,x.id)).length,
+      approved_reports:approved.filter(x=>!x.remote_synced_at&&!hasQueued("approved_reports",x.id)).length,
+      // Downloaded server attachments already have storage_path and must not be re-imported.
+      attachments:attachments.filter(x=>!x.storage_path&&!hasQueued("attachments",x.id)).length,
+      // Audit events without a branch remain safely on this device; they must not block local use or first-sync preparation.
+      audit_logs:eligibleAudit.filter(x=>!x.remote_synced_at&&!queuedAuditIds.has(String(x.id))&&!hasQueued("audit_logs",x.id)).length,
+      audit_logs_local_only:logs.filter(log=>!auditBranchId(log)).length,
+      report_archives_local_only:archives.length,
+      total_records:records.length,total_approved_reports:approved.length,total_attachments:attachments.length,total_audit_logs:logs.length,
+      already_queued:activeMutations.length
+    };
+  }
+  async function migrateLocalDataToTeam() {
+    const context=await getTeamContext();
+    if(context.mode!=="team")throw new Error("يجب تجهيز حساب الإدارة قبل نقل البيانات المحلية.");
+    const [records,approved,attachments,logs,versions,outbox]=await Promise.all([
+      getAll("records"),getAll("approved_reports"),getAll("attachments"),getAll("audit_logs"),getAll("handover_versions"),getAll("sync_outbox")
+    ]);
+    const active=outbox.filter(x=>x.status!=="superseded");
+    const hasQueued=(entity,id)=>active.some(x=>x.entity_type===entity&&String(x.record_id)===String(id));
+    const queuedAuditIds=new Set(active.flatMap(x=>[x.snapshot?.audit?.id,x.snapshot?.audit_log?.id].filter(Boolean).map(String)));
+    const latestAudit=(id)=>logs.filter(x=>String(x.record_id||"")===String(id))
+      .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0]||null;
+    const result={records:0,approved_reports:0,attachments:0,audit_logs:0,audit_logs_local_only:0,skipped:0,report_archives_local_only:(await getAll("report_archives")).length};
+    records.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
+    for(const row of records){
+      // Rows already received from the server are not part of the local legacy import.
+      if(row.server_revision||row.remote_synced_at){result.skipped++;continue;}
+      if(hasQueued(row.entity_type,row.id)){
+        result.skipped++;
+        if(row.entity_type==="handovers"){
+          const history=versions.filter(v=>String(v.record_id)===String(row.id)).sort((a,b)=>(Number(a.version)||0)-(Number(b.version)||0));
+          for(const version of history){
+            await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
+              entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
+              local_updated_at:version.created_at||row.updated_at,
+              snapshot:{record:row,handover_version:version,audit:null}});
+          }
+        }
+        continue;
+      }
+      const audit=latestAudit(row.id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
+      // A first-time import must use "create" even for archived/deleted rows:
+      // the server has no row yet; lifecycle flags are already carried by the record snapshot.
+      await enqueueSyncMutation({mutation_id:"legacy-record-"+row.id,record_id:row.id,entity_type:row.entity_type,
+        action:"create",branch_id:row.branch_id,local_updated_at:row.updated_at,snapshot:{record:row,audit}});
+      if(row.entity_type==="handovers"){
+        const history=versions.filter(v=>String(v.record_id)===String(row.id)).sort((a,b)=>(Number(a.version)||0)-(Number(b.version)||0));
+        for(const version of history){
+          await enqueueSyncMutation({mutation_id:"legacy-handover-"+row.id+"-"+version.id,record_id:row.id,
+            entity_type:row.entity_type,action:"handover_version",branch_id:row.branch_id,
+            local_updated_at:version.created_at||row.updated_at,
+            snapshot:{record:row,handover_version:version,audit:null}});
+        }
+      }
+      result.records++;
+    }
+    for(const item of approved){
+      if(item.remote_synced_at||hasQueued("approved_reports",item.id)){result.skipped++;continue;}
+      const audit=latestAudit(item.id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
+      await enqueueSyncMutation({mutation_id:"legacy-approved-"+item.id,record_id:item.id,entity_type:"approved_reports",
+        action:"approve",branch_id:item.snapshot?.branch_id||null,local_updated_at:item.created_at,
+        snapshot:{approved_report:item,audit}});
+      result.approved_reports++;
+    }
+    const recordById=new Map(records.map(row=>[String(row.id),row]));
+    const approvedById=new Map(approved.map(row=>[String(row.id),row]));
+    for(const log of logs){
+      if(log.remote_synced_at||queuedAuditIds.has(String(log.id))||hasQueued("audit_logs",log.id)){result.skipped++;continue;}
+      const linked=log.record_id?recordById.get(String(log.record_id)):null;
+      const approvedReport=log.record_id?approvedById.get(String(log.record_id)):null;
+      const branchId=linked?.branch_id||approvedReport?.snapshot?.branch_id||log.branch_id||null;
+      // Keep branchless historical events local instead of creating a mutation the server must reject.
+      if(!branchId){result.audit_logs_local_only++;result.skipped++;continue;}
+      await enqueueSyncMutation({mutation_id:"legacy-audit-"+log.id,record_id:log.id,entity_type:"audit_logs",
+        action:"audit_import",branch_id:branchId,
+        local_updated_at:log.created_at,
+        snapshot:{audit_log:{id:log.id,record_id:log.record_id||null,action:log.action,
+          old_data:log.old_data||null,new_data:log.new_data||null,reason:log.reason||"",
+          actor:log.actor||"مستخدم الجهاز",created_at:log.created_at}}});
+      result.audit_logs++;
+    }
+    for(const item of attachments){
+      // Server-origin attachments are already part of the team and are not legacy local uploads.
+      if(item.storage_path||hasQueued("attachments",item.id)){result.skipped++;continue;}
+      if(!item.blob)throw new Error("يوجد مرفق محلي بدون ملف فعلي: "+(item.name||item.id)+"؛ لم يكتمل النقل. لم نحذف أي بيانات.");
+      const audit=latestAudit(item.record_id);
+      if(audit?.id)queuedAuditIds.add(String(audit.id));
+      await enqueueSyncMutation({mutation_id:"legacy-attachment-"+item.id,record_id:item.id,entity_type:"attachments",
+        action:"attachment",branch_id:records.find(x=>x.id===item.record_id)?.branch_id||null,
+        local_updated_at:item.created_at,
+        snapshot:{attachment:{id:item.id,record_id:item.record_id,name:item.name,type:item.type,size:item.size,created_at:item.created_at},
+          audit}});
+      result.attachments++;
+    }
+    return result;
+  }
   async function syncStatus() {
     const [context,outbox,conflicts]=await Promise.all([getTeamContext(),getAll("sync_outbox"),getAll("sync_conflicts")]);
     return {mode:context.mode||"local",pending:outbox.filter(x=>x.status==="pending").length,
@@ -694,5 +809,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();

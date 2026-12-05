@@ -17,7 +17,7 @@ const cache = {
 };
 const cachesApi = {
   open: async () => cache,
-  keys: async () => ["old-cache", "deebo-local-v10-27"],
+  keys: async () => ["old-cache", "deebo-local-v10-29"],
   delete: async (key) => { deleted.push(key); return true; },
   match: async (request) => {
     const key = typeof request === "string" ? request : request.url;
@@ -49,12 +49,15 @@ async function main() {
   assert.ok(cacheWrites.includes("./index.html"), "Install must cache the application shell");
   assert.ok(cacheWrites.includes("./native-plugins.bundle.js"), "Install must cache the native-plugin fallback");
   assert.ok(cacheWrites.includes("./team-sync.js"), "Install must cache the DEEB19 team sync engine");
+  assert.ok(cacheWrites.includes("./ocr/lang/ara.traineddata"), "Install must cache the uncompressed Arabic OCR language model");
+  assert.ok(!cacheWrites.some(file => file.endsWith(".traineddata.gz")), "Android service worker must not request an Android-stripped .gz asset");
+  assert.ok(cacheWrites.includes("./pdf.worker.bundle.mjs"), "Install must cache the PDF.js worker for offline use");
   assert.equal(skipWaitingCalls, 1, "Successful install should activate the new worker");
 
   let activatePromise;
   listeners.activate({ waitUntil: (promise) => { activatePromise = promise; } });
   await activatePromise;
-  assert.deepEqual(deleted, ["old-cache", "deebo-local-v10-27"], "Activation must remove all obsolete app caches, including the previous DEEB19 build");
+  assert.deepEqual(deleted, ["old-cache", "deebo-local-v10-29"], "Activation must remove all obsolete app caches, including the previous DEEB19 build");
   assert.equal(clientsClaimed, 1, "Activation should claim open clients");
 
   const crossOrigin = { method: "GET", url: "https://cdn.example/app.js", mode: "cors" };
@@ -80,7 +83,7 @@ async function main() {
   assert.equal(failedAsset.type, "error", "Missing offline assets must fail instead of returning HTML");
   assert.equal(fetchCalls, 2, "Only same-origin GET requests should attempt network fetches");
 
-  console.log("PASS: service worker install, activation, cache scope, offline navigation, and missing-asset behavior");
+  console.log("PASS: service worker install, Arabic OCR asset path, activation, cache scope, offline navigation, and missing-asset behavior");
 }
 
 main().catch((error) => {

@@ -55,7 +55,7 @@ if (!app.includes('bike_patrols:[["bike","الدراجة","text",1],["person","�
 if (!app.includes('bike_shift_assignments:[["work_date","تاريخ الشفت","date",1],["shift","الشفت","select","صباحي|مسائي|ليلي",1],["assignments","توزيع الأفراد على الدراجات","custom"]]') || !app.includes('["bikeShiftAssignments","توزيع الدراجات والراكبين للشفت"]') || !app.includes('bikesGroup:{title:"الدراجات"') || !app.includes('data-bike-assignment=') || !app.includes('data-bike-active=') || !app.includes('[data-bike-active]:checked') || !app.includes('اختر دراجة واحدة على الأقل، وحدد الراكب لكل دراجة مشاركة فقط')) throw new Error("Shift assignment must require riders only for bikes explicitly selected for that shift");
 if (!app.includes('function sectionPage(key)') || !app.includes('section-tile-icon') || !app.includes('branch-row-icon') || !app.includes('bikeAnalytics:"📊"')) throw new Error("Section navigation and branch records must display their matching icons");
 if (!app.includes('function orderedBikes(list)') || !app.includes('payload?.sort_order') || !app.includes('async function moveBikeOrder(id,direction)') || !app.includes('data-move-bike=') || !app.includes('DebooDB.save("bikes"') || !app.includes('const registry=data.filter(x=>x.entity_type==="bikes"&&!x.is_archived)') || !app.includes('const orderedRegistry=orderedBikes(registry)')) throw new Error("Bike order must be user-controlled, persist in the bike records, and drive report numbering");
-if (!app.includes('const persons=[...new Set(g.visits.map(v=>String(v.payload?.person||v.payload?.responsible||"").trim()).filter(Boolean))]') || !app.includes('person:reportPerson') || !app.includes('const reportPerson=persons.length===1?persons[0]:persons.length>1?"الأسماء موضحة بجوار كل زيارة":"غير مسجل"') || !app.includes('person,coordinates,notes:') || !app.includes('times:[String(p.patrol_time||"—")+" | فرد المرور: "+person]')) throw new Error("Bike reports must retain and display each visit's individual rider rather than combine riders in one name");
+if (!app.includes('const persons=[...new Set(g.visits.map(v=>String(v.payload?.person||v.payload?.responsible||"").trim()).filter(Boolean))]') || !app.includes('person:reportPerson') || !app.includes('person,coordinates,notes:') || !app.includes('times:[String(p.patrol_time||"—")]') || !app.includes('const reportPerson=persons.length?persons.join("، "):"غير مسجل"') || !app.includes('<span>اسم القائم بالمرور</span><b>\'+esc(g.person)+\'</b>')) throw new Error("Bike reports must retain and display each visit's individual rider rather than combine riders in one name");
 const bikeGroupStart=app.indexOf('const bikeGroupsFor=d=>{');
 const bikeGroupEnd=app.indexOf('const branchGroupsFor=d=>',bikeGroupStart);
 if(bikeGroupStart<0||bikeGroupEnd<=bikeGroupStart) throw new Error('Bike report grouping function could not be located for behavior tests');
@@ -75,9 +75,10 @@ const bikeTestVisits=[
 const bikeSandbox={data:bikeRegistry,orderedBikes:list=>[...list].sort((a,b)=>{const ao=Number(a.payload?.sort_order),bo=Number(b.payload?.sort_order),av=Number.isFinite(ao)&&ao>0?ao:Number.MAX_SAFE_INTEGER,bv=Number.isFinite(bo)&&bo>0?bo:Number.MAX_SAFE_INTEGER;return av-bv||String(a.created_at||"").localeCompare(String(b.created_at||""));}),normalize:value=>String(value??'').trim().toLowerCase(),dayOf:row=>String(row.payload?.patrol_date||row.created_at||'').slice(0,10),validCoordinatePair:(lat,lng)=>Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&lat!==''&&lng!==''};
 const bikeGroups=vm.runInNewContext('('+bikeGroupSource+')',bikeSandbox)(bikeTestVisits);
 const firstBike=bikeGroups[0];
-if(firstBike.bike!=='1696'||firstBike.reportNumber!==1||firstBike.person!=='الأسماء موضحة بجوار كل زيارة') throw new Error('Bike report numbering or mixed-rider heading is incorrect');
+if(firstBike.bike!=='1696'||firstBike.reportNumber!==1||firstBike.person!=='أحمد، محمد') throw new Error('Bike report numbering or mixed-rider heading is incorrect');
 if(firstBike.sites.length!==2||firstBike.sites[0].entries[0].person!=='أحمد'||firstBike.sites[1].entries[0].person!=='محمد') throw new Error('Bike report mixed two riders or lost the rider attached to an individual visit');
-if(firstBike.sites[0].times[0].indexOf('أحمد')<0||firstBike.sites[1].times[0].indexOf('محمد')<0) throw new Error('Bike report visit times must carry their own rider identity');
+if(firstBike.sites[0].times[0]!=='09:10 م'||firstBike.sites[1].times[0]!=='10:05 م') throw new Error('Bike report time cells must show the time only, without repeating rider names');
+if(firstBike.person!=='أحمد، محمد') throw new Error('Bike report data must list every responsible rider in the data section');
 if(bikeGroups[1].bike!=='6327'||bikeGroups[1].reportNumber!==2||bikeGroups[1].sites[0].entries[0].person!=='علي') throw new Error('Second bike report must preserve registration order and its own rider');
 if(bikeGroups.length!==5||bikeGroups.map(g=>g.reportNumber).join(',')!=='1,2,3,4,5'||bikeGroups[4].bike!=='9233') throw new Error('The bike registry, shift assignment and individual reports must support five or more bikes with sequential report numbers and no fixed limit');
 bikeRegistry[4].payload.sort_order=1;bikeRegistry[0].payload.sort_order=2;bikeRegistry[1].payload.sort_order=3;bikeRegistry[2].payload.sort_order=4;bikeRegistry[3].payload.sort_order=5;
@@ -112,6 +113,12 @@ const androidPrep = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8')
 if (!androidPrep.includes('"team-sync.js"')) throw new Error('Android preparation must package the DEEB19 team sync engine');
 if (!html.includes('<title>DEEB19') || !html.includes('class="wordmark">DEEB19')) throw new Error('DEEB19 app shell branding is missing');
 if (!pkg.dependencies?.['@capacitor/android'] || !pkg.dependencies?.['@capacitor/core']) throw new Error('Capacitor dependencies missing');
+if (!pkg.dependencies?.['pdfjs-dist'] || !pkg.dependencies?.['tesseract.js'] || !pkg.dependencies?.['@tesseract.js-data/ara'] || !pkg.scripts?.['build:pdf-tools'] || !pkg.scripts?.['build:ocr-tools']) throw new Error('Local PDF parsing and Arabic OCR dependencies/build scripts are required');
+for (const asset of ['./pdfjs.bundle.js','./pdf.worker.bundle.mjs','./pdf-roster-import.js','./ocr.bundle.js','./ocr/worker.min.js','./ocr/lang/ara.traineddata']) if (!sw.includes(asset)) throw new Error('Offline document-intelligence asset missing from service worker cache: '+asset);
+const ocrEntry = fs.readFileSync(path.join(root,'ocr-entry.js'),'utf8');
+const ocrPrep = fs.readFileSync(path.join(root,'prepare-ocr.js'),'utf8');
+if (!ocrEntry.includes('gzip: false') || !ocrPrep.includes('zlib.gunzipSync') || !ocrPrep.includes('"ara.traineddata"')) throw new Error('Android Arabic OCR must load the uncompressed traineddata asset');
+if (!html.includes('src="ocr.bundle.js"') || !html.includes('src="pdf-roster-import.js"')) throw new Error('PDF/OCR import scripts must be loaded by the app shell');
 if (!pkg.dependencies['@capacitor/android'].startsWith('^8.') || !pkg.dependencies['@capacitor/core'].startsWith('^8.') || !pkg.devDependencies?.['@capacitor/cli']?.startsWith('^8.')) throw new Error('Google Play API 36 build requires Capacitor 8');
 if (!pkg.dependencies?.['@aparajita/capacitor-biometric-auth']?.startsWith('^10.')) throw new Error('Capacitor 8 biometric plugin compatibility is required');
 if (!pkg.devDependencies?.sharp || !pkg.scripts?.['prepare:android:icons']) throw new Error('DEEB launcher icon generation dependency/script is missing');
@@ -135,12 +142,13 @@ if (!printHandler.includes('int height=webPageHeight;') || !printHandler.include
 const imageExportStart=androidSetup.indexOf('@PluginMethod public void saveHtmlAsImages');
 const imageExportEnd=androidSetup.indexOf('@PluginMethod public void printHtml',imageExportStart);
 const imageExport=imageExportStart>=0&&imageExportEnd>imageExportStart?androidSetup.slice(imageExportStart,imageExportEnd):'';
-for (const required of ['writeWebViewToPdf(v)','WebView.enableSlowWholeDocumentDraw()','new android.graphics.pdf.PdfDocument()','new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create()','v.scrollTo(0,scrollY)','v.draw(canvas)','document.writeTo(output)','PdfRenderer','page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)','final int width=landscape?2246:1588,height=landscape?1588:2246','bitmap.compress(Bitmap.CompressFormat.PNG,100,out)','Environment.DIRECTORY_PICTURES+"/DEEB"','removePartialImages.run()','tempPdf.delete()','nonWhite==0']) if (!imageExport.includes(required)) throw new Error('Image export must use Android native A4 pagination, render validated PNG pages, and clean partial files: '+required);
+for (const required of ['writeWebViewToPdf(v)','WebView.enableSlowWholeDocumentDraw()','new android.graphics.pdf.PdfDocument()','new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create()','v.layout(0,0,width,contentHeight)','v.draw(canvas)','document.writeTo(output)','PdfRenderer','page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)','final int width=landscape?2246:1588,height=landscape?1588:2246','bitmap.compress(Bitmap.CompressFormat.PNG,100,out)','Environment.DIRECTORY_PICTURES+"/DEEB"','removePartialImages.run()','tempPdf.delete()','if(nonWhite==0)continue;']) if (!imageExport.includes(required)) throw new Error('Image export must use Android native A4 pagination, render validated PNG pages, and clean partial files: '+required);
 const compactReadyCalls=(androidSetup.match(/waitForReportResources\(v,handler,30000/g)||[]).length;
 const spacedReadyCalls=(androidSetup.match(/waitForReportResources\(v, handler, 30000/g)||[]).length;
 if (!androidSetup.includes('private void waitForReportResources(WebView view, Handler handler') || !androidSetup.includes('window.__DEEB_REPORT_READY') || !androidSetup.includes("handler.postDelayed(poll[0], 100)") || !androidSetup.includes("window.__DEEB_REPORT_READY='resource-error'") || compactReadyCalls!==1 || spacedReadyCalls!==2 || !printHandler.includes('waitForReportResources(v, handler, 30000')) throw new Error('Report image export and print must asynchronously wait for WebView images/fonts and poll readiness before rendering');
 if (!androidSetup.includes('document.fonts.ready') || !androidSetup.includes('document.images') || !androidSetup.includes('requestAnimationFrame')) throw new Error('WebView resource readiness must wait for document images, fonts, and layout frames');
-if (!imageExport.includes('writeWebViewToPdf(v)') || !imageExport.includes('WebView.enableSlowWholeDocumentDraw()') || !imageExport.includes('new android.graphics.pdf.PdfDocument()') || !imageExport.includes('v.scrollTo(0,scrollY)') || !imageExport.includes('v.draw(canvas)') || !imageExport.includes('document.writeTo(output)') || !imageExport.includes('PdfRenderer') || !imageExport.includes('page.render(bitmap') || !imageExport.includes('final int width=landscape?2246:1588,height=landscape?1588:2246')) throw new Error('A4 image export must draw the complete WebView report into paginated PDF pages and render fixed-size portrait PNGs');
+if (!imageExport.includes('writeWebViewToPdf(v)') || !imageExport.includes('WebView.enableSlowWholeDocumentDraw()') || !imageExport.includes('new android.graphics.pdf.PdfDocument()') || !imageExport.includes('v.layout(0,0,width,contentHeight)') || !imageExport.includes('v.draw(canvas)') || !imageExport.includes('document.writeTo(output)') || !imageExport.includes('PdfRenderer') || !imageExport.includes('page.render(bitmap') || !imageExport.includes('final int width=landscape?2246:1588,height=landscape?1588:2246')) throw new Error('A4 image export must draw the complete WebView report into paginated PDF pages and render fixed-size portrait PNGs');
+if (!imageExport.includes('canvas.translate(0f,-(float)(index*height))') || !imageExport.includes('result.put("count",savedCount)') || !imageExport.includes('baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"')) throw new Error('Each nonblank A4 document slice must become exactly one consecutively numbered PNG image');
 if (!imageExport.includes('pdfCaptureStarted.compareAndSet(false,true)') || !imageExport.includes('if(finished.get()||!pdfCaptureStarted.compareAndSet(false,true))return;')) throw new Error('Android image export must ignore duplicate WebView page-finished callbacks and start a single PDF/PNG capture per request');
 if (imageExport.includes('createPrintDocumentAdapter("DEEB-image-export")') || imageExport.includes('nativeAdapter.onLayout') || imageExport.includes('nativeAdapter.onWrite')) throw new Error('Image export must not invoke Android framework print callbacks directly');
 for (const required of ['setMediaSize(landscape?PrintAttributes.MediaSize.ISO_A4.asLandscape():PrintAttributes.MediaSize.ISO_A4.asPortrait())','setResolution(new PrintAttributes.Resolution("DEEB","DEEB",300,300))','setMinMargins(PrintAttributes.Margins.NO_MARGINS)','createPrintDocumentAdapter(jobName)','setJavaScriptEnabled(true)']) if (!printHandler.includes(required)) throw new Error('Android printing must use fixed A4 print attributes and the native print adapter: '+required);
@@ -264,7 +272,7 @@ if (!app.includes('$(\"#enableBiometric\").onclick=async()=>') || !app.includes(
 if (!app.includes('localStorage.removeItem(BIOMETRIC_KEY)') || !app.includes('سيفتح التطبيق مباشرة دون PIN أو بصمة')) throw new Error('Direct unlock / biometric reset flow is missing');
 if (!app.includes('يمكنك الدخول باستخدام PIN')) throw new Error('Biometric PIN fallback message is missing');
 if (!app.includes('function lockApplication()') || !app.includes('document.visibilityState==="hidden"') || !app.includes('window.addEventListener("pagehide",lockApplication)')) throw new Error('Automatic PIN lock hooks are missing');
-if (!sw.includes('deebo-local-v10-28') || sw.includes('deebo-local-v10-27')) throw new Error('Service worker cache version must advance to v10-28 so devices download the latest fixes');
+if (!sw.includes('deebo-local-v10-30') || sw.includes('deebo-local-v10-29')) throw new Error('Service worker cache version must advance to v10-30 so devices download the latest fixes');
 if (!db.includes('function localDateISO(date=new Date())') || !db.includes('function recordWorkDate(row)') || !db.includes('function shiftIdentity(payload={})') || !db.includes('is_archived:!!old?.is_archived') || !db.includes('shift_key')) throw new Error('Date/shift identity and archived-record edit preservation are required');
 if (!db.includes(String.raw`/^\d{4}-\d{2}-\d{2}$/`) || db.includes(String.raw`/^\\d{4}-\\d{2}-\\d{2}$/`)) throw new Error('Work-date validation must match real ISO calendar dates, not literal backslash characters');
 if (!db.includes('if(operationalTypes.has(type))') || !db.includes('"written_reports","absences","handovers","emergencies","tasks"')) throw new Error('Shift/date metadata must be limited to operational records, leaving master registries unchanged');
@@ -283,7 +291,7 @@ if (!app.includes('type==="daily_rosters"') || !app.includes('تشكيل شفت�
 if (!db.includes('created_at:old?.created_at||now()') || !db.includes('archived_at:old.archived_at')) throw new Error('Editing an archived record must preserve its original date and archive status');
 if (!db.includes('return {app:"DEEB",format:2') || !db.includes('["DEEB","DEEBO","DEBOO16"].includes(obj.app)') || !db.includes('title:"تقرير DEEB"')) throw new Error('DEEB backup / approved report branding or legacy backup compatibility is missing');
 for (const marker of [
-  'document.addEventListener("click",e=>{if(e.target.closest("[data-back-home]"))',
+  'document.addEventListener("click",e=>{if(e.target.closest("#globalHomeBack"))',
   'document.addEventListener("click",event=>{const button=event.target.closest("#mainTiles [data-page], .stories [data-page]")',
   '$("[data-branch-slot]").forEach',
   'moveBranchOrder(button.dataset.moveBranch,Number(button.dataset.direction)||0)',
@@ -293,6 +301,8 @@ for (const marker of [
   'box.querySelectorAll("[data-handover-version]")',
   'document.querySelectorAll("[data-report-type]")'
 ]) if (!app.includes(marker)) throw new Error('Interactive button action binding is missing: '+marker);
+
+if (!app.includes('const backBike=bikePages.includes(currentPage)?') || !app.includes('data-back-bikes>رجوع لقسم الدراجات') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")')) throw new Error("Bike pages must show separate home and bike-section navigation buttons");
 
 const buttonBindingChecks = [
   ['$("#recordForm")?.addEventListener("submit"', 'Save-record form submission is not wired'],
@@ -327,7 +337,7 @@ if (!app.includes('const pageSize=10,reportPages=') || !app.includes('branch-she
 if (!app.includes('const branchGroupsFor=d=>') || !app.includes('supervisor:[["employees","name"],["managers","name"],["patrol_people","name"]]')) throw new Error('Branch report supervisor grouping / saved suggestions are missing');
 if (!app.includes('Math.max(0,Math.ceil(r.times.length/5)-1)')) throw new Error('Motorcycle screen preview and spreadsheet export must preserve all recorded visits');
 if (!app.includes('Math.max(0,Math.ceil(r.times.length/5)-1)')) throw new Error('Motorcycle screen preview and spreadsheet export must preserve all recorded visits');
-if (!app.includes('length:Math.max(0,20-pageRows.length)') || !app.includes('calc((100% - 10mm)/20)')) throw new Error('Motorcycle report must render 20 data rows per page and distribute the table height across all rows');
+if (!app.includes('length:Math.max(0,20-pageRows.length)') || !app.includes('.bike-sheet-section .bike-table tbody tr{height:calc((100% - 9mm)/20)!important') || !app.includes('.bike-sheet-section .bike-table thead{display:table-header-group!important;height:9mm!important}')) throw new Error('Motorcycle report must render exactly 20 body rows plus a table header on one compact A4 page');
 if (!app.includes('.bike-sheet-section .bike-meta>div{display:flex!important') || !app.includes('.bike-sheet-section .bike-meta span{display:inline!important') || !app.includes('.bike-sheet-section .bike-meta b{display:inline!important')) throw new Error('Motorcycle report metadata labels and values must be displayed side by side');
 if (!app.includes("const timeMinutes=value=>") || !app.includes("const compareVisitTime=(a,b)=>") || !app.includes("dayOf(a).localeCompare(dayOf(b))||compareVisitTime(a,b)") || !app.includes("g.visits.map(v=>") || !app.includes("const maxRowsPerPage=20,pageCount=Math.max(1,Math.ceil(entries.length/maxRowsPerPage));") || !app.includes("entries.slice(page*maxRowsPerPage,(page+1)*maxRowsPerPage)") || !app.includes('const pageTitle=continuation?"باقي "+sectionTitle:sectionTitle;') || !app.includes("<th>الموقع</th><th>توقيت المرور</th><th>الإحداثيات</th>") || !app.includes('class="bike-meta-date"') || !app.includes('class="bike-coordinates"') || app.includes('class="bike-notes"') || !app.includes(".bike-table thead{display:table-header-group}") || !app.includes(".bike-sheet-section:last-child{break-after:auto!important;page-break-after:auto!important}") || !app.includes("pageIndex===pages.length-1")) throw new Error("Motorcycle report must show date in the header, use three table columns, paginate visits, repeat headers, and place approval on the final page");
 if (!app.includes('filter(([k])=>k!=="bikes")')) throw new Error('Bike patrol reports must remain selectable while generic bikes categories stay hidden');
@@ -369,7 +379,7 @@ if (!bikeExcelBlock.includes('"مرور","الإحداثيات / رابط الم
 if (!app.includes('const sectionTitle="تقرير مرور دراجة "+g.reportNumber') || !app.includes('const pageTitle=continuation?"باقي "+sectionTitle:sectionTitle') || !app.includes('<h1 class="report-print-title">\'+pageTitle+\'</h1>') || !app.includes('groups=allGroups.filter(g=>selectedBikeReport==="all"||g.bike===selectedBikeReport)') || !app.includes('id="bikeReportSelect"') || !app.includes('id="bikeQuickReports"')) throw new Error('Each motorcycle report must have its own dynamic selector and print only the selected bike');
 if (!app.includes('reportDate=new Date().toLocaleDateString("ar-EG")') || !app.includes('weekday:"long"')) throw new Error('Bike patrol report must display the report date in its header and retain localized weekday date formatting where applicable');
 if (!app.includes('const registrationOrder=new Map(orderedRegistry.map((row,index)=>[normalize(row.payload?.number),index+1]))') || !app.includes('reportNumber:registrationOrder.get(normalize(g.bike))||index+1')) throw new Error('Bike report numbering must follow the saved registration order, independently of bike codes or lexical sorting');
-if (!app.includes('const persons=[...new Set(g.visits.map(v=>String(v.payload?.person||v.payload?.responsible||"").trim()).filter(Boolean))]') || !app.includes('person:reportPerson') || !app.includes('const reportPerson=persons.length===1?persons[0]:persons.length>1?"الأسماء موضحة بجوار كل زيارة":"غير مسجل"') || !app.includes('person,coordinates,notes:') || !app.includes('times:[String(p.patrol_time||"—")+" | فرد المرور: "+person]')) throw new Error('Every motorcycle visit must retain its own rider; mixed riders must not be concatenated into one report heading');
+if (!app.includes('const persons=[...new Set(g.visits.map(v=>String(v.payload?.person||v.payload?.responsible||"").trim()).filter(Boolean))]') || !app.includes('person:reportPerson') || !app.includes('const reportPerson=persons.length?persons.join("، "):"غير مسجل"') || !app.includes('person,coordinates,notes:') || !app.includes('times:[String(p.patrol_time||"—")]')) throw new Error('Every motorcycle visit must retain its own rider; mixed riders must not be concatenated into one report heading');
 if (!app.includes('key=normalize(number);') || !app.includes('orderedRegistry=orderedBikes(registry)') || !app.includes('bikeGroupsFor(data)') || !app.includes('data-bike-number=') || !app.includes('id="bikeQuickReports"') || app.includes('data-bike-index=') || app.includes('data-report-type="bike_patrols"') || !app.includes('showDate=type!=="bike_patrols"')) throw new Error('Motorcycle reports must have dynamically generated individual report actions for every registered bike, with no duplicate date column');
 if (!app.includes('["patrol_date","تاريخ المرور","date",1]') || !app.includes('["bike_patrols","branch_patrols","manager_rounds"].includes(type)&&!isEditing&&f[0]==="patrol_date"')) throw new Error('Motorcycle follow-up form must include a required patrol date defaulting to today');
 if (!app.includes('esc(g.date?new Date(g.date+"T00:00:00").toLocaleDateString("ar-EG"):reportDate)')) throw new Error('Motorcycle report must show the patrol date in its header, outside the table');
@@ -454,7 +464,7 @@ if (!nativeShare.includes('Build.VERSION.SDK_INT >= 29') || !nativeShare.include
   throw new Error('File export must use scoped Downloads on Android 10+, legacy Downloads with API-limited permission on Android 9 and earlier, and clean up partial files');
 }
 if (!nativeShare.includes('saveHtmlAsImages') || !nativeShare.includes('saveHtmlAsPdf') || !nativeShare.includes('registerPlugin(FileExportPlugin.class)') || !nativeShare.includes('MediaStore.Images.Media.RELATIVE_PATH') || !nativeShare.includes('DIRECTORY_PICTURES+"/DEEB"')) throw new Error('Native report image export is missing');
-if (!nativeShare.includes('view.loadDataWithBaseURL("https://localhost/",imageHtml,"text/html","UTF-8",null)') || !nativeShare.includes('writeWebViewToPdf(v)') || !nativeShare.includes('WebView.enableSlowWholeDocumentDraw()') || !nativeShare.includes('new android.graphics.pdf.PdfDocument()') || !nativeShare.includes('document.writeTo(output)') || !nativeShare.includes('renderer.openPage(index)') || !nativeShare.includes('page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)') || !nativeShare.includes('nonWhite==0') || !nativeShare.includes('bitmap.compress(Bitmap.CompressFormat.PNG,100,out)') || !nativeShare.includes('PdfRenderer')) throw new Error('Native report image export must use Android native pagination, convert each PDF page to PNG, and reject blank pages');
+if (!nativeShare.includes('view.loadDataWithBaseURL("https://localhost/",imageHtml,"text/html","UTF-8",null)') || !nativeShare.includes('writeWebViewToPdf(v)') || !nativeShare.includes('WebView.enableSlowWholeDocumentDraw()') || !nativeShare.includes('new android.graphics.pdf.PdfDocument()') || !nativeShare.includes('document.writeTo(output)') || !nativeShare.includes('renderer.openPage(index)') || !nativeShare.includes('page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)') || !nativeShare.includes('if(nonWhite==0)continue;') || !nativeShare.includes('bitmap.compress(Bitmap.CompressFormat.PNG,100,out)') || !nativeShare.includes('PdfRenderer')) throw new Error('Native report image export must use Android native pagination, convert each PDF page to PNG, and reject blank pages');
 if (imageExport.includes('canvas.drawText("صفحة "+(index+1)+" من "+pageCount') || nativeShare.includes('canvas.drawText("صفحة "+(index+1)+" من "+pageCount')) throw new Error('No report image or print output may overlay page numbers');
 if (!nativeShare.includes('.replace("@media print","@media all")+"<style>.report-page-number{display:none!important}</style>"')) throw new Error("PNG capture must hide HTML page numbers because the native renderer adds the single page footer");
 if (!nativeShare.includes('@PluginMethod public void printHtml(PluginCall call)') || !nativeShare.includes('root.addView(view,new FrameLayout.LayoutParams') || !nativeShare.includes('v.measure(View.MeasureSpec.makeMeasureSpec') || !nativeShare.includes('PrintJob job=pm.print(jobName,v.createPrintDocumentAdapter(jobName),attributes)') || !nativeShare.includes('PrintAttributes.MediaSize.ISO_A4.asPortrait()') || !nativeShare.includes('view.setAlpha(1f);') || nativeShare.includes('view.setAlpha(0f);') || !nativeShare.includes('import android.os.Handler;') || !app.includes('native.printHtml({html})')) throw new Error('Native A4 portrait print pipeline must attach and lay out the WebView before invoking Android PrintManager');
@@ -473,7 +483,7 @@ const bikeReportStart=app.indexOf('const bikeGroupsFor=d=>');
 const bikeReportEnd=app.indexOf('const branchGroupsFor=d=>',bikeReportStart);
 const bikeReportSource=app.slice(bikeReportStart,bikeReportEnd);
 if (bikeReportSource.includes('people:new Set()') || bikeReportSource.includes('group.people.add(') || bikeReportSource.includes('[...g.people]')) throw new Error('Bike report must not combine every patrol visitor into the assigned rider name');
-if (!bikeReportSource.includes('person:reportPerson') || !bikeReportSource.includes('times:[String(p.patrol_time||"—")+" | فرد المرور: "+person]') || bikeReportSource.includes('person:persons.join("، ")') || bikeReportSource.includes("person:String(bp.person")) throw new Error("Bike report must display each visit's saved rider individually, not combine riders or use the current bike master record.");
+if (!bikeReportSource.includes('person:reportPerson') || !bikeReportSource.includes('const reportPerson=persons.length?persons.join("، "):"غير مسجل"') || !bikeReportSource.includes('times:[String(p.patrol_time||"—")]') || bikeReportSource.includes("person:String(bp.person")) throw new Error("Bike report must list riders in report data and keep patrol time cells free of repeated names.");
 if (!bikeReportSource.includes("replace(/[٠-٩]/g") || !bikeReportSource.includes("replace(/[۰-۹]/g") || !bikeReportSource.includes('suffix==="م"||suffix==="pm"') || !bikeReportSource.includes("compareVisitTime(a,b)")) throw new Error("Bike report must sort visits by real clock time, including Arabic digits and AM/PM formats");
 const bikeSectionStart=app.indexOf('const bikeGroupsFor=d=>');
 const bikeSectionEnd=app.indexOf('const branchGroupsFor=d=>',bikeSectionStart);
@@ -495,12 +505,13 @@ const bikePrintStart=app.indexOf('if($("#reportType").value==="bike_patrols"){ '
 const bikePrintEnd=app.indexOf('\n  }\n  const rows=rowsFor(d)',bikePrintStart);
 const bikePrint=app.slice(bikePrintStart,bikePrintEnd);
 if (!bikePrint.includes('<th>الموقع</th><th>توقيت المرور</th><th>الإحداثيات</th>') || bikePrint.includes('<th>التاريخ</th>') || !bikePrint.includes('class="bike-meta-date"><span>التاريخ</span><b>') || !bikePrint.includes('class="bike-meta-total"')) throw new Error('Bike report must show the report date once in the header and keep the table to three columns');
+if (!bikePrint.includes('const patrol=esc(v.time||"—");') || bikePrint.includes('فرد المرور:')) throw new Error('Bike patrol time cells must show only the time; the rider name is already shown once in report metadata.');
 if (bikePrint.includes('<th>ملاحظات</th>') || bikePrint.includes('<td class="bike-notes">')) throw new Error('Bike patrol report must not render the removed notes column or cells');
 if (bikePrint.includes("pageNumbering(281)") || bikePrint.includes("صفحة '+currentPageNumber")) throw new Error("Bike patrol PDF must not show page numbers on any page");
 if (!bikePrint.includes('.bike-table th:first-child,.bike-table td:first-child{width:34%!important}') || !bikePrint.includes('.bike-table th:nth-child(3),.bike-table td:nth-child(3){width:48%!important}') || !bikePrint.includes('.bike-table td,.bike-table td.bike-coordinates,.bike-table td.bike-patrol-times{font-size:13px!important') || !bikePrint.includes('.brand-name{display:block!important;font-family:Georgia,serif!important;font-size:38px!important')) throw new Error('Bike report print must preserve the DEEB wordmark, the three requested columns, and readable text size');
 
-if (!bikePrint.includes('.bike-sheet-section{display:flex!important;flex-direction:column!important;width:100%!important;margin-left:0!important;margin-right:0!important;height:281mm!important') || bikePrint.includes('.bike-sheet-section{height:auto!important') || !bikePrint.includes('.report-page-number{display:none!important}') || !app.includes('.report-page-note{font-size:10px!important')) throw new Error("Bike patrol table must stretch down the full printable page, retain continuation notes, and hide only page numbers");
-if (!bikePrint.includes('.bike-sheet-section{display:flex!important;flex-direction:column!important;width:100%!important;margin-left:0!important;margin-right:0!important;height:281mm!important')) throw new Error("Bike patrol table must retain its original full printable width and height");
+if (!bikePrint.includes('.bike-sheet-section{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:204mm!important;height:285mm!important') || bikePrint.includes('.bike-sheet-section{height:auto!important') || !bikePrint.includes('.bike-sheet-section .report-foot,.bike-sheet-section .report-page-note{margin-top:auto!important') || !bikePrint.includes('.report-page-number{display:none!important}')) throw new Error("Bike patrol table must fit the A4 page, retain continuation notes, and hide only page numbers");
+if (!bikePrint.includes('.bike-sheet-section{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:204mm!important;height:285mm!important')) throw new Error("Bike patrol table must retain the one-page A4 width and height");
 if (!app.includes('.report-body{flex:1 0 auto;border:1.5px solid #c99a32') || !app.includes('"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif') || !app.includes('.report-body{color:#000!important;font-size:20px!important;font-weight:800!important;line-height:1.85!important')) throw new Error("Daily written report must use the approved Arabic font and 20px bold black readable typography");
 if (!app.includes('class=\\\"report-preview-title\\\">') || !app.includes('"تقرير مرور دراجة "+g.reportNumber') || !app.includes('class=\\\"report-preview-title\\\">تقرير متابعة الفروع</') || !app.includes('.report-print-title{display:block!important;width:100%!important')) throw new Error("Bike and branch report headings must be explicit, prominent, and readable in preview and print");
 if (!app.includes('@page{size:A4 portrait;margin:8mm 1mm}') || !app.includes('@page{size:A4 portrait;margin:5mm 1mm}') || !app.includes('width:208mm!important') || !app.includes('.written-page{width:208mm;')) throw new Error('All report formats must use 1mm left/right print margins and the full printable width');
@@ -515,7 +526,7 @@ const genericPrint=genericPrintStart>=0&&genericPrintEnd>genericPrintStart?app.s
 if (!genericPrint.includes('<div class="overview-item"><span>الفترة</span>') || !genericPrint.includes('<span>تاريخ ووقت الإصدار</span>') || !genericPrint.includes('<th>م</th><th>القسم</th><th>الوقت</th><th>تفاصيل السجل</th>') || genericPrint.includes('<th>التاريخ</th>') || !genericPrint.includes('esc(x.time||"—")')) throw new Error('All printed reports must show date/period in the page header and never add a date column to report tables');
 if (!bikePrint.includes('class="brand-left"') || !bikePrint.includes('class="official-tag">تقارير رسمي</div>') || !bikePrint.includes('font-size:34px;line-height:1.15')) throw new Error('Motorcycle report masthead must match the approved DEEB reference: logo and official label on the left, operating system on the right');
 if (!bikePrint.includes('class="bike-report-heading"') || bikePrint.includes('class="bike-report-kicker">تقرير رسمي • متابعة ميدانية</span>') || !bikePrint.includes('<th>الموقع</th><th>توقيت المرور</th><th>الإحداثيات</th>')) throw new Error('Motorcycle report must omit the redundant field-work label and retain exactly the three requested columns');
-if (!bikePrint.includes('const maxRowsPerPage=20') || !bikePrint.includes('length:Math.max(0,20-pageRows.length)') || !bikePrint.includes('calc((100% - 10mm)/20)') || !bikePrint.includes('height:calc((100% - 10mm)/20)!important;')) throw new Error('Each motorcycle report page must contain exactly 20 patrol rows and use the available printable height');
+if (!bikePrint.includes('const maxRowsPerPage=20') || !bikePrint.includes('length:Math.max(0,20-pageRows.length)') || !bikePrint.includes('.bike-sheet-section .bike-table{display:table!important;flex:1 1 1px!important') || !bikePrint.includes('.bike-sheet-section .bike-table tbody tr{height:calc((100% - 9mm)/20)!important') || !bikePrint.includes('overflow:visible!important;overflow-wrap:anywhere!important') || bikePrint.includes('text-overflow:ellipsis')) throw new Error('Each motorcycle report page must contain exactly 20 readable patrol rows in the available A4 page height');
 if (!app.includes('.bike-sheet-section .bike-meta>div{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-width:0!important}') || !app.includes('.bike-sheet-section .bike-meta span{display:inline!important;flex:0 0 auto!important;white-space:nowrap!important}') || !app.includes('.bike-sheet-section .bike-meta b{display:inline!important;min-width:0!important;margin:0!important;overflow-wrap:anywhere!important}')) throw new Error('Motorcycle metadata labels and values must be displayed side by side to free vertical space');
 if (!bikePrint.includes('background:#073b28;color:#fff') || !bikePrint.includes('border:1px solid #c99a32') || !bikePrint.includes('background:#fbf4e6')) throw new Error('Bike report PDF and image exports must preserve DEEB green, gold, and beige visual identity');
 if (!app.includes('if(["written_reports","memos"].includes($("#reportType").value))') || !app.includes('class="report-body"') || !app.includes('class="written-page"') || !app.includes('esc(p.report_text||"")')) throw new Error('Written reports must print each saved narrative as a standalone report');
@@ -591,14 +602,17 @@ if (!exporter.includes('PrintAttributes.MediaSize.ISO_A4.asPortrait()') ||
   throw new Error('Android print export must wait for report resources and use portrait A4 at 300 dpi.');
 }
 if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
-    !exporter.includes('صفحة التقرير رقم ') ||
+    !exporter.includes('canvas.translate(0f,-(float)(index*height))') ||
+    !exporter.includes('v.layout(0,0,width,contentHeight)') ||
+    !exporter.includes('if(nonWhite==0)continue;') ||
+    !exporter.includes('result.put("count",savedCount)') ||
     !exporter.includes('removePartialImages.run()')) {
-  throw new Error('Report image export must render print-quality pages, reject blank pages, and remove partial images on failure.');
+  throw new Error('Report image export must slice the full document into distinct print-quality pages, skip blank pages, and remove partial images on failure.');
 }
 
 if (!exporter.includes('final int width=landscape?2246:1588,height=landscape?1588:2246') ||
     !exporter.includes('Environment.DIRECTORY_PICTURES+"/DEEB"') ||
-    !exporter.includes('baseName+"-"+String.format(java.util.Locale.US,"%02d",index+1)+".png"') ||
+    !exporter.includes('baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"') ||
     !exporter.includes('MediaStore.Images.Media.IS_PENDING,1') ||
     !exporter.includes('MediaStore.Images.Media.IS_PENDING,0')) {
   throw new Error('Report image export must save numbered A4 portrait PNG pages into Pictures/DEEB without exposing incomplete files.');
@@ -628,8 +642,11 @@ for (const page of menuEntries) {
 const dataPageStart = appSource.indexOf('function dataManagementPage()');
 const dataPageEnd = appSource.indexOf('\nfunction emergencyPage()', dataPageStart);
 const dataPageSource = dataPageStart >= 0 && dataPageEnd > dataPageStart ? appSource.slice(dataPageStart, dataPageEnd) : '';
-if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || !/id=\\?"backSystem\\?"/.test(dataPageSource) || !dataPageSource.includes('رجوع للقائمة الرئيسية') || !dataPageSource.includes('render("landing")')) {
-  throw new Error('Master-data page title or return-to-main-menu navigation is missing.');
+if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || dataPageSource.includes('id="backSystem"')) {
+  throw new Error('Master-data page must use the shared page header without a duplicate home button.');
+}
+if (!appSource.includes('const backBike=bikePages.includes(currentPage)?') || !appSource.includes('data-back-bikes>رجوع لقسم الدراجات') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
+  throw new Error('Bike pages must provide working navigation to both the bike section and the main menu.');
 }
 if (new Set([...pageGroupsDataTypes()]).size !== pageGroupsDataTypes().length) {
   throw new Error('A master-data record type is duplicated in the data navigation.');
@@ -638,8 +655,8 @@ const dataTypes = pageGroupsDataTypes();
 if (dataTypes.includes('employees') || dataTypes.includes('emergency_people')) {
   throw new Error('Employee registry and emergency responders must not be duplicated in master-data navigation.');
 }
-if (!menuSource.includes('["employees","سجل الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
-  throw new Error('Employee registry must remain under Security and emergency responders must remain under Emergency.');
+if (!menuSource.includes('["employees","بيانات الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
+  throw new Error('Employee registry must remain under Master Data and emergency responders must remain under Emergency.');
 }
 const allGroupedTypes = [...groupsSource.matchAll(/(?:follow|data|emergency):\[([^\]]*)\]/g)]
   .flatMap(match => [...match[1].matchAll(/"([^"]+)"/g)].map(item => item[1]));
@@ -790,7 +807,120 @@ if (!app.includes('id="archiveSearchInput"') || !app.includes('matchesArchiveSea
 const settingsStart=appSource.indexOf('function settings(){');
 const backupStart=appSource.indexOf('async function openBackupPage(){');
 const settingsSource=settingsStart>=0&&backupStart>settingsStart?appSource.slice(settingsStart,backupStart):'';
-if (!settingsSource.includes('settingsHome') || !settingsSource.includes('id="settingsBackup"') || /backupBtn|restoreFile|createAutoBackup|automaticBackups/.test(settingsSource) || !appSource.includes('$("#settingsBackup").onclick=()=>render("backup")') || !appSource.includes('$("#backupHome").onclick=()=>render("settings")')) throw new Error('Backup and restore must appear once as a Settings child branch, without duplicating its controls.');
+if (!settingsSource.includes('id="settingsBackup"') || /id="backupBtn"|id="restoreFile"|id="autoBackupArea"/.test(settingsSource) || !appSource.includes('$("#settingsBackup").onclick=()=>render("backup")') || !appSource.includes('else if(p==="backup")openBackupPage();') || !appSource.includes('async function openBackupPage()')) throw new Error('Backup and restore must appear once as a Settings child branch, without duplicating its controls.');
 if (!appSource.includes('async function openBackupPage()') || !appSource.includes('else if(p==="backup")openBackupPage();')) throw new Error('Backup and restore must have their own page and route.');
 if (!appSource.includes('else if(p==="data")dataManagementPage();')) throw new Error('Basic data must have its own independent route.');
 if (appSource.includes('<button class="secondary" id="showArchive">الأرشيف العام</button>')) throw new Error('General Archive must be opened from its independent main navigation tile.');
+
+// Bike patrol print reports must render one table header followed by exactly 20 body rows per page.
+const bikeTwentyRowPrintStart=appSource.indexOf('if($("#reportType").value==="bike_patrols"){',appSource.indexOf("const printHtml=d=>"));
+const bikeTwentyRowPrintEnd=appSource.indexOf('const rows=rowsFor(d),counts={};',bikeTwentyRowPrintStart);
+const bikeTwentyRowPrintSource=bikeTwentyRowPrintStart>=0&&bikeTwentyRowPrintEnd>bikeTwentyRowPrintStart?appSource.slice(bikeTwentyRowPrintStart,bikeTwentyRowPrintEnd):"";
+const bikePrintFitStart=appSource.indexOf("Bike patrol print: preserve report typography and fill one A4 page with all 20 rows.");
+const bikePrintFitEnd=appSource.indexOf('</style>',bikePrintFitStart);
+const bikePrintFitSource=bikePrintFitStart>=0&&bikePrintFitEnd>bikePrintFitStart?appSource.slice(bikePrintFitStart,bikePrintFitEnd):"";
+if(!bikeTwentyRowPrintSource.includes("const maxRowsPerPage=20") ||
+    !bikeTwentyRowPrintSource.includes("Array.from({length:Math.max(0,20-pageRows.length)}") ||
+    !bikePrintFitSource.includes("flex:1 1 1px!important") ||
+    !bikePrintFitSource.includes("height:calc((100% - 9mm)/20)!important") ||
+    !bikePrintFitSource.includes("overflow:visible!important;overflow-wrap:anywhere!important") ||
+    bikePrintFitSource.includes("text-overflow:ellipsis") ||
+    bikePrintFitSource.includes("overflow:hidden!important;text-overflow")) throw new Error("Bike patrol print must preserve the header and all 20 rows inside one A4 page.");
+
+
+// Detailed bike analytics: elapsed-gap parsing and per-bike time metrics must remain valid.
+const analyticsStart=app.indexOf('async function bikeAnalyticsDetailPage(kind){');
+const analyticsSource=analyticsStart>=0?app.slice(analyticsStart):'';
+if(!analyticsSource.includes('raw.match(/(\\d{1,2}):(\\d{2})/)') ||
+   !analyticsSource.includes('!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)') ||
+   analyticsSource.includes('raw.match(/(\\\\d{1,2}):(\\\\d{2})/)') ||
+   !analyticsSource.includes('hours:new Set(),hourCounts:new Map()') ||
+   !analyticsSource.includes('الساعات التي سُجل بها مرور') ||
+   !analyticsSource.includes('ساعة الذروة') ||
+   !analyticsSource.includes('تحليل فواصل المرور حسب كل دراجة') ||
+   !analyticsSource.includes('timeGapRows=[...byBike.entries()]') ||
+   !analyticsSource.includes('أطول فجوة دون زيارة (يوم)') ||
+   !analyticsSource.includes('لا يوجد مرور مسجل') ||
+   analyticsSource.includes('فروع لم تتم زيارتها')) {
+  throw new Error('Detailed bike analytics must parse patrol dates/times correctly and report per-bike active hours, peak hour, and elapsed patrol intervals.');
+}
+
+const analyticsBuildIndex=analyticsSource.indexOf('const build=()=>{');
+const analyticsTimeParserIndex=analyticsSource.indexOf('const toHour=value=>');
+if(analyticsBuildIndex<0||analyticsTimeParserIndex<0||analyticsTimeParserIndex>analyticsBuildIndex||analyticsSource.indexOf('const toHour=value=>',analyticsTimeParserIndex+1)!==-1){
+  throw new Error('Bike analytics time parser must be initialized once before every report calculation that uses it.');
+}
+
+
+// Execute all eight detailed bike analytics report builders against realistic local fixtures.
+// This catches runtime ReferenceErrors/TypeErrors that syntax and string checks cannot detect.
+const analyticsFunctionStart=app.indexOf('async function bikeAnalyticsDetailPage(kind){');
+const analyticsFunctionEnd=app.indexOf('\n\n})();',analyticsFunctionStart);
+if(analyticsFunctionStart<0||analyticsFunctionEnd<0) throw new Error('Detailed bike analytics function could not be isolated for runtime tests.');
+const analyticsFunction=app.slice(analyticsFunctionStart,analyticsFunctionEnd);
+const analyticsFixture=[
+ {id:'bike-1',entity_type:'bikes',payload:{number:'1696'}},
+ {id:'bike-2',entity_type:'bikes',payload:{number:'6327'}},
+ {id:'person-1',entity_type:'patrol_people',payload:{name:'أحمد'}},
+ {id:'person-2',entity_type:'patrol_people',payload:{name:'محمد'}},
+ {id:'site-1',entity_type:'branches',payload:{name:'العباسية'}},
+ {id:'site-2',entity_type:'patrol_sites',payload:{name:'معرض فيصل'}},
+ {id:'visit-1',entity_type:'bike_patrols',payload:{bike:'1696',person:'أحمد',site:'العباسية',patrol_date:'2026-12-05',patrol_time:'08:30',lat:'30.06',lng:'31.28'}},
+ {id:'visit-2',entity_type:'bike_patrols',payload:{bike:'6327',person:'محمد',site:'معرض فيصل',patrol_date:'2026-12-05',patrol_time:'21:15',lat:'30.07',lng:'31.29'}},
+ {id:'shift-1',entity_type:'bike_shift_assignments',payload:{work_date:'2026-12-05',shift:'ليلي',assignments:[{bike_id:'bike-1',person_id:'person-1'},{bike_id:'bike-2',person_id:'person-2'}]}}
+];
+const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeStatPerson','bikeStatSite','bikeStatTime','bikeStatShift','bikeStatQuality'];
+(async()=>{for(const kind of analyticsKinds){
+ const elements=new Map();
+ const fakeElement=selector=>{
+  if(!elements.has(selector)){
+   const value=selector==='#bikeStatFrom'?'2026-12-01':selector==='#bikeStatTo'?'2026-12-05':selector==='#bikeStatCompareFrom'?'2026-11-26':selector==='#bikeStatCompareTo'?'2026-11-30':selector==='#bikeCompareType'?'bike':selector==='#bikeCompareA'?'1696':selector==='#bikeCompareB'?'6327':selector==='#bikeStatBikeSelect'?'__all__':'';
+   elements.set(selector,{value,innerHTML:'',selectedIndex:0,addEventListener(){},onclick:null});
+  }
+  return elements.get(selector);
+ };
+ const testArea={innerHTML:''};
+ const context={
+  $:selector=>selector==='#bikeStatOutput'?fakeElement(selector):fakeElement(selector),
+  area:testArea,
+  pageHead:title=>'<header>'+title+'</header>',
+  DebooDB:{all:async opts=>opts.archived?[]:analyticsFixture},
+  cache:analyticsFixture,
+  localISODate:()=> '2026-12-05',
+  normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
+  esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  toast:()=>{},
+  stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  console,
+  Date,Map,Set,Array,Math,String,Number,Promise
+ };
+ const buildAnalytics=vm.runInNewContext('('+analyticsFunction+')',context,{timeout:5000});
+ await buildAnalytics(kind);
+ const rendered=fakeElement('#bikeStatOutput').innerHTML;
+ if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Bike analytics runtime render failed for '+kind+': report HTML was not generated.');
+}
+// Simulate IndexedDB read failures: detailed reports must still render from the active in-memory cache.
+{
+ const elements=new Map();
+ const fakeElement=selector=>{
+  if(!elements.has(selector)){
+   const value=selector==='#bikeStatFrom'?'2026-12-01':selector==='#bikeStatTo'?'2026-12-05':'';
+   elements.set(selector,{value,innerHTML:'',selectedIndex:0,addEventListener(){},onclick:null});
+  }
+  return elements.get(selector);
+ };
+ const context={
+  $:selector=>fakeElement(selector),area:{innerHTML:''},pageHead:title=>'<header>'+title+'</header>',
+  DebooDB:{all:async()=>{throw new Error('simulated IndexedDB read failure');}},
+  cache:analyticsFixture,localISODate:()=> '2026-12-05',
+  normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
+  esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  toast:()=>{},stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  console,Date,Map,Set,Array,Math,String,Number,Promise
+ };
+ const buildAnalytics=vm.runInNewContext('('+analyticsFunction+')',context,{timeout:5000});
+ await buildAnalytics('bikeStatOverall');
+ const rendered=fakeElement('#bikeStatOutput').innerHTML;
+ if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Detailed bike report did not recover from local DB read failure.');
+}
+})().catch(error=>{console.error(error);process.exitCode=1});
