@@ -2067,8 +2067,19 @@ dateText();if("serviceWorker" in navigator)window.addEventListener("load",()=>na
 async function bikeAnalyticsDetailPage(kind){
  const titles={bikeStatBike:"تقرير أداء كل دراجة",bikeStatPerson:"تقرير أداء كل مسؤول قائم بالمرور",bikeStatSite:"تقرير الفروع والمواقع",bikeStatTime:"تقرير أوقات المرور والنشاط",bikeStatShift:"تقرير إحصائيات الورديات",bikeStatCompare:"تقرير المقارنات والتحليلات",bikeStatQuality:"تقرير جودة واكتمال البيانات",bikeStatOverall:"التقرير الإجمالي لإحصائيات الدراجات"};
  const title=titles[kind];if(!title)throw new Error("نوع التقرير غير معروف.");
- const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
- const all=[...active,...archived].filter(r=>!r.is_deleted);
+ // Read active and archived rows independently. A failed archived-store read must not blank every detailed report.
+ let active=[],archived=[];
+ try{active=await DebooDB.all({archived:false});}catch(error){
+  console.error("DEEB bike analytics: active records read failed; using the current local cache.",error);
+  active=Array.isArray(cache)?cache.filter(r=>!r.is_archived&&!r.is_deleted):[];
+ }
+ try{archived=await DebooDB.all({archived:true});}catch(error){
+  console.error("DEEB bike analytics: archived records read failed; continuing with active records.",error);
+  archived=[];
+ }
+ if(!Array.isArray(active))active=[];
+ if(!Array.isArray(archived))archived=[];
+ const all=[...active,...archived].filter(r=>r&&!r.is_deleted&&r.payload&&typeof r.payload==="object");
  const visits=all.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date);
  const shiftAssignments=all.filter(r=>r.entity_type==="bike_shift_assignments"&&!r.is_archived);
  const bikeNamesById=new Map(all.filter(r=>r.entity_type==="bikes").map(r=>[r.id,String(r.payload?.number||"").trim()]));
@@ -2115,7 +2126,7 @@ async function bikeAnalyticsDetailPage(kind){
   const p=r=>r.payload||{},bike=r=>p(r).bike,person=r=>p(r).person,site=r=>p(r).site||p(r).branch||p(r).location;
   const days=Math.floor((new Date(to+"T12:00:00")-new Date(from+"T12:00:00"))/86400000)+1;
   const visitTimestamp=r=>{const date=String((r.payload||{}).patrol_date||"").slice(0,10),raw=String((r.payload||{}).patrol_time||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)),m=raw.match(/(\d{1,2}):(\d{2})/);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!m)return null;let h=Number(m[1]),mi=Number(m[2]);if(h>23||mi>59)return null;if(/(م|مساء|pm)/i.test(raw)&&h<12)h+=12;if(/(ص|صباح|am)/i.test(raw)&&h===12)h=0;const [y,mo,d]=date.split("-").map(Number);return new Date(y,mo-1,d,h,mi).getTime();};
-  const gapSummary=records=>{const t=records.map(visitTimestamp).filter(Number.isFinite).sort((a,b)=>a-b),g=[];for(let i=1;i<t.length;i++)if(t[i]>t[i-1])g.push((t[i]-t[i-1])/60000);const fmt=n=>n===null?"—":n<60?Math.round(n)+" دقيقة":n<1440?(n/60).toFixed(1)+" ساعة":(n/1440).toFixed(1)+" يوم";return {avg:g.length?fmt(g.reduce((a,b)=>a+b,0)/g.length):"—",min:g.length?fmt(Math.min(...g)):"—",max:g.length?fmt(Math.max(...g)):"—"};};
+  const gapSummary=records=>{const t=records.map(visitTimestamp).filter(Number.isFinite).sort((a,b)=>a-b);let count=0,total=0,min=Infinity,max=-Infinity;for(let i=1;i<t.length;i++){if(t[i]<=t[i-1])continue;const gap=(t[i]-t[i-1])/60000;count++;total+=gap;if(gap<min)min=gap;if(gap>max)max=gap;}const fmt=n=>n===null?"—":n<60?Math.round(n)+" دقيقة":n<1440?(n/60).toFixed(1)+" ساعة":(n/1440).toFixed(1)+" يوم";return {avg:count?fmt(total/count):"—",min:count?fmt(min):"—",max:count?fmt(max):"—"};};
   let headers=["البيان","العدد"],rows=[],timeGapRows=[];
   if(kind==="bikeStatBike"){
    headers=["الدراجة","مرات المرور","أيام النشاط","عدد المواقع","عدد المسؤولين","الساعات التي سُجل بها مرور","ساعة الذروة","زيارات ساعة الذروة","متوسط المرور/يوم نشط","أيام التكليف","تكليفات نُفذت","نسبة تنفيذ التكليف","متوسط الفاصل","أقصر فاصل","أطول فاصل"];
