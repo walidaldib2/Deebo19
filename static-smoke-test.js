@@ -847,7 +847,7 @@ if(analyticsBuildIndex<0||analyticsTimeParserIndex<0||analyticsTimeParserIndex>a
 // Execute all eight detailed bike analytics report builders against realistic local fixtures.
 // This catches runtime ReferenceErrors/TypeErrors that syntax and string checks cannot detect.
 const analyticsFunctionStart=app.indexOf('async function bikeAnalyticsDetailPage(kind){');
-const analyticsFunctionEnd=app.indexOf('\\n\\n})();',analyticsFunctionStart);
+const analyticsFunctionEnd=app.indexOf('\n\n})();',analyticsFunctionStart);
 if(analyticsFunctionStart<0||analyticsFunctionEnd<0) throw new Error('Detailed bike analytics function could not be isolated for runtime tests.');
 const analyticsFunction=app.slice(analyticsFunctionStart,analyticsFunctionEnd);
 const analyticsFixture=[
