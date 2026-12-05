@@ -862,7 +862,7 @@ const analyticsFixture=[
  {id:'shift-1',entity_type:'bike_shift_assignments',payload:{work_date:'2026-12-05',shift:'ليلي',assignments:[{bike_id:'bike-1',person_id:'person-1'},{bike_id:'bike-2',person_id:'person-2'}]}}
 ];
 const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeStatPerson','bikeStatSite','bikeStatTime','bikeStatShift','bikeStatQuality'];
-for(const kind of analyticsKinds){
+(async()=>{for(const kind of analyticsKinds){
  const elements=new Map();
  const fakeElement=selector=>{
   if(!elements.has(selector)){
@@ -890,3 +890,4 @@ for(const kind of analyticsKinds){
  const rendered=fakeElement('#bikeStatOutput').innerHTML;
  if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Bike analytics runtime render failed for '+kind+': report HTML was not generated.');
 }
+})().catch(error=>{console.error(error);process.exitCode=1});
