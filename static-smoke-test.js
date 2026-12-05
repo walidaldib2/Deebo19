@@ -288,7 +288,7 @@ if (!app.includes('type==="daily_rosters"') || !app.includes('تشكيل شفت�
 if (!db.includes('created_at:old?.created_at||now()') || !db.includes('archived_at:old.archived_at')) throw new Error('Editing an archived record must preserve its original date and archive status');
 if (!db.includes('return {app:"DEEB",format:2') || !db.includes('["DEEB","DEEBO","DEBOO16"].includes(obj.app)') || !db.includes('title:"تقرير DEEB"')) throw new Error('DEEB backup / approved report branding or legacy backup compatibility is missing');
 for (const marker of [
-  'document.addEventListener("click",e=>{if(e.target.closest("[data-back-home]"))',
+  'document.addEventListener("click",e=>{if(e.target.closest("[data-back-bikes]"))',
   'document.addEventListener("click",event=>{const button=event.target.closest("#mainTiles [data-page], .stories [data-page]")',
   '$("[data-branch-slot]").forEach',
   'moveBranchOrder(button.dataset.moveBranch,Number(button.dataset.direction)||0)',
