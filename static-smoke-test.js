@@ -642,8 +642,11 @@ for (const page of menuEntries) {
 const dataPageStart = appSource.indexOf('function dataManagementPage()');
 const dataPageEnd = appSource.indexOf('\nfunction emergencyPage()', dataPageStart);
 const dataPageSource = dataPageStart >= 0 && dataPageEnd > dataPageStart ? appSource.slice(dataPageStart, dataPageEnd) : '';
-if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || !/id=\\?"backSystem\\?"/.test(dataPageSource) || !dataPageSource.includes('رجوع للقائمة الرئيسية') || !dataPageSource.includes('render("landing")')) {
-  throw new Error('Master-data page title or return-to-main-menu navigation is missing.');
+if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || dataPageSource.includes('id="backSystem"')) {
+  throw new Error('Master-data page must use the shared page header without a duplicate home button.');
+}
+if (!appSource.includes('const backBike=bikePages.includes(currentPage)?') || !appSource.includes('data-back-bikes>رجوع لقسم الدراجات') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
+  throw new Error('Bike pages must provide working navigation to both the bike section and the main menu.');
 }
 if (new Set([...pageGroupsDataTypes()]).size !== pageGroupsDataTypes().length) {
   throw new Error('A master-data record type is duplicated in the data navigation.');
