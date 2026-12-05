@@ -1998,6 +1998,7 @@ function render(p){
   if(p==="landing")landing();
   else if(p==="home")home();
   else if(p==="tasksGroup"){render("operations");return;}
+  else if(p==="bikeAnalyticsGroup")sectionPage(p);
   else if(sectionMenus[p])sectionPage(p);
   else if(p==="follow")groupPage(p);
   else if(p==="emergency")emergencyPage();
