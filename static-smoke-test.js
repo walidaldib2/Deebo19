@@ -836,3 +836,9 @@ if(!analyticsSource.includes('raw.match(/(\\d{1,2}):(\\d{2})/)') ||
    analyticsSource.includes('فروع لم تتم زيارتها')) {
   throw new Error('Detailed bike analytics must parse patrol dates/times correctly and report per-bike active hours, peak hour, and elapsed patrol intervals.');
 }
+
+const analyticsBuildIndex=analyticsSource.indexOf('const build=()=>{');
+const analyticsTimeParserIndex=analyticsSource.indexOf('const toHour=value=>');
+if(analyticsBuildIndex<0||analyticsTimeParserIndex<0||analyticsTimeParserIndex>analyticsBuildIndex||analyticsSource.indexOf('const toHour=value=>',analyticsTimeParserIndex+1)!==-1){
+  throw new Error('Bike analytics time parser must be initialized once before every report calculation that uses it.');
+}
