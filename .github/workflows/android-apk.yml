@@ -216,6 +216,9 @@ jobs:
           done
           exit 1
 
+      - name: Verify service-worker assets inside the built APK
+        run: python3 verify-android-apk-assets.py android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload installable debug APK immediately
         uses: actions/upload-artifact@v4
         with:
