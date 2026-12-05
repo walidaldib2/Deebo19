@@ -880,6 +880,7 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
   area:testArea,
   pageHead:title=>'<header>'+title+'</header>',
   DebooDB:{all:async opts=>opts.archived?[]:analyticsFixture},
+  cache:analyticsFixture,
   localISODate:()=> '2026-12-05',
   normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
   esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
@@ -892,5 +893,29 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
  await buildAnalytics(kind);
  const rendered=fakeElement('#bikeStatOutput').innerHTML;
  if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Bike analytics runtime render failed for '+kind+': report HTML was not generated.');
+}
+// Simulate IndexedDB read failures: detailed reports must still render from the active in-memory cache.
+{
+ const elements=new Map();
+ const fakeElement=selector=>{
+  if(!elements.has(selector)){
+   const value=selector==='#bikeStatFrom'?'2026-12-01':selector==='#bikeStatTo'?'2026-12-05':'';
+   elements.set(selector,{value,innerHTML:'',selectedIndex:0,addEventListener(){},onclick:null});
+  }
+  return elements.get(selector);
+ };
+ const context={
+  $:selector=>fakeElement(selector),area:{innerHTML:''},pageHead:title=>'<header>'+title+'</header>',
+  DebooDB:{all:async()=>{throw new Error('simulated IndexedDB read failure');}},
+  cache:analyticsFixture,localISODate:()=> '2026-12-05',
+  normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
+  esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  toast:()=>{},stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  console,Date,Map,Set,Array,Math,String,Number,Promise
+ };
+ const buildAnalytics=vm.runInNewContext('('+analyticsFunction+')',context,{timeout:5000});
+ await buildAnalytics('bikeStatOverall');
+ const rendered=fakeElement('#bikeStatOutput').innerHTML;
+ if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Detailed bike report did not recover from local DB read failure.');
 }
 })().catch(error=>{console.error(error);process.exitCode=1});
