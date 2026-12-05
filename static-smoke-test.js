@@ -291,7 +291,7 @@ if (!app.includes('type==="daily_rosters"') || !app.includes('تشكيل شفت�
 if (!db.includes('created_at:old?.created_at||now()') || !db.includes('archived_at:old.archived_at')) throw new Error('Editing an archived record must preserve its original date and archive status');
 if (!db.includes('return {app:"DEEB",format:2') || !db.includes('["DEEB","DEEBO","DEBOO16"].includes(obj.app)') || !db.includes('title:"تقرير DEEB"')) throw new Error('DEEB backup / approved report branding or legacy backup compatibility is missing');
 for (const marker of [
-  'document.addEventListener("click",e=>{if(e.target.closest("[data-back-bikes]"))',
+  'document.addEventListener("click",e=>{if(e.target.closest("#globalHomeBack"))',
   'document.addEventListener("click",event=>{const button=event.target.closest("#mainTiles [data-page], .stories [data-page]")',
   '$("[data-branch-slot]").forEach',
   'moveBranchOrder(button.dataset.moveBranch,Number(button.dataset.direction)||0)',
@@ -301,6 +301,8 @@ for (const marker of [
   'box.querySelectorAll("[data-handover-version]")',
   'document.querySelectorAll("[data-report-type]")'
 ]) if (!app.includes(marker)) throw new Error('Interactive button action binding is missing: '+marker);
+
+if (!app.includes('const backBike=bikePages.includes(currentPage)?') || !app.includes('data-back-bikes>رجوع لقسم الدراجات') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")')) throw new Error("Bike pages must show separate home and bike-section navigation buttons");
 
 const buttonBindingChecks = [
   ['$("#recordForm")?.addEventListener("submit"', 'Save-record form submission is not wired'],
