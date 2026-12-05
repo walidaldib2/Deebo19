@@ -2142,9 +2142,18 @@ async function bikeAnalyticsDetailPage(kind){
   }else if(kind==="bikeStatTime"){
    headers=["الساعة","مرات المرور"];const hours=Array(24).fill(0);filtered.forEach(r=>{const h=toHour(p(r).patrol_time);if(h!==null)hours[h]++;});rows=hours.map((n,h)=>[String(h).padStart(2,"0")+":00",n]).filter(x=>x[1]>0);
   }else if(kind==="bikeStatShift"){
-   headers=["الوردية المسجلة","مرات المرور","عدد المسؤولين","عدد الدراجات","نسبة من المرور"];
-   const map=new Map();filtered.forEach(r=>{const k=shiftForVisit(r);if(!map.has(k))map.set(k,{n:0,people:new Set(),bikes:new Set()});const x=map.get(k);x.n++;if(person(r))x.people.add(String(person(r)));if(bike(r))x.bikes.add(String(bike(r)));});
-   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.people.size,x.bikes.size,filtered.length?Math.round(x.n/filtered.length*100)+"%":"0%"]);
+   headers=["الوردية","مرات المرور","المسؤولون الذين مرّوا","الدراجات التي مرّت","التكليفات المسجلة","تكليفات بلا مرور مطابق","نسبة المرور"];
+   const map=new Map();
+   const getShift=k=>{if(!map.has(k))map.set(k,{n:0,people:new Set(),bikes:new Set(),assigned:new Set(),visited:new Set()});return map.get(k);};
+   filtered.forEach(r=>{const k=shiftForVisit(r),x=getShift(k),b=String(bike(r)||"").trim(),pname=String(person(r)||"").trim();x.n++;if(pname)x.people.add(pname);if(b)x.bikes.add(b);if(b&&pname)x.visited.add(normalize(b)+"|"+normalize(pname));});
+   shiftAssignments.filter(x=>dateVal(x.payload?.work_date)>=from&&dateVal(x.payload?.work_date)<=to).forEach(x=>{
+    const k=String(x.payload?.shift||"وردية غير محددة").trim()||"وردية غير محددة",target=getShift(k);
+    (Array.isArray(x.payload?.assignments)?x.payload.assignments:[]).forEach(a=>{
+     const b=bikeNamesById.get(a.bike_id)||"",pname=personNamesById.get(a.person_id)||"";
+     if(b&&pname)target.assigned.add(normalize(b)+"|"+normalize(pname));
+    });
+   });
+   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0],"ar")).map(([k,x])=>[k,x.n,x.people.size,x.bikes.size,x.assigned.size,Math.max(0,x.assigned.size-[...x.assigned].filter(key=>x.visited.has(key)).length),filtered.length?Math.round(x.n/filtered.length*100)+"%":"0%"]);
   }else if(kind==="bikeStatQuality"){
    headers=["عنصر البيانات","عدد السجلات","النسبة من التقرير"];const seen=new Set();let duplicateCount=0;filtered.forEach(r=>{const x=p(r),key=[x.bike,x.person,x.patrol_date,x.patrol_time,x.site||x.branch].map(v=>normalize(String(v||""))).join("|");if(seen.has(key))duplicateCount++;else seen.add(key);});const qualityItems=[["اسم المسؤول ناقص",filtered.filter(r=>!person(r)).length],["الدراجة ناقصة",filtered.filter(r=>!bike(r)).length],["وقت المرور ناقص",filtered.filter(r=>!p(r).patrol_time).length],["الموقع ناقص",filtered.filter(r=>!site(r)).length],["الإحداثيات ناقصة",filtered.filter(r=>p(r).lat==null||p(r).lat===""||p(r).lng==null||p(r).lng==="").length],["الإحداثيات غير صحيحة",filtered.filter(r=>{const a=Number(p(r).lat),b=Number(p(r).lng);return p(r).lat!==""&&p(r).lng!==""&&p(r).lat!=null&&p(r).lng!=null&&(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180);}).length],["التاريخ ناقص أو بصيغة غير صحيحة",filtered.filter(r=>!/^\d{4}-\d{2}-\d{2}$/.test(String(p(r).patrol_date||""))).length],["الوقت غير صالح",filtered.filter(r=>!Number.isFinite(visitTimestamp(r))).length],["وردية غير محددة",filtered.filter(r=>shiftForVisit(r)==="وردية غير محددة").length],["تكرارات محتملة (مطابقة البيانات)",duplicateCount]];rows=qualityItems.map(([label,count])=>[label,count,filtered.length?(count/filtered.length*100).toFixed(1)+"%":"0%"]);
   }else{
