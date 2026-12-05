@@ -49,7 +49,8 @@ async function main() {
   assert.ok(cacheWrites.includes("./index.html"), "Install must cache the application shell");
   assert.ok(cacheWrites.includes("./native-plugins.bundle.js"), "Install must cache the native-plugin fallback");
   assert.ok(cacheWrites.includes("./team-sync.js"), "Install must cache the DEEB19 team sync engine");
-  assert.ok(cacheWrites.includes("./ocr/lang/ara.traineddata.gz"), "Install must cache the Arabic OCR language model for offline use");
+  assert.ok(cacheWrites.includes("./ocr/lang/ara.traineddata"), "Install must cache the uncompressed Arabic OCR language model");
+  assert.ok(!cacheWrites.some(file => file.endsWith(".traineddata.gz")), "Android service worker must not request an Android-stripped .gz asset");
   assert.ok(cacheWrites.includes("./pdf.worker.bundle.mjs"), "Install must cache the PDF.js worker for offline use");
   assert.equal(skipWaitingCalls, 1, "Successful install should activate the new worker");
 
@@ -82,7 +83,7 @@ async function main() {
   assert.equal(failedAsset.type, "error", "Missing offline assets must fail instead of returning HTML");
   assert.equal(fetchCalls, 2, "Only same-origin GET requests should attempt network fetches");
 
-  console.log("PASS: service worker install, activation, cache scope, offline navigation, and missing-asset behavior");
+  console.log("PASS: service worker install, Arabic OCR asset path, activation, cache scope, offline navigation, and missing-asset behavior");
 }
 
 main().catch((error) => {
