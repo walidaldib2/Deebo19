@@ -36,7 +36,7 @@ fields.emergencies.unshift(["emergency_date","تاريخ الحالة","date",1]
 fields.tasks.unshift(["work_date","تاريخ العمل","date",1]);
 fields.absences.find(f=>f[0]==="shift")[4]=1;
 const pageGroups={follow:["daily_rosters","branch_patrols","written_reports","memos"],data:["branches","patrol_people","bikes","patrol_sites","managers","documents","custom_data"],emergency:["emergencies","emergency_people"]};
-const sectionMenus={bikesGroup:{title:"الدراجات",items:[["bikeData","بيانات الدراجات وترتيبها"],["bikeShiftAssignments","توزيع الدراجات والراكبين للشفت"],["bikepatrol","تسجيل ومتابعة المرور"],["bikeMaps","خرائط المرور الحالية والسابقة"],["bikeMapReports","تقارير الخرائط وأرشيفها"],["bikeAnalytics","إحصائيات وتحليل المرور"],["bikePatrolDeleted","محذوفات سجلات المرور"]]},dataGroup:{title:"البيانات الأساسية",items:[["branches","الفروع"],["patrol_people","أفراد الدوريات"],["bikes","بيانات الدراجات"],["patrol_sites","المخازن والمعارض ومراكز الخدمة"],["managers","مديرو الأقسام"],["employees","بيانات الموظفين"],["documents","المستندات"],["custom_data","بيانات إضافية"],["smartDocuments","المستندات الذكية"],["staffDailyRoster","اليومية"],["generalFileVault","خزنة المستندات والملفات"]]},operations:{title:"التشغيل الميداني",items:[["follow","متابعة الفروع"],["map","خط سير المرور اليومي"],["managerRounds","مرور المديرين"],["tasks","المهام والتكليفات"],["handovers","تسليم واستلام الشفت"]]},security:{title:"إدارة الأمن",items:[["attendance","الغياب والاستئذان"],["incidents","الحوادث والبلاغات"],["emergency","الطوارئ"]]},reportsGroup:{title:"التقارير والإحصائيات",items:[["reports","مركز التقارير"],["stats","الإحصائيات"]]}};
+const sectionMenus={bikeAnalyticsGroup:{title:"إحصائيات الدراجات",items:[["bikeStatBike","أداء كل دراجة"],["bikeStatPerson","أداء كل مسؤول قائم بالمرور"],["bikeStatSite","الفروع والمواقع"],["bikeStatTime","أوقات المرور والنشاط"],["bikeStatShift","إحصائيات الورديات"],["bikeStatCompare","المقارنات والتحليلات"],["bikeStatQuality","جودة واكتمال البيانات"],["bikeStatOverall","التقرير الإجمالي"]] },bikesGroup:{title:"الدراجات",items:[["bikeData","بيانات الدراجات وترتيبها"],["bikeShiftAssignments","توزيع الدراجات والراكبين للشفت"],["bikepatrol","تسجيل ومتابعة المرور"],["bikeMaps","خرائط المرور الحالية والسابقة"],["bikeMapReports","تقارير الخرائط وأرشيفها"],["bikeAnalyticsGroup","إحصائيات الدراجات"],["bikePatrolDeleted","محذوفات سجلات المرور"]]},dataGroup:{title:"البيانات الأساسية",items:[["branches","الفروع"],["patrol_people","أفراد الدوريات"],["bikes","بيانات الدراجات"],["patrol_sites","المخازن والمعارض ومراكز الخدمة"],["managers","مديرو الأقسام"],["employees","بيانات الموظفين"],["documents","المستندات"],["custom_data","بيانات إضافية"],["smartDocuments","المستندات الذكية"],["staffDailyRoster","اليومية"],["generalFileVault","خزنة المستندات والملفات"]]},operations:{title:"التشغيل الميداني",items:[["follow","متابعة الفروع"],["map","خط سير المرور اليومي"],["managerRounds","مرور المديرين"],["tasks","المهام والتكليفات"],["handovers","تسليم واستلام الشفت"]]},security:{title:"إدارة الأمن",items:[["attendance","الغياب والاستئذان"],["incidents","الحوادث والبلاغات"],["emergency","الطوارئ"]]},reportsGroup:{title:"التقارير والإحصائيات",items:[["reports","مركز التقارير"],["stats","الإحصائيات"]]}};
 let cache=[],currentPage="home",currentType=null,currentEdit=null,currentEmployeeDetailId=null,weatherTimer=null,archiveTimer=null,searchTerm="",deferredInstallPrompt=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize=v=>String(v||"").trim().toLocaleLowerCase("ar").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
@@ -1987,7 +1987,7 @@ async function bikeAnalyticsPage(){
  area.innerHTML=pageHead("إحصائيات وتحليل مرور الدراجات")+'<div class="card"><div class="field"><label for="bikeAnalyticsRange">الفترة الزمنية</label><select id="bikeAnalyticsRange"><option value="day">اليوم</option><option value="week">آخر 7 أيام</option><option value="month">الشهر الحالي</option></select></div><div id="bikeAnalyticsContent"></div></div>';
  $("#bikeAnalyticsRange").addEventListener("change",e=>renderStats(e.target.value));renderStats("day");
 }
-function sectionPage(key){const section=sectionMenus[key];if(!section)throw new Error("القسم غير معروف: "+key);const icons={bikeData:"🏍️",bikeShiftAssignments:"👥",bikepatrol:"📍",bikeMaps:"🗺️",bikeMapReports:"📑",bikeAnalytics:"📊",bikePatrolDeleted:"🗑️",branches:"🏢",patrol_people:"👥",bikes:"🏍️",patrol_sites:"📍",managers:"👔",employees:"🪪",emergency_people:"🚑",documents:"📁",custom_data:"🗂️",smartDocuments:"🧠",staffDailyRoster:"📋",generalFileVault:"🗃️",follow:"🏢",map:"🧭",managerRounds:"👔",tasks:"📋",handovers:"🔄",attendance:"🕒",incidents:"🚨",emergency:"🆘",reports:"📄",stats:"📈"};area.innerHTML=pageHead(section.title)+(key==="dataGroup"?"<button type=\"button\" class=\"secondary\" id=\"backSystem\">رجوع للقائمة الرئيسية</button><p class=\"muted\">كل أنواع البيانات الأساسية في بطاقات مستقلة، بنفس شكل وترتيب بطاقات قسم الدراجات.</p>":"")+"<div class=\"tiles section-tiles\">"+section.items.map(item=>"<button class=\"tile section-tile\" type=\"button\" data-subpage=\""+item[0]+"\"><span class=\"section-tile-icon\" aria-hidden=\"true\">"+(icons[item[0]]||"◆")+"</span><b>"+item[1]+"</b></button>").join("")+"</div>";if(key==="dataGroup")$("#backSystem")?.addEventListener("click",()=>render("landing"));area.querySelectorAll("[data-subpage]").forEach(button=>button.addEventListener("click",()=>render(button.dataset.subpage)));}
+function sectionPage(key){const section=sectionMenus[key];if(!section)throw new Error("القسم غير معروف: "+key);const icons={bikeData:"🏍️",bikeShiftAssignments:"👥",bikepatrol:"📍",bikeMaps:"🗺️",bikeMapReports:"📑",bikeAnalytics:"📊",bikeAnalyticsGroup:"📊",bikeStatBike:"🏍️",bikeStatPerson:"👤",bikeStatSite:"🏢",bikeStatTime:"🕒",bikeStatShift:"👥",bikeStatCompare:"📈",bikeStatQuality:"🔍",bikeStatOverall:"📑",bikePatrolDeleted:"🗑️",branches:"🏢",patrol_people:"👥",bikes:"🏍️",patrol_sites:"📍",managers:"👔",employees:"🪪",emergency_people:"🚑",documents:"📁",custom_data:"🗂️",smartDocuments:"🧠",staffDailyRoster:"📋",generalFileVault:"🗃️",follow:"🏢",map:"🧭",managerRounds:"👔",tasks:"📋",handovers:"🔄",attendance:"🕒",incidents:"🚨",emergency:"🆘",reports:"📄",stats:"📈"};area.innerHTML=pageHead(section.title)+(key==="dataGroup"?"<button type=\"button\" class=\"secondary\" id=\"backSystem\">رجوع للقائمة الرئيسية</button><p class=\"muted\">كل أنواع البيانات الأساسية في بطاقات مستقلة، بنفس شكل وترتيب بطاقات قسم الدراجات.</p>":"")+"<div class=\"tiles section-tiles\">"+section.items.map(item=>"<button class=\"tile section-tile\" type=\"button\" data-subpage=\""+item[0]+"\"><span class=\"section-tile-icon\" aria-hidden=\"true\">"+(icons[item[0]]||"◆")+"</span><b>"+item[1]+"</b></button>").join("")+"</div>";if(key==="dataGroup")$("#backSystem")?.addEventListener("click",()=>render("landing"));if(key==="bikeAnalyticsGroup"){area.insertAdjacentHTML("afterbegin",'<button type="button" class="secondary" id="backBikeGroup">رجوع لقسم الدراجات</button>');$("#backBikeGroup")?.addEventListener("click",()=>render("bikesGroup"));}area.querySelectorAll("[data-subpage]").forEach(button=>button.addEventListener("click",()=>render(button.dataset.subpage)));}
 function render(p){
  currentPage=p;currentType=null;
  try{
@@ -2008,6 +2008,14 @@ function render(p){
   else if(p==="bikeMapReports")bikeMapReportsPage();
   else if(p==="bikeData")singleSectionPage("بيانات الدراجات","bikes");
   else if(p==="bikeAnalytics")bikeAnalyticsPage().catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر تحليل مرور الدراجات")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatBike")bikeAnalyticsDetailPage("bikeStatBike").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatPerson")bikeAnalyticsDetailPage("bikeStatPerson").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatSite")bikeAnalyticsDetailPage("bikeStatSite").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatTime")bikeAnalyticsDetailPage("bikeStatTime").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatShift")bikeAnalyticsDetailPage("bikeStatShift").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatCompare")bikeAnalyticsDetailPage("bikeStatCompare").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatQuality")bikeAnalyticsDetailPage("bikeStatQuality").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
+  else if(p==="bikeStatOverall")bikeAnalyticsDetailPage("bikeStatOverall").catch(error=>{console.error(error);area.innerHTML=pageHead("تعذر إنشاء التقرير")+'<div class="card notice">'+esc(error.message||error)+'</div>';});
   else if(p==="bikepatrol")bikePatrolPage();
   else if(p==="reports")reports().catch(error=>{console.error("DEEB reports load failed:",error);area.innerHTML=pageHead("تعذر تحميل التقارير والسجلات")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
   else if(p==="employees")singleSectionPage("سجل الموظفين","employees");
@@ -2054,4 +2062,67 @@ function lockApplication(){if(!pinLockEnabled())return;const root=$("#appRoot"),
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")lockApplication();});
 window.addEventListener("pagehide",lockApplication);
 dateText();if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));authState().catch(e=>toast(e.message));
+
+async function bikeAnalyticsDetailPage(kind){
+ const titles={bikeStatBike:"تقرير أداء كل دراجة",bikeStatPerson:"تقرير أداء كل مسؤول قائم بالمرور",bikeStatSite:"تقرير الفروع والمواقع",bikeStatTime:"تقرير أوقات المرور والنشاط",bikeStatShift:"تقرير إحصائيات الورديات",bikeStatCompare:"تقرير المقارنات والتحليلات",bikeStatQuality:"تقرير جودة واكتمال البيانات",bikeStatOverall:"التقرير الإجمالي لإحصائيات الدراجات"};
+ const title=titles[kind];if(!title)throw new Error("نوع التقرير غير معروف.");
+ const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
+ const all=[...active,...archived].filter(r=>!r.is_deleted);
+ const visits=all.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date);
+ const today=localISODate(),monthStart=today.slice(0,8)+"01";
+ const dateVal=v=>String(v||"").slice(0,10);
+ const escHtml=v=>esc(String(v??""));
+ const fromDefault=monthStart,toDefault=today;
+ const rowsFor=(list,field,label)=>{const m=new Map();list.forEach(r=>{const v=String(field(r)||"غير مسجل").trim()||"غير مسجل";m.set(v,(m.get(v)||0)+1);});return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>[x[0],x[1]]);};
+ const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+(rows.length?rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escHtml(cell)+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">لا توجد سجلات في الفترة المحددة.</td></tr>')+'</tbody></table></div>';
+ area.innerHTML=pageHead(title)+'<div class="card"><div class="form-grid"><div class="field"><label for="bikeStatFrom">من تاريخ</label><input id="bikeStatFrom" type="date" value="'+fromDefault+'"></div><div class="field"><label for="bikeStatTo">إلى تاريخ</label><input id="bikeStatTo" type="date" value="'+toDefault+'"></div></div><div class="actions no-print"><button class="primary" id="bikeStatApply">عرض التقرير</button><button class="secondary" id="bikeStatPrint">طباعة</button><button class="secondary" id="bikeStatPdf">حفظ PDF</button><button class="secondary" id="bikeStatImage">حفظ صورة</button><button class="secondary" id="bikeStatArchive">حفظ في الأرشيف</button></div><div id="bikeStatOutput" class="card">جارٍ تجهيز التقرير...</div></div>';
+ const host=$("#bikeStatOutput");
+ let reportHtml="",filtered=[];
+ const build=()=>{
+  const from=$("#bikeStatFrom").value,to=$("#bikeStatTo").value;
+  if(!from||!to||from>to){toast("راجع تاريخ البداية والنهاية.");return false;}
+  filtered=visits.filter(r=>dateVal(r.payload?.patrol_date)>=from&&dateVal(r.payload?.patrol_date)<=to);
+  const p=r=>r.payload||{},bike=r=>p(r).bike,person=r=>p(r).person,site=r=>p(r).site||p(r).branch||p(r).location;
+  const days=Math.floor((new Date(to+"T12:00:00")-new Date(from+"T12:00:00"))/86400000)+1;
+  const countRows=rowsFor(filtered,bike);
+  let headers=["البيان","العدد"],rows=[];
+  if(kind==="bikeStatBike"||kind==="bikeStatCompare"||kind==="bikeStatOverall"){
+   headers=["الدراجة","مرات المرور","أيام النشاط","عدد المواقع","عدد المسؤولين"];
+   const map=new Map();filtered.forEach(r=>{const k=String(bike(r)||"دراجة غير محددة");if(!map.has(k))map.set(k,{n:0,days:new Set(),sites:new Set(),people:new Set()});const x=map.get(k);x.n++;if(p(r).patrol_date)x.days.add(dateVal(p(r).patrol_date));if(site(r))x.sites.add(String(site(r)));if(person(r))x.people.add(String(person(r)));});
+   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.days.size,x.sites.size,x.people.size]);
+  }else if(kind==="bikeStatPerson"){
+   headers=["المسؤول القائم بالمرور","مرات المرور","أيام النشاط","عدد الدراجات","عدد المواقع"];
+   const map=new Map();filtered.forEach(r=>{const k=String(person(r)||"اسم غير مسجل");if(!map.has(k))map.set(k,{n:0,days:new Set(),bikes:new Set(),sites:new Set()});const x=map.get(k);x.n++;x.days.add(dateVal(p(r).patrol_date));if(bike(r))x.bikes.add(String(bike(r)));if(site(r))x.sites.add(String(site(r)));});
+   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.days.size,x.bikes.size,x.sites.size]);
+  }else if(kind==="bikeStatSite"){
+   headers=["الفرع / الموقع","مرات المرور","عدد الدراجات","عدد المسؤولين"];
+   const map=new Map();filtered.forEach(r=>{const k=String(site(r)||"موقع غير مسجل");if(!map.has(k))map.set(k,{n:0,bikes:new Set(),people:new Set()});const x=map.get(k);x.n++;if(bike(r))x.bikes.add(String(bike(r)));if(person(r))x.people.add(String(person(r)));});
+   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.bikes.size,x.people.size]);
+  }else if(kind==="bikeStatTime"){
+   headers=["الساعة","مرات المرور"];const hours=Array(24).fill(0);filtered.forEach(r=>{const m=String(p(r).patrol_time||"").match(/(\d{1,2}):(\d{2})/);if(m&&Number(m[1])<24&&Number(m[2])<60)hours[Number(m[1])]++;});rows=hours.map((n,h)=>[String(h).padStart(2,"0")+":00",n]).filter(x=>x[1]>0);
+  }else if(kind==="bikeStatShift"){
+   headers=["الوردية المسجلة","مرات المرور","عدد المسؤولين","عدد الدراجات"];
+   const map=new Map();filtered.forEach(r=>{const k=String(p(r).shift||p(r).shift_name||p(r).work_shift||"وردية غير محددة");if(!map.has(k))map.set(k,{n:0,people:new Set(),bikes:new Set()});const x=map.get(k);x.n++;if(person(r))x.people.add(String(person(r)));if(bike(r))x.bikes.add(String(bike(r)));});
+   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.people.size,x.bikes.size]);
+  }else if(kind==="bikeStatQuality"){
+   headers=["عنصر البيانات","عدد السجلات الناقصة"];rows=[["اسم المسؤول",filtered.filter(r=>!person(r)).length],["الدراجة",filtered.filter(r=>!bike(r)).length],["وقت المرور",filtered.filter(r=>!p(r).patrol_time).length],["الموقع",filtered.filter(r=>!site(r)).length],["الإحداثيات",filtered.filter(r=>!validCoordinatePair(p(r).lat,p(r).lng)).length]];
+  }else{
+   headers=["المؤشر","القيمة"];rows=[["إجمالي مرات المرور",filtered.length],["عدد الدراجات المستخدمة",new Set(filtered.map(bike).filter(Boolean)).size],["عدد المسؤولين",new Set(filtered.map(person).filter(Boolean)).size],["عدد المواقع",new Set(filtered.map(site).filter(Boolean)).size],["عدد الأيام في الفترة",days],["عدد أيام بها سجلات",new Set(filtered.map(r=>dateVal(p(r).patrol_date))).size]];
+  }
+  const statsHtml=stats([["إجمالي الزيارات",filtered.length],["من تاريخ",from],["إلى تاريخ",to],["أيام الفترة",days]]);
+  const notes=kind==="bikeStatShift"?"يتم الاعتماد على اسم الوردية إذا كان محفوظًا في سجل المرور. ظهور «وردية غير محددة» يعني أن السجل لا يحتوي على هذه المعلومة.":kind==="bikeStatTime"?"التوزيع مبني على وقت الوصول المحفوظ فقط؛ الساعات التي لا تظهر لا تحتوي على زيارات مسجلة في هذه الفترة.":"كل صف مبني على سجلات مرور الدراجات المحفوظة فقط، ولا يتم استنتاج بيانات غير موجودة.";
+  const body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+title+'</title><style>body{font-family:Arial,sans-serif;color:#111;padding:20px}h1{text-align:center;font-size:22px}.meta{margin:16px 0;text-align:center}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.stat{border:1px solid #bbb;padding:10px;flex:1;text-align:center}.stat strong{display:block;font-size:20px}table{width:100%;border-collapse:collapse;margin-top:15px}td,th{border:1px solid #999;padding:8px;text-align:center}th{background:#eee}.note{margin-top:16px;font-size:13px}</style></head><body><h1>'+title+'</h1><div class="meta">الفترة: '+from+' إلى '+to+' — عدد الأيام: '+days+'</div>'+statsHtml+table(headers,rows)+'<p class="note">'+notes+'</p></body></html>';
+  reportHtml=body;
+  host.innerHTML=statsHtml+table(headers,rows)+'<p class="muted">'+notes+'</p><p class="muted">عدد السجلات الداخلة في التقرير: '+filtered.length+'</p>';
+  return true;
+ };
+ const ensure=()=>{if(!reportHtml&&!build())throw new Error("حدد فترة زمنية صحيحة أولًا.");if(!reportHtml)throw new Error("تعذر إنشاء التقرير.");};
+ $("#bikeStatApply").onclick=()=>{reportHtml="";build();};
+ $("#bikeStatPrint").onclick=()=>{try{ensure();const w=window.open("","_blank");if(!w)throw new Error("اسمح بفتح نافذة الطباعة.");w.document.open();w.document.write(reportHtml);w.document.close();w.focus();setTimeout(()=>w.print(),500);}catch(e){toast("تعذرت الطباعة: "+e.message);}};
+ $("#bikeStatPdf").onclick=async()=>{try{ensure();const fn=window.DEEBNativePlugins?.FileExport?.saveHtmlAsPdf;if(!fn){toast("حفظ PDF المباشر يحتاج نسخة أندرويد تدعم التصدير.");return;}const result=await fn({html:reportHtml,name:"DEEB-"+kind+"-"+$("#bikeStatFrom").value+"-"+$("#bikeStatTo").value});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ الملف.");toast("تم حفظ PDF.");}catch(e){toast("تعذر حفظ PDF: "+e.message);}};
+ $("#bikeStatImage").onclick=async()=>{try{ensure();const fn=window.DEEBNativePlugins?.FileExport?.saveHtmlAsImages;if(!fn){toast("حفظ الصورة المباشر يحتاج نسخة أندرويد تدعم التصدير.");return;}const result=await fn({html:reportHtml,name:"DEEB-"+kind+"-"+$("#bikeStatFrom").value+"-"+$("#bikeStatTo").value});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ الصورة.");toast("تم حفظ صورة التقرير.");}catch(e){toast("تعذر حفظ الصورة: "+e.message);}};
+ $("#bikeStatArchive").onclick=async()=>{try{ensure();await DebooDB.archiveReport({title,report_type:"bike_analytics_"+kind,from_date:$("#bikeStatFrom").value,to_date:$("#bikeStatTo").value,html:reportHtml,meta:{total_visits:filtered.length,days:Math.floor((new Date($("#bikeStatTo").value+"T12:00:00")-new Date($("#bikeStatFrom").value+"T12:00:00"))/86400000)+1}});toast("تم حفظ التقرير في الأرشيف.");}catch(e){toast("تعذر حفظ التقرير: "+e.message);}};
+ build();
+}
+
 })();
