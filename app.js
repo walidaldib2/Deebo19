@@ -2180,6 +2180,7 @@ async function bikeAnalyticsDetailPage(kind){
   const rangeStart=new Date(from+"T00:00:00").getTime(),rangeEnd=new Date(to+"T23:59:59").getTime();
   const siteRiskRows=[...siteActivityMap.entries()].map(([name,times])=>{const sorted=[...new Set(times)].sort((a,b)=>a-b);let maxGap=sorted.length?Math.max(sorted[0]-rangeStart,rangeEnd-sorted[sorted.length-1]):rangeEnd-rangeStart;for(let i=1;i<sorted.length;i++)maxGap=Math.max(maxGap,sorted[i]-sorted[i-1]);return {name,count:times.length,last:sorted.length?new Date(sorted[sorted.length-1]).toLocaleString("ar-EG"):"لم تتم الزيارة",gapDays:Math.max(0,Math.floor(maxGap/86400000)),never:!sorted.length};}).sort((a,b)=>b.gapDays-a.gapDays||a.count-b.count);
   const uncoveredSites=siteRiskRows.filter(x=>x.never).length;
+  if(kind==="bikeStatSite"){headers=[...headers,"آخر زيارة مسجلة","أطول فجوة دون زيارة (يوم)","حالة التغطية"];rows=rows.map(row=>{const risk=siteRiskRows.find(x=>normalize(x.name)===normalize(row[0]));return [...row,risk?.last||"لا توجد زيارة مسجلة",risk?.gapDays??days,risk?.never?"غير مغطى":"تمت الزيارة"];});}
   if(kind==="bikeStatOverall"){rows.push(["الفروع والمواقع المسجلة",siteRiskRows.length],["فروع لم تتم زيارتها خلال الفترة",uncoveredSites],["أكثر فرع انقطاعًا",siteRiskRows[0]?.name||"—"],["أطول فجوة دون مرور (يوم)",siteRiskRows[0]?.gapDays??0]);}
   const completeness=filtered.length?Math.round(filtered.filter(r=>bike(r)&&person(r)&&p(r).patrol_time&&site(r)).length/filtered.length*100):0;
   const inactiveDays=Math.max(0,days-activeDayCount);
