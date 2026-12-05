@@ -2093,10 +2093,13 @@ async function bikeAnalyticsDetailPage(kind){
   const p=r=>r.payload||{},bike=r=>p(r).bike,person=r=>p(r).person,site=r=>p(r).site||p(r).branch||p(r).location;
   const days=Math.floor((new Date(to+"T12:00:00")-new Date(from+"T12:00:00"))/86400000)+1;
   let headers=["البيان","العدد"],rows=[];
-  if(kind==="bikeStatBike"||kind==="bikeStatOverall"){
+  if(kind==="bikeStatBike"){
    headers=["الدراجة","مرات المرور","أيام النشاط","عدد المواقع","عدد المسؤولين"];
    const map=new Map();all.filter(r=>r.entity_type==="bikes"&&!r.is_archived).forEach(r=>{const k=String(r.payload?.number||"").trim();if(k&&!map.has(k))map.set(k,{n:0,days:new Set(),sites:new Set(),people:new Set()});});filtered.forEach(r=>{const k=String(bike(r)||"دراجة غير محددة");if(!map.has(k))map.set(k,{n:0,days:new Set(),sites:new Set(),people:new Set()});const x=map.get(k);x.n++;if(p(r).patrol_date)x.days.add(dateVal(p(r).patrol_date));if(site(r))x.sites.add(String(site(r)));if(person(r))x.people.add(String(person(r)));});
    rows=[...map.entries()].filter(([k])=>kind!=="bikeStatBike"||selectedBike==="__all__"||normalize(k)===normalize(selectedBike)).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.days.size,x.sites.size,x.people.size]);
+  }else if(kind==="bikeStatOverall"){
+   headers=["المؤشر","القيمة"];
+   rows=[["إجمالي مرات المرور",filtered.length],["عدد الدراجات المستخدمة",new Set(filtered.map(r=>String(p(r).bike||"").trim()).filter(Boolean)).size],["عدد المسؤولين",new Set(filtered.map(r=>String(p(r).person||"").trim()).filter(Boolean)).size],["عدد المواقع",new Set(filtered.map(r=>String(site(r)||"").trim()).filter(Boolean)).size],["عدد أيام النشاط",new Set(filtered.map(r=>dateVal(p(r).patrol_date))).size],["متوسط المرور اليومي",days?Math.round(filtered.length/days*100)/100:0]];
   }else if(kind==="bikeStatCompare"){
    headers=["نوع المقارنة","الدراجة / المسؤول / الموقع","مرات المرور"];
    const comparisons=[["الدراجات",bike],["المسؤولون",person],["المواقع",site]];
