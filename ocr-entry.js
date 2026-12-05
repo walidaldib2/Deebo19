@@ -7,7 +7,7 @@ window.DEEBArabicOCR = {
    corePath: "./ocr/core",
    workerBlobURL: false,
    cacheMethod: "write",
-   gzip: true,
+   gzip: false,
    logger: message => { if (logger) logger(message); }
   });
   return {
