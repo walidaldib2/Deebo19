@@ -814,3 +814,18 @@ if(!bikeTwentyRowPrintSource.includes("const maxRowsPerPage=20") ||
     !bikePrintFitSource.includes("overflow:visible!important;overflow-wrap:anywhere!important") ||
     bikePrintFitSource.includes("text-overflow:ellipsis") ||
     bikePrintFitSource.includes("overflow:hidden!important;text-overflow")) throw new Error("Bike patrol print must preserve the header and all 20 rows inside one A4 page.");
+
+
+// Detailed bike analytics: elapsed-gap parsing and per-bike time metrics must remain valid.
+const analyticsStart=app.indexOf('async function bikeAnalyticsDetailPage(kind){');
+const analyticsSource=analyticsStart>=0?app.slice(analyticsStart):'';
+if(!analyticsSource.includes('raw.match(/(\\d{1,2}):(\\d{2})/)') ||
+   !analyticsSource.includes('!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)') ||
+   analyticsSource.includes('raw.match(/(\\\\d{1,2}):(\\\\d{2})/)') ||
+   !analyticsSource.includes('hours:new Set(),hourCounts:new Map()') ||
+   !analyticsSource.includes('الساعات التي سُجل بها مرور') ||
+   !analyticsSource.includes('ساعة الذروة') ||
+   !analyticsSource.includes('تحليل فواصل المرور حسب كل دراجة') ||
+   !analyticsSource.includes('timeGapRows=[...byBike.entries()]')) {
+  throw new Error('Detailed bike analytics must parse patrol dates/times correctly and report per-bike active hours, peak hour, and elapsed patrol intervals.');
+}
