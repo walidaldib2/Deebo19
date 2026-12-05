@@ -180,7 +180,8 @@ window.DebooDB = (() => {
       const shiftMeta=shiftIdentity(savedPayload);
       if(shiftMeta.shift_key){savedPayload.shift_name=shiftMeta.shift_name;savedPayload.shift_key=shiftMeta.shift_key;}
     }
-    const row={id:id||uid(),entity_type:type,payload:savedPayload,branch_id:payload.branch_id||null,status:payload.status||"active",is_archived:!!old?.is_archived,is_deleted:false,...(old?.archived_at?{archived_at:old.archived_at}:{}),created_at:old?.created_at||now(),updated_at:now(),created_by:old?.created_by||"local"};
+    const reopenArchivedBikePatrol=type==="bike_patrols"&&!!old?.is_archived;
+    const row={id:id||uid(),entity_type:type,payload:savedPayload,branch_id:payload.branch_id||null,status:payload.status||"active",is_archived:reopenArchivedBikePatrol?false:!!old?.is_archived,is_deleted:false,...(!reopenArchivedBikePatrol&&old?.archived_at?{archived_at:old.archived_at}:{}),created_at:old?.created_at||now(),updated_at:now(),created_by:old?.created_by||"local"};
     const auditItem=makeAudit(id?"update":"create",row.id,old,row,id?(payload.edit_reason||"تعديل سجل"):"إضافة سجل");
     const d=await openDB();
     const syncAction=type==="handovers"?"handover_version":(id?"update":"create");
