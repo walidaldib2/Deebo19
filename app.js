@@ -2116,7 +2116,7 @@ async function bikeAnalyticsDetailPage(kind){
   host.innerHTML=statsHtml+table(headers,rows)+'<p class="muted">'+notes+'</p><p class="muted">عدد السجلات الداخلة في التقرير: '+filtered.length+'</p>';
   return true;
  };
- const ensure=()=>{if(!reportHtml&&!build())throw new Error("حدد فترة زمنية صحيحة أولًا.");if(!reportHtml)throw new Error("تعذر إنشاء التقرير.");};
+ const ensure=()=>{reportHtml="";if(!build())throw new Error("حدد فترة زمنية صحيحة أولًا.");if(!reportHtml)throw new Error("تعذر إنشاء التقرير.");};
  $("#bikeStatApply").onclick=()=>{reportHtml="";build();};
  $("#bikeStatPrint").onclick=()=>{try{ensure();const w=window.open("","_blank");if(!w)throw new Error("اسمح بفتح نافذة الطباعة.");w.document.open();w.document.write(reportHtml);w.document.close();w.focus();setTimeout(()=>w.print(),500);}catch(e){toast("تعذرت الطباعة: "+e.message);}};
  $("#bikeStatPdf").onclick=async()=>{try{ensure();const fn=window.DEEBNativePlugins?.FileExport?.saveHtmlAsPdf;if(!fn){toast("حفظ PDF المباشر يحتاج نسخة أندرويد تدعم التصدير.");return;}const result=await fn({html:reportHtml,name:"DEEB-"+kind+"-"+$("#bikeStatFrom").value+"-"+$("#bikeStatTo").value});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ الملف.");toast("تم حفظ PDF.");}catch(e){toast("تعذر حفظ PDF: "+e.message);}};
