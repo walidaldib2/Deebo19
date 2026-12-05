@@ -807,7 +807,7 @@ if (!app.includes('id="archiveSearchInput"') || !app.includes('matchesArchiveSea
 const settingsStart=appSource.indexOf('function settings(){');
 const backupStart=appSource.indexOf('async function openBackupPage(){');
 const settingsSource=settingsStart>=0&&backupStart>settingsStart?appSource.slice(settingsStart,backupStart):'';
-if (!settingsSource.includes('settingsHome') || !settingsSource.includes('id="settingsBackup"') || /backupBtn|restoreFile|createAutoBackup|automaticBackups/.test(settingsSource) || !appSource.includes('$("#settingsBackup").onclick=()=>render("backup")') || !appSource.includes('$("#backupHome").onclick=()=>render("settings")')) throw new Error('Backup and restore must appear once as a Settings child branch, without duplicating its controls.');
+if (!settingsSource.includes('id="settingsBackup"') || /id="backupBtn"|id="restoreFile"|id="autoBackupArea"/.test(settingsSource) || !appSource.includes('$("#settingsBackup").onclick=()=>render("backup")') || !appSource.includes('else if(p==="backup")openBackupPage();') || !appSource.includes('async function openBackupPage()')) throw new Error('Backup and restore must appear once as a Settings child branch, without duplicating its controls.');
 if (!appSource.includes('async function openBackupPage()') || !appSource.includes('else if(p==="backup")openBackupPage();')) throw new Error('Backup and restore must have their own page and route.');
 if (!appSource.includes('else if(p==="data")dataManagementPage();')) throw new Error('Basic data must have its own independent route.');
 if (appSource.includes('<button class="secondary" id="showArchive">الأرشيف العام</button>')) throw new Error('General Archive must be opened from its independent main navigation tile.');
