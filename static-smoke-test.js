@@ -842,3 +842,51 @@ const analyticsTimeParserIndex=analyticsSource.indexOf('const toHour=value=>');
 if(analyticsBuildIndex<0||analyticsTimeParserIndex<0||analyticsTimeParserIndex>analyticsBuildIndex||analyticsSource.indexOf('const toHour=value=>',analyticsTimeParserIndex+1)!==-1){
   throw new Error('Bike analytics time parser must be initialized once before every report calculation that uses it.');
 }
+
+
+// Execute all eight detailed bike analytics report builders against realistic local fixtures.
+// This catches runtime ReferenceErrors/TypeErrors that syntax and string checks cannot detect.
+const analyticsFunctionStart=app.indexOf('async function bikeAnalyticsDetailPage(kind){');
+const analyticsFunctionEnd=app.indexOf('\\n\\n})();',analyticsFunctionStart);
+if(analyticsFunctionStart<0||analyticsFunctionEnd<0) throw new Error('Detailed bike analytics function could not be isolated for runtime tests.');
+const analyticsFunction=app.slice(analyticsFunctionStart,analyticsFunctionEnd);
+const analyticsFixture=[
+ {id:'bike-1',entity_type:'bikes',payload:{number:'1696'}},
+ {id:'bike-2',entity_type:'bikes',payload:{number:'6327'}},
+ {id:'person-1',entity_type:'patrol_people',payload:{name:'أحمد'}},
+ {id:'person-2',entity_type:'patrol_people',payload:{name:'محمد'}},
+ {id:'site-1',entity_type:'branches',payload:{name:'العباسية'}},
+ {id:'site-2',entity_type:'patrol_sites',payload:{name:'معرض فيصل'}},
+ {id:'visit-1',entity_type:'bike_patrols',payload:{bike:'1696',person:'أحمد',site:'العباسية',patrol_date:'2026-12-05',patrol_time:'08:30',lat:'30.06',lng:'31.28'}},
+ {id:'visit-2',entity_type:'bike_patrols',payload:{bike:'6327',person:'محمد',site:'معرض فيصل',patrol_date:'2026-12-05',patrol_time:'21:15',lat:'30.07',lng:'31.29'}},
+ {id:'shift-1',entity_type:'bike_shift_assignments',payload:{work_date:'2026-12-05',shift:'ليلي',assignments:[{bike_id:'bike-1',person_id:'person-1'},{bike_id:'bike-2',person_id:'person-2'}]}}
+];
+const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeStatPerson','bikeStatSite','bikeStatTime','bikeStatShift','bikeStatQuality'];
+for(const kind of analyticsKinds){
+ const elements=new Map();
+ const fakeElement=selector=>{
+  if(!elements.has(selector)){
+   const value=selector==='#bikeStatFrom'?'2026-12-01':selector==='#bikeStatTo'?'2026-12-05':selector==='#bikeStatCompareFrom'?'2026-11-26':selector==='#bikeStatCompareTo'?'2026-11-30':selector==='#bikeCompareType'?'bike':selector==='#bikeCompareA'?'1696':selector==='#bikeCompareB'?'6327':selector==='#bikeStatBikeSelect'?'__all__':'';
+   elements.set(selector,{value,innerHTML:'',selectedIndex:0,addEventListener(){},onclick:null});
+  }
+  return elements.get(selector);
+ };
+ const testArea={innerHTML:''};
+ const context={
+  $:selector=>selector==='#bikeStatOutput'?fakeElement(selector):fakeElement(selector),
+  area:testArea,
+  pageHead:title=>'<header>'+title+'</header>',
+  DebooDB:{all:async opts=>opts.archived?[]:analyticsFixture},
+  localISODate:()=> '2026-12-05',
+  normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
+  esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  toast:()=>{},
+  stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  console,
+  Date,Map,Set,Array,Math,String,Number,Promise
+ };
+ const buildAnalytics=vm.runInNewContext('('+analyticsFunction+')',context,{timeout:5000});
+ await buildAnalytics(kind);
+ const rendered=fakeElement('#bikeStatOutput').innerHTML;
+ if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Bike analytics runtime render failed for '+kind+': report HTML was not generated.');
+}
