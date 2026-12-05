@@ -826,6 +826,9 @@ if(!analyticsSource.includes('raw.match(/(\\d{1,2}):(\\d{2})/)') ||
    !analyticsSource.includes('الساعات التي سُجل بها مرور') ||
    !analyticsSource.includes('ساعة الذروة') ||
    !analyticsSource.includes('تحليل فواصل المرور حسب كل دراجة') ||
-   !analyticsSource.includes('timeGapRows=[...byBike.entries()]')) {
+   !analyticsSource.includes('timeGapRows=[...byBike.entries()]') ||
+   !analyticsSource.includes('أطول فجوة دون زيارة (يوم)') ||
+   !analyticsSource.includes('لا يوجد مرور مسجل') ||
+   analyticsSource.includes('فروع لم تتم زيارتها')) {
   throw new Error('Detailed bike analytics must parse patrol dates/times correctly and report per-bike active hours, peak hour, and elapsed patrol intervals.');
 }
