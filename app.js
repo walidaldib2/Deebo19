@@ -2080,20 +2080,23 @@ async function bikeAnalyticsDetailPage(kind){
  const fromDefault=monthStart,toDefault=today;
  const rowsFor=(list,field,label)=>{const m=new Map();list.forEach(r=>{const v=String(field(r)||"غير مسجل").trim()||"غير مسجل";m.set(v,(m.get(v)||0)+1);});return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>[x[0],x[1]]);};
  const table=(headers,rows)=>'<div class="table-wrap"><table class="bike-table"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+(rows.length?rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escHtml(cell)+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">لا توجد سجلات في الفترة المحددة.</td></tr>')+'</tbody></table></div>';
- area.innerHTML=pageHead(title)+'<div class="card"><div class="form-grid"><div class="field"><label for="bikeStatFrom">من تاريخ</label><input id="bikeStatFrom" type="date" value="'+fromDefault+'"></div><div class="field"><label for="bikeStatTo">إلى تاريخ</label><input id="bikeStatTo" type="date" value="'+toDefault+'"></div></div><div class="actions no-print"><button class="primary" id="bikeStatApply">عرض التقرير</button><button class="secondary" id="bikeStatPrint">طباعة</button><button class="secondary" id="bikeStatPdf">حفظ PDF</button><button class="secondary" id="bikeStatImage">حفظ صورة</button><button class="secondary" id="bikeStatArchive">حفظ في الأرشيف</button></div><div id="bikeStatOutput" class="card">جارٍ تجهيز التقرير...</div></div>';
+ const bikeChoices=[...new Set([...all.filter(r=>r.entity_type==="bikes"&&!r.is_archived).map(r=>String(r.payload?.number||"").trim()),...visits.map(r=>String(r.payload?.bike||"").trim())].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar",{numeric:true}));
+ const bikeSelector=kind==="bikeStatBike" ? '<div class="field"><label for="bikeStatBikeSelect">اختار الدراجة</label><select id="bikeStatBikeSelect"><option value="__all__">كل الدراجات</option>'+bikeChoices.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></div>' : "";
+ area.innerHTML=pageHead(title)+'<div class="card"><div class="form-grid">'+bikeSelector+'<div class="field"><label for="bikeStatFrom">من تاريخ</label><input id="bikeStatFrom" type="date" value="'+fromDefault+'"></div><div class="field"><label for="bikeStatTo">إلى تاريخ</label><input id="bikeStatTo" type="date" value="'+toDefault+'"></div></div><div class="actions no-print"><button class="primary" id="bikeStatApply">عرض التقرير</button><button class="secondary" id="bikeStatPrint">طباعة</button><button class="secondary" id="bikeStatPdf">حفظ PDF</button><button class="secondary" id="bikeStatImage">حفظ صورة</button><button class="secondary" id="bikeStatArchive">حفظ في الأرشيف</button></div><div id="bikeStatOutput" class="card">جارٍ تجهيز التقرير...</div></div>';
  const host=$("#bikeStatOutput");
  let reportHtml="",filtered=[];
  const build=()=>{
   const from=$("#bikeStatFrom").value,to=$("#bikeStatTo").value;
   if(!from||!to||from>to){toast("راجع تاريخ البداية والنهاية.");return false;}
-  filtered=visits.filter(r=>dateVal(r.payload?.patrol_date)>=from&&dateVal(r.payload?.patrol_date)<=to);
+  const selectedBike=kind==="bikeStatBike"?($("#bikeStatBikeSelect")?.value||"__all__"):"__all__";
+  filtered=visits.filter(r=>dateVal(r.payload?.patrol_date)>=from&&dateVal(r.payload?.patrol_date)<=to&&(kind!=="bikeStatBike"||selectedBike==="__all__"||normalize(r.payload?.bike)===normalize(selectedBike)));
   const p=r=>r.payload||{},bike=r=>p(r).bike,person=r=>p(r).person,site=r=>p(r).site||p(r).branch||p(r).location;
   const days=Math.floor((new Date(to+"T12:00:00")-new Date(from+"T12:00:00"))/86400000)+1;
   let headers=["البيان","العدد"],rows=[];
   if(kind==="bikeStatBike"||kind==="bikeStatOverall"){
    headers=["الدراجة","مرات المرور","أيام النشاط","عدد المواقع","عدد المسؤولين"];
    const map=new Map();all.filter(r=>r.entity_type==="bikes"&&!r.is_archived).forEach(r=>{const k=String(r.payload?.number||"").trim();if(k&&!map.has(k))map.set(k,{n:0,days:new Set(),sites:new Set(),people:new Set()});});filtered.forEach(r=>{const k=String(bike(r)||"دراجة غير محددة");if(!map.has(k))map.set(k,{n:0,days:new Set(),sites:new Set(),people:new Set()});const x=map.get(k);x.n++;if(p(r).patrol_date)x.days.add(dateVal(p(r).patrol_date));if(site(r))x.sites.add(String(site(r)));if(person(r))x.people.add(String(person(r)));});
-   rows=[...map.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.days.size,x.sites.size,x.people.size]);
+   rows=[...map.entries()].filter(([k])=>kind!=="bikeStatBike"||selectedBike==="__all__"||normalize(k)===normalize(selectedBike)).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,x.n,x.days.size,x.sites.size,x.people.size]);
   }else if(kind==="bikeStatCompare"){
    headers=["نوع المقارنة","الدراجة / المسؤول / الموقع","مرات المرور"];
    const comparisons=[["الدراجات",bike],["المسؤولون",person],["المواقع",site]];
