@@ -14,7 +14,7 @@ const CORE = [
   "./pdf-roster-import.js",
   "./ocr.bundle.js",
   "./ocr/worker.min.js",
-  "./ocr/lang/ara.traineddata.gz",
+  "./ocr/lang/ara.traineddata",
   "./ocr/core/tesseract-core.wasm.js",
   "./ocr/core/tesseract-core-simd.wasm.js",
   "./ocr/core/tesseract-core-lstm.wasm.js",
