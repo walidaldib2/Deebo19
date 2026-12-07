@@ -319,7 +319,7 @@ for (const marker of [
   'document.querySelectorAll("[data-report-type]")'
 ]) if (!app.includes(marker)) throw new Error('Interactive button action binding is missing: '+marker);
 
-if (!app.includes('const backBike=bikePages.includes(currentPage)?') || !app.includes('data-back-bikes>رجوع لقسم الدراجات') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")')) throw new Error("Bike pages must show separate home and bike-section navigation buttons");
+if (!app.includes('const pageParents=') || !app.includes('data-back-section=') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('render(parentButton.dataset.backSection)')) throw new Error("Pages must show contextual parent and main navigation buttons");
 
 const buttonBindingChecks = [
   ['$("#recordForm")?.addEventListener("submit"', 'Save-record form submission is not wired'],
@@ -662,7 +662,7 @@ const dataPageSource = dataPageStart >= 0 && dataPageEnd > dataPageStart ? appSo
 if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || dataPageSource.includes('id="backSystem"')) {
   throw new Error('Master-data page must use the shared page header without a duplicate home button.');
 }
-if (!appSource.includes('const backBike=bikePages.includes(currentPage)?') || !appSource.includes('data-back-bikes>رجوع لقسم الدراجات') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
+if (!appSource.includes('const pageParents=') || !appSource.includes('data-back-section=') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('render(parentButton.dataset.backSection)') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
   throw new Error('Bike pages must provide working navigation to both the bike section and the main menu.');
 }
 if (new Set([...pageGroupsDataTypes()]).size !== pageGroupsDataTypes().length) {
