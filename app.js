@@ -484,7 +484,7 @@ function renderEntity(type){
   DebooDB.attachments(editing.id).then(items=>{
    const box=$("#documentAttachments");if(!box)return;
    box.innerHTML=items.length?items.map(a=>`<div class="notice"><span>${esc(a.name)} (${Math.ceil(a.size/1024)} KB)</span> <button class="tiny" data-download-attachment="${a.id}">تنزيل</button></div>`).join(""):"لا توجد مرفقات محفوظة لهذا المستند.";
-   $$('[data-download-attachment]').forEach(b=>b.onclick=async()=>{try{const item=await DebooDB.getAttachment(b.dataset.downloadAttachment);if(!item){toast("المرفق غير موجود");return;}await DebooDB.downloadBlob(item.blob,item.name);toast("تم حفظ المرفق في التنزيلات.");}catch(error){toast("تعذر تنزيل المرفق: "+(error.message||error));}});
+   $$('[data-download-attachment]').forEach(b=>b.onclick=async()=>{try{const item=await DebooDB.getAttachment(b.dataset.downloadAttachment);if(!item){toast("المرفق غير موجود");return;}const result=await DebooDB.downloadBlob(item.blob,item.name);toast(result.saved?"تم حفظ المرفق في "+(result.path||"التنزيلات/DEEB"): "بدأ تنزيل المرفق؛ تأكد من اكتمال ظهوره في التنزيلات.");}catch(error){toast("تعذر تنزيل المرفق: "+(error.message||error));}});
   }).catch(e=>toast(e.message));
  }
  if(type==="handovers"&&editing?.id){
@@ -779,7 +779,7 @@ function generalFileVaultPage(){
    try{
     const item=await DebooDB.getAttachment(id);
     if(!item?.blob)throw new Error("الملف الأصلي غير موجود.");
-    if(download){await DebooDB.downloadBlob(item.blob,item.name);return;}
+    if(download){const result=await DebooDB.downloadBlob(item.blob,item.name);if(!result.saved)toast("بدأ التنزيل؛ تأكد من حفظ الملف قبل إغلاق الصفحة.");return;}
     closeVaultPreview();
     const modal=document.createElement("div");
     modal.id="vaultPreviewModal";
@@ -1174,8 +1174,8 @@ async function reports(){
   }
   return [["القسم","التاريخ","الوقت","تفاصيل السجل"],...rowsFor(d).map(x=>[x.section,x.date,x.time,x.details])];
  };
- const saveFile=async(name,mime,content)=>{try{const native=window.DEEBNativePlugins?.FileExport;if(native&&native.saveFile){const bytes=new TextEncoder().encode(content);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));await native.saveFile({name:name,mimeType:mime,base64:btoa(binary)});toast("تم حفظ الملف داخل Downloads/DEEB");}else{await DebooDB.downloadBlob(new Blob([content],{type:mime}),name);toast("تم تجهيز الملف للتنزيل");}}catch(e){toast("تعذر حفظ الملف: "+(e.message||e));}};
- const saveBinaryFile=async(name,mime,bytes)=>{try{const native=window.DEEBNativePlugins?.FileExport;if(native&&native.saveFile){let binary="";const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));await native.saveFile({name:name,mimeType:mime,base64:btoa(binary)});toast("تم حفظ ملف Excel داخل Downloads/DEEB");}else{DebooDB.downloadBlob(new Blob([bytes],{type:mime}),name);toast("تم تجهيز ملف Excel للتنزيل");}}catch(e){toast("تعذر حفظ ملف Excel: "+(e.message||e));}};
+ const saveFile=async(name,mime,content)=>{try{const result=await DebooDB.downloadBlob(new Blob([content],{type:mime}),name);toast(result.saved?"تم حفظ الملف في "+(result.path||"التنزيلات/DEEB"):"بدأ تنزيل الملف؛ تأكد من ظهوره في التنزيلات.");}catch(e){toast("تعذر حفظ الملف: "+(e.message||e));}};
+ const saveBinaryFile=async(name,mime,bytes)=>{try{const result=await DebooDB.downloadBlob(new Blob([bytes],{type:mime}),name);toast(result.saved?"تم حفظ ملف Excel في "+(result.path||"التنزيلات/DEEB"):"بدأ تنزيل ملف Excel؛ تأكد من ظهوره في التنزيلات.");}catch(e){toast("تعذر حفظ ملف Excel: "+(e.message||e));}};
  const createXlsx=rows=>{
   const enc=new TextEncoder(),xmlEscape=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   const colName=n=>{let out="";while(n){const r=(n-1)%26;out=String.fromCharCode(65+r)+out;n=Math.floor((n-1)/26);}return out;};
@@ -1628,7 +1628,7 @@ async function settings(){area.innerHTML=`${pageHead("الإعدادات")}<div 
  showDeviceStatus();
  const qrText=$("#qrText"),qrCanvas=$("#qrCanvas"),qrOut=$("#qrOutput"),qrDownload=$("#downloadQR"),qrStatus=$("#qrStatus");let qrReady=false;
  $("#makeQR").onclick=()=>{const value=qrText.value.trim();if(!value){qrStatus.textContent="اكتب نصًا أو رابطًا أولًا.";qrOut.classList.remove("hidden");return;}try{if(!window.DebooQRCode)throw Error("مكتبة QR غير محملة.");const qr=new DebooQRCode(0,DebooQRErrorCorrectLevel.M);qr.addData(value);qr.make();const count=qr.getModuleCount(),ctx=qrCanvas.getContext("2d"),quiet=4,scale=Math.floor(320/(count+quiet*2)),size=scale*(count+quiet*2),offset=Math.floor((320-size)/2);ctx.fillStyle="#ffffff";ctx.fillRect(0,0,320,320);ctx.fillStyle="#050c19";for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))ctx.fillRect(offset+(col+quiet)*scale,offset+(row+quiet)*scale,scale,scale);qrOut.classList.remove("hidden");qrDownload.disabled=false;qrReady=true;qrStatus.textContent=`تم إنشاء الرمز بنجاح (${count} × ${count}) — يعمل دون اتصال.`;}catch(e){qrReady=false;qrDownload.disabled=true;qrOut.classList.remove("hidden");qrStatus.textContent="تعذر إنشاء الرمز: "+e.message;}};
- qrDownload.onclick=async()=>{if(!qrReady)return;qrDownload.disabled=true;try{const data=qrCanvas.toDataURL("image/png"),raw=atob(data.split(",")[1]),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);await DebooDB.downloadBlob(new Blob([bytes],{type:"image/png"}),"DEEB-QR.png");qrStatus.textContent="تم حفظ صورة QR في التنزيلات."; }catch(error){qrStatus.textContent="تعذر حفظ صورة QR: "+(error.message||error);}finally{qrDownload.disabled=false;}};
+ qrDownload.onclick=async()=>{if(!qrReady)return;qrDownload.disabled=true;try{const data=qrCanvas.toDataURL("image/png"),raw=atob(data.split(",")[1]),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const result=await DebooDB.downloadBlob(new Blob([bytes],{type:"image/png"}),"DEEB-QR.png");qrStatus.textContent=result.saved?"تم حفظ صورة QR في "+(result.path||"التنزيلات/DEEB"):"بدأ تنزيل صورة QR؛ تأكد من ظهورها في التنزيلات."; }catch(error){qrStatus.textContent="تعذر حفظ صورة QR: "+(error.message||error);}finally{qrDownload.disabled=false;}};
 ;
  const pinStatus=$("#pinStatus");
  $("#savePin").onclick=async()=>{const a=$("#newPin").value,b=$("#confirmPin").value;if(a!==b){pinStatus.textContent="الرمزان غير متطابقين.";return;}try{await storePin(a);pinStatus.textContent="تم حفظ رمز PIN فقط. التطبيق ما زال يفتح مباشرة؛ فعّل طلب PIN بزر التفعيل إذا أردت.";
@@ -1711,7 +1711,7 @@ async function openBackupPage(){
  area.innerHTML=pageHead("النسخ الاحتياطي والاستعادة")+`
  <div class="card"><h3>نسخة احتياطية خارجية</h3><p class="muted">نزّل ملف JSON يحتوي على بيانات التطبيق ومرفقاته، واحتفظ به خارج الهاتف في مكان آمن.</p><div class="actions"><button class="primary" id="backupBtn">إنشاء وتنزيل نسخة احتياطية</button><label class="secondary">استعادة نسخة JSON من ملف <input id="restoreFile" type="file" accept="application/json" hidden></label></div><p class="muted">الاستعادة تستبدل البيانات الحالية بمحتويات النسخة المختارة. أنشئ نسخة حديثة أولًا.</p></div>
  <div class="card"><h3>النسخ التلقائية على هذا الجهاز</h3><p class="muted">يحاول التطبيق إنشاء نسخة تلقائية يوميًا ويحتفظ بآخر 3 نسخ. النسخ المحلية لا تحمي عند فقد الهاتف أو حذف بيانات التطبيق.</p><div id="autoBackupArea" class="muted">جارٍ تحميل النسخ التلقائية...</div></div>`;
- $("#backupBtn").onclick=async()=>{const button=$("#backupBtn");button.disabled=true;try{const b=await DebooDB.backup();await DebooDB.downloadBlob(new Blob([JSON.stringify(b,null,2)],{type:"application/json"}),"DEEB-backup-"+new Date().toISOString().slice(0,10)+".json");toast("تم إنشاء النسخة الاحتياطية وحفظها في التنزيلات");}catch(e){toast("تعذر إنشاء النسخة الاحتياطية: "+(e.message||e));}finally{button.disabled=false;}};
+ $("#backupBtn").onclick=async()=>{const button=$("#backupBtn");button.disabled=true;try{const b=await DebooDB.backup();const result=await DebooDB.downloadBlob(new Blob([JSON.stringify(b,null,2)],{type:"application/json"}),"DEEB-backup-"+new Date().toISOString().slice(0,10)+".json");toast(result.saved?"تم حفظ النسخة الاحتياطية في "+(result.path||"التنزيلات/DEEB"):"بدأ تنزيل النسخة؛ لم يتم تأكيد حفظها. تحقق من وجود ملف JSON قبل الاعتماد عليه.");}catch(e){toast("تعذر إنشاء النسخة الاحتياطية: "+(e.message||e));}finally{button.disabled=false;}};
  $("#restoreFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!confirm("سيتم استبدال السجلات الحالية بالنسخة المختارة. هل تريد المتابعة؟"))return;await DebooDB.restore(obj);await refresh();toast("اكتملت الاستعادة");openBackupPage();}catch(err){toast("فشلت الاستعادة: "+err.message)}};
  try{
   const host=$("#autoBackupArea");
