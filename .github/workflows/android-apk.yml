@@ -10,6 +10,7 @@ on:
       - feature/deboo-pro-upgrade
       - fix/peak-hours-a4-layout
       - fatima/local-data-migration
+      - fatima/reorganization-phase1
       - fix/bike-analytics-report-brand
   push:
     branches:
@@ -21,6 +22,7 @@ on:
       - restore-0746-map-only-2026-11-27
       - fix/bike-report-rider-identity
       - fatima/local-data-migration
+      - fatima/reorganization-phase1
       - fix/peak-hours-a4-layout
 
 concurrency:
