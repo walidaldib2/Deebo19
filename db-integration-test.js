@@ -292,6 +292,20 @@ async function main() {
   const fullBackup = await db.backup();
   assert.ok(fullBackup.report_archives.some(x => x.id === roundTripReport.id), "Full backup must include generated report archives");
   assert.ok(fullBackup.attachments.some(x => x.id === incidentAttachment.id && x.data_url.startsWith("data:text/plain;base64,")));
+  // A failed native file-save confirmation must block restore before any current data is replaced.
+  const recordsBeforeUnsafeRestore = await db.all();
+  global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: false });
+  await assert.rejects(() => db.restore(fullBackup), /لم يتم التأكد من حفظ نسخة الأمان/);
+  assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
+    "Restore must leave current records untouched when the safety backup is not confirmed");
+  await assert.rejects(
+    () => db.downloadBlob(new Blob(["unconfirmed"]), "unconfirmed.json"),
+    /لم يؤكد أندرويد حفظ الملف/
+  );
+  global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: true, path: "التنزيلات/DEEB" });
+  const confirmedSave = await db.downloadBlob(new Blob(["confirmed"]), "confirmed.json");
+  assert.equal(confirmedSave.saved, true, "Native exports must return confirmed saved status");
+  assert.equal(confirmedSave.path, "التنزيلات/DEEB");
   await db.restore(fullBackup);
   assert.ok((await db.reportArchives()).some(x => x.id === roundTripReport.id), "Report archives must survive backup restore");
   assert.ok((await db.getRecord(incident.id))?.payload?.description === "اختبار مرفق بلاغ");
