@@ -228,7 +228,7 @@ const navigationHtml = navigationStart >= 0 && navigationEnd > navigationStart ?
 for (const page of ['home','operations','security','data','reportsGroup','archive','settings']) {
   if (!navigationHtml.includes('data-page="'+page+'"')) throw new Error('Main navigation tile is missing: '+page);
 }
-for (const label of ['لوحة التحكم','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الأرشيف العام','الإعدادات']) {
+for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الأرشيف العام','الإعدادات']) {
   if (!navigationHtml.includes(label)) throw new Error('Main navigation label was lost: '+label);
 }
 for (const required of ['class="tile-icon"','viewBox="0 0 24 24"']) if (!navigationHtml.includes(required)) throw new Error('Premium vector navigation icon system is missing: '+required);
@@ -244,7 +244,7 @@ const groupsEnd=appSource.indexOf(';',groupsStart);
 const groupsSource=groupsStart>=0&&groupsEnd>groupsStart?appSource.slice(groupsStart,groupsEnd+1):'';
 const dataGroupMatch=groupsSource.match(/data:\[([^\]]*)\]/);
 const dataGroupSource=dataGroupMatch?.[1]||"";
-if (!dataGroupSource.startsWith('"branches","patrol_people","bikes"') || dataGroupSource.includes('"employees"') || dataGroupSource.includes('"emergency_people"')) throw new Error('Employee and emergency-person registries must not be duplicated in general master data.');
+if (!dataGroupSource.startsWith('"branches","patrol_people","patrol_sites"') || dataGroupSource.includes('"bikes"') || dataGroupSource.includes('"employees"') || dataGroupSource.includes('"emergency_people"')) throw new Error('Bike, employee, and emergency-person registries must not be duplicated in general master data.');
 if (!groupsSource.includes('emergency:["emergencies","emergency_people"]')) throw new Error('Emergency personnel must remain available inside the emergency section.');
 if (!appSource.includes('else if(p==="tasksGroup"){render("operations");return;}')) throw new Error('Legacy tasks-group route must safely redirect to field operations.');
 
