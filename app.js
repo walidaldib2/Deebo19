@@ -1729,9 +1729,9 @@ async function bikeAnalyticsPage(){
  const registry=orderedBikes(records.filter(r=>r.entity_type==="bikes"&&!r.is_archived));
  const visits=records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time);
  const today=localISODate();
- const dateShift=(date,days)=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+days);return localISODate(d);};
- const monthStart=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),"01"].join("-");};
- const rangeFor=mode=>mode==="day"?[today,today]:mode==="week"?[dateShift(today,-6),today]:[monthStart(),today];
+ const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)).sort();
+ const initialFrom=validDates[0]||today;
+ let selectedFrom=initialFrom,selectedTo=today;
  const normalizeDigits=value=>String(value??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
  const timeParts=value=>{
   const raw=normalizeDigits(value).trim(),m=raw.match(/(\d{1,2}):(\d{2})/);
@@ -1749,8 +1749,8 @@ async function bikeAnalyticsPage(){
   return Number.isFinite(value.getTime())?value:null;
  };
  const dayNames=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
- const renderStats=mode=>{
-  const [from,to]=rangeFor(mode);
+ const renderStats=()=>{
+  const from=selectedFrom,to=selectedTo;
   const filtered=visits.filter(r=>String(r.payload.patrol_date).slice(0,10)>=from&&String(r.payload.patrol_date).slice(0,10)<=to);
   const bikeKey=value=>normalize(value).replace(/\s+/g," ");
   const bikeNames=new Map();
@@ -1982,8 +1982,9 @@ async function bikeAnalyticsPage(){
   $("#saveBikeHeatMapImage").onclick=async()=>{const native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsImages){toast("حفظ الصورة متاح من تطبيق DEEB على أندرويد.");return;}if(!geoPoints.length){toast("لا توجد إحداثيات صحيحة.");return;}buildHeatReport();const b=$("#saveBikeHeatMapImage");b.disabled=true;try{await archiveHeatReport();const result=await native.saveHtmlAsImages({html:heatReportHtml,name:"DEEB-bike-heatmap-"+from+"-"+to});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصورة.");toast("تم حفظ "+result.count+" صورة للتقرير.");}catch(e){toast("تعذر حفظ الصورة: "+e.message);}finally{b.disabled=false;}};
 
  };
- area.innerHTML=pageHead("إحصائيات وتحليل مرور الدراجات")+'<div class="card"><div class="field"><label for="bikeAnalyticsRange">الفترة الزمنية</label><select id="bikeAnalyticsRange"><option value="day">اليوم</option><option value="week">آخر 7 أيام</option><option value="month">الشهر الحالي</option></select></div><div id="bikeAnalyticsContent"></div></div>';
- $("#bikeAnalyticsRange").addEventListener("change",e=>renderStats(e.target.value));renderStats("day");
+ area.innerHTML=pageHead("إحصائيات وتحليل مرور الدراجات")+'<div class="card"><h3>تحديد فترة التحليل</h3><p class="muted">اختر تاريخ البداية والنهاية لعرض كل الإحصائيات داخل الفترة التي تحددها.</p><div class="form-grid"><div class="field"><label for="bikeAnalyticsFrom">من تاريخ</label><input id="bikeAnalyticsFrom" type="date" value="'+initialFrom+'" max="'+today+'"></div><div class="field"><label for="bikeAnalyticsTo">إلى تاريخ</label><input id="bikeAnalyticsTo" type="date" value="'+today+'" max="'+today+'"></div></div><div class="actions"><button class="primary" id="applyBikeAnalyticsRange">تطبيق الفترة</button></div><p id="bikeAnalyticsRangeStatus" class="muted">الفترة الحالية: '+initialFrom+' إلى '+today+'</p><div id="bikeAnalyticsContent"></div></div>';
+ $("#applyBikeAnalyticsRange").addEventListener("click",()=>{const from=$("#bikeAnalyticsFrom").value,to=$("#bikeAnalyticsTo").value;if(!from||!to){toast("حدد تاريخ البداية والنهاية.");return;}if(from>to){toast("تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.");return;}selectedFrom=from;selectedTo=to;$("#bikeAnalyticsRangeStatus").textContent="الفترة الحالية: "+from+" إلى "+to;renderStats();});
+ renderStats();
 }
 function sectionPage(key){const section=sectionMenus[key];if(!section)throw new Error("القسم غير معروف: "+key);const icons={bikeData:"🏍️",bikeShiftAssignments:"👥",bikepatrol:"📍",bikeMaps:"🗺️",bikeMapReports:"📑",bikeAnalytics:"📊",bikeAnalyticsGroup:"📊",bikeStatBike:"🏍️",bikeStatPerson:"👤",bikeStatSite:"🏢",bikeStatTime:"🕒",bikeStatShift:"👥",bikeStatCompare:"📈",bikeStatQuality:"🔍",bikeStatOverall:"📑",bikePatrolDeleted:"🗑️",branches:"🏢",patrol_people:"👥",bikes:"🏍️",patrol_sites:"📍",managers:"👔",employees:"🪪",emergency_people:"🚑",documents:"📁",custom_data:"🗂️",smartDocuments:"🧠",staffDailyRoster:"📋",generalFileVault:"🗃️",follow:"🏢",map:"🧭",managerRounds:"👔",tasks:"📋",handovers:"🔄",attendance:"🕒",incidents:"🚨",emergency:"🆘",reports:"📄",stats:"📈"};area.innerHTML=pageHead(section.title)+(key==="dataGroup"?"<p class=\"muted\">كل أنواع البيانات الأساسية في بطاقات مستقلة، بنفس شكل وترتيب بطاقات قسم الدراجات.</p>":"")+"<div class=\"tiles section-tiles\">"+section.items.map(item=>"<button class=\"tile section-tile\" type=\"button\" data-subpage=\""+item[0]+"\"><span class=\"section-tile-icon\" aria-hidden=\"true\">"+(icons[item[0]]||"◆")+"</span><b>"+item[1]+"</b></button>").join("")+"</div>";area.querySelectorAll("[data-subpage]").forEach(button=>button.addEventListener("click",()=>render(button.dataset.subpage)));}
 function render(p){
