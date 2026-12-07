@@ -7,6 +7,12 @@ if (missing.length) throw new Error('Missing required files: '+missing.join(', '
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
+// Parent navigation must be contextual and must not point a section to itself.
+const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
+if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
+for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikesGroup\"","bikeAnalyticsGroup:\"bikesGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"dataGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
+if(parentMap[1].includes("bikesGroup:\"bikesGroup\""))throw new Error("The Bikes main section must not show a self-referential back button.");
+if(!app.includes("data-back-section")||!app.includes("render(parentButton.dataset.backSection)"))throw new Error("Contextual parent navigation button is not wired.");
 // Navigation regression checks: each operational function has one primary home.
 const bikeMenu=app.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\},dataGroup:/);
 const dataMenu=app.match(/dataGroup:\{title:"البيانات الأساسية",items:\[(.*?)\]\},operations:/);
