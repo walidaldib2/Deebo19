@@ -295,7 +295,7 @@ async function main() {
   // A failed native file-save confirmation must block restore before any current data is replaced.
   const recordsBeforeUnsafeRestore = await db.all();
   global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: false });
-  await assert.rejects(() => db.restore(fullBackup), /لم يتم التأكد من حفظ نسخة الأمان/);
+  await assert.rejects(() => db.restore(fullBackup), /لم يؤكد أندرويد حفظ الملف/);
   assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
     "Restore must leave current records untouched when the safety backup is not confirmed");
   await assert.rejects(
