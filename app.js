@@ -1729,7 +1729,7 @@ async function bikeAnalyticsPage(){
  const registry=orderedBikes(records.filter(r=>r.entity_type==="bikes"&&!r.is_archived));
  const visits=records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time);
  const today=localISODate();
- const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)).sort();
+ const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
  const initialFrom=validDates[0]||today;
  let selectedFrom=initialFrom,selectedTo=today;
  const normalizeDigits=value=>String(value??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
