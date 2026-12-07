@@ -7,6 +7,16 @@ if (missing.length) throw new Error('Missing required files: '+missing.join(', '
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
+// Navigation regression checks: each operational function has one primary home.
+const bikeMenu=app.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\},dataGroup:/);
+const dataMenu=app.match(/dataGroup:\{title:"البيانات الأساسية",items:\[(.*?)\]\},operations:/);
+const operationsMenu=app.match(/operations:\{title:"التشغيل الميداني",items:\[(.*?)\]\},security:/);
+const securityMenu=app.match(/security:\{title:"إدارة الأمن",items:\[(.*?)\]\},reportsGroup:/);
+if(!bikeMenu||!bikeMenu[1].includes('["map","خط سير المرور اليومي"]')||!bikeMenu[1].includes('["bikepatrol","تسجيل ومتابعة المرور"]')) throw new Error('Daily bike route and bike patrol must live in the dedicated Bikes section.');
+if(!dataMenu||dataMenu[1].includes('["bikes","بيانات الدراجات"]')||dataMenu[1].includes('["employees","بيانات الموظفين"]')) throw new Error('Bike registry and employee registry must not be duplicated in Basic Data.');
+if(!operationsMenu||operationsMenu[1].includes('["map","خط سير المرور اليومي"]')) throw new Error('Daily bike route must not remain duplicated under Field Operations.');
+if(!securityMenu||!securityMenu[1].includes('["employees","سجل الموظفين"]')) throw new Error('Employee registry must have its primary entry under Security Management.');
+if(!app.includes('const bikePages=["bikesGroup","bikeData","bikeShiftAssignments","bikepatrol","map",')) throw new Error('Daily bike route must offer both Bikes-section and Home navigation.');
 const patrolDateResolver=app.match(/const dayOf=x=>\{const p=x\.payload\|\|\{\};const specific=([\s\S]*?)return String\(specific\|\|p\.work_date\|\|x\.created_at\|\|""\)\.slice\(0,10\);\};/);
 if(!patrolDateResolver || !patrolDateResolver[1].includes('p.patrol_date') || !patrolDateResolver[1].includes('p.incident_date') || !patrolDateResolver[1].includes('p.report_date')) throw new Error('Report date filtering must prioritize each patrol record\'s own patrol_date over a generic work_date so historical branch and bike follow-ups remain visible.');
 
