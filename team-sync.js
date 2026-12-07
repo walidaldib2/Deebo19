@@ -146,6 +146,12 @@
     await window.DebooDB.rebasePendingRecordMutations(mutation.record_id, result.server_revision || 1);
     return { synced: true };
   }
+  async function pushAuditLog(mutation, token) {
+    const result = await rpc("deeb_import_audit_log", { p_mutation: mutation }, token);
+    if (!result?.ok) throw new Error("لم يؤكد السيرفر نقل سجل المراجعة التاريخي.");
+    await window.DebooDB.markSyncMutationSynced(mutation.mutation_id, null);
+    return { synced: true, audit: true };
+  }
   async function pushApprovedReport(mutation, token) {
     const result = await rpc("deeb_apply_append_mutation", { p_mutation: mutation }, token);
     if (!result?.ok) throw new Error("لم يؤكد السيرفر اعتماد التقرير.");
@@ -231,6 +237,8 @@
           outcome = await pushApprovedReport(envelope, session.access_token);
         } else if (row.action === "attachment") {
           outcome = await pushAttachment(envelope, session.access_token);
+        } else if (row.action === "audit_import") {
+          outcome = await pushAuditLog(envelope, session.access_token);
         } else {
           throw new Error("نوع عملية المزامنة غير مدعوم: " + row.action);
         }
@@ -355,6 +363,25 @@
     if (!result?.ok || !result.org_id) throw new Error("تعذر إنشاء إدارة DEEB19 الأولى.");
     return result;
   }
+  async function prepareLocalMigration() {
+    const cfg=config();
+    if(!cfg)throw new Error("لم يتم إعداد اتصال الإدارة بعد.");
+    const session=await activeSession();
+    const user=await currentUser(session.access_token);
+    const profile=await request(
+      "/rest/v1/deeb_profiles?select=user_id,org_id,display_name,role,is_active&user_id=eq."+
+      encodeURIComponent(user.id)+"&limit=1",
+      {method:"GET"},session.access_token
+    );
+    if(!Array.isArray(profile)||!profile[0]?.is_active)throw new Error("حسابك غير مفعل داخل إدارة DEEB19.");
+    const team=await window.DebooDB.setTeamContext({
+      org_id:profile[0].org_id,user_id:user.id,display_name:profile[0].display_name
+    });
+    const device=await window.DebooDB.deviceIdentity();
+    await enroll(session,profile[0],device);
+    await rpc("deeb_touch_device",{p_device_id:device.device_id},session.access_token);
+    return {ok:true,mode:team.mode,org_id:team.org_id};
+  }
   async function syncNow() {
     if (syncLock) return syncLock;
     syncLock = (async () => {
@@ -368,6 +395,14 @@
         { method: "GET" }, session.access_token
       );
       if (!Array.isArray(profile) || !profile[0]?.is_active) throw new Error("حسابك غير مفعل داخل إدارة DEEB19.");
+      // Always enforce the legacy-data gate, including immediately after
+      // prepareLocalMigration() switches the local context to team mode.
+      // This prevents auto-sync/visibility events from pulling remote data
+      // before the local migration has queued every legacy item.
+      const preview = await window.DebooDB.previewLocalTeamMigration();
+      if (preview.records || preview.approved_reports || preview.attachments || preview.audit_logs) {
+        throw new Error("توجد بيانات محلية لم تُنقل بعد. اعرض معاينة النقل ثم نفّذ نقل البيانات المحلية قبل المزامنة الأولى.");
+      }
       const team = await window.DebooDB.setTeamContext({
         org_id: profile[0].org_id, user_id: user.id, display_name: profile[0].display_name
       });
@@ -386,17 +421,10 @@
     return { configured: !!config(), signedIn: !!readSession, url: config()?.url || null };
   }
   window.DEEBTeamSync = {
-    configure: saveConfig, signIn, signOut, currentUser, bootstrapOrganization, syncNow,
+    configure: saveConfig, signIn, signOut, currentUser, bootstrapOrganization, prepareLocalMigration, syncNow,
     status: async () => ({ configured: !!config(), signedIn: !!(await readSession()), url: config()?.url || null })
   };
-  window.addEventListener("online", () => {
-    if (config()) window.DebooDB?.getTeamContext?.().then(ctx => {
-      if (ctx?.mode === "team") syncNow().catch(error => console.warn("DEEB19 sync:", error));
-    });
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && config()) window.DebooDB?.getTeamContext?.().then(ctx => {
-      if (ctx?.mode === "team") syncNow().catch(error => console.warn("DEEB19 sync:", error));
-    });
-  });
+  // Local-only by default: reconnecting or reopening the app must never contact
+  // the team backend. Team operations remain explicit user actions only.
+  // Do not add online/visibility auto-sync listeners here.
 })();

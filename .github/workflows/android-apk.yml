@@ -1,5 +1,7 @@
 name: Build DEEB Android APK
 # Rebuild restored previous bike-map layout and route-opening behavior.
+# Fatima migration branch keeps report templates and existing app functions unchanged.
+# Re-run checks after excluding server-origin records, approvals, and attachments from local import.
 
 on:
   workflow_dispatch:
@@ -7,6 +9,7 @@ on:
     branches:
       - feature/deboo-pro-upgrade
       - fix/peak-hours-a4-layout
+      - fatima/local-data-migration
       - fix/bike-analytics-report-brand
   push:
     branches:
@@ -17,6 +20,7 @@ on:
       - feature/deebo-team-sync-f378-2026-11-25
       - restore-0746-map-only-2026-11-27
       - fix/bike-report-rider-identity
+      - fatima/local-data-migration
       - fix/peak-hours-a4-layout
 
 concurrency:
@@ -66,6 +70,12 @@ jobs:
           node --check native-plugins-entry.js
           node --check biometric-entry.js
 
+      - name: Build local PDF reader
+        run: npm run build:pdf-tools
+
+      - name: Build offline Arabic OCR
+        run: npm run build:ocr-tools
+
       - name: Prepare web assets
         run: npm run prepare:android
 
@@ -77,6 +87,9 @@ jobs:
 
       - name: Verify Android web assets
         run: |
+          test -s www/pdfjs.bundle.js
+          test -s www/pdf.worker.bundle.mjs
+          test -s www/pdf-roster-import.js
           test -s www/index.html
           test -s www/biometric.bundle.js
           test -s www/native-plugins.bundle.js
@@ -202,6 +215,9 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Verify service-worker assets inside the built APK
+        run: python3 verify-android-apk-assets.py android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload installable debug APK immediately
         uses: actions/upload-artifact@v4

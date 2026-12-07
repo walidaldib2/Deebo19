@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/deebo-team-sync-f378-2026-11-25
+      - fatima/local-data-migration
   pull_request:
     branches:
       - feature/deebo-team-sync-f378-2026-11-25
+      - fix/bike-analytics-report-brand
 
 jobs:
   test:
@@ -25,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feature/deebo-team-sync-f378-2026-11-25
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,6 +36,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install
+      - run: npm run build:pdf-tools
+      - run: npm run build:ocr-tools
       - run: npm run prepare:android
       - run: npm run build:biometric
       - run: npm run build:native-plugins
@@ -52,8 +56,8 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | tee apk-badging.txt
-          grep -F "package: name='com.deebo19.fieldops'" apk-badging.txt
-          grep -F "application-label:'DEEB19'" apk-badging.txt
+          grep -F "package: name='com.deebo19.fieldops.bikereporttest'" apk-badging.txt
+          grep -F "application-label:'DEEB19 تجربة 2'" apk-badging.txt
       - uses: actions/upload-artifact@v4
         with:
           name: DEEB19-Android-debug

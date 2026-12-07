@@ -144,6 +144,24 @@ require("./team-sync.js");
   assert.ok(calls.some(x => x.path.includes("/rpc/deeb_apply_record_mutation")));
   assert.ok(calls.some(x => x.path.includes("/rpc/deeb_pull_auxiliary")));
   assert.equal((await db.audit()).some(x => x.id === "audit-remote-1"), true, "Remote audit rows should be persisted locally before cursor acknowledgement");
+
+  // A prepared team context must not bypass the local legacy-data migration gate.
+  await db.clearTeamContext();
+  const legacyLocal = await db.save("daily_rosters", {
+    branch_id: "branch-legacy", work_date: "2026-11-26", note: "بيانات محلية قبل الفريق"
+  });
+  await sync.prepareLocalMigration();
+  const pullsBeforeMigration = auxiliaryPullCount;
+  await assert.rejects(() => sync.syncNow(), /توجد بيانات محلية لم تُنقل بعد/,
+    "Sync must be blocked after team preparation until legacy local data is queued");
+  assert.equal(auxiliaryPullCount, pullsBeforeMigration,
+    "Blocked first sync must not pull remote auxiliary data before local migration");
+  const legacyMigration = await db.migrateLocalDataToTeam();
+  assert.equal(legacyMigration.records, 1);
+  assert.equal((await db.previewLocalTeamMigration()).records, 0);
+  assert.equal((await db.getRecord(legacyLocal.id)).id, legacyLocal.id,
+    "Preparing and queuing migration must preserve the local record");
+
   await sync.signOut();
   assert.equal((await sync.status()).signedIn, false);
   console.log("DEEB19 team sync tests passed");
