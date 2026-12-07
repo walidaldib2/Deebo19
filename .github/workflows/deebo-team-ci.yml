@@ -5,10 +5,12 @@ on:
     branches:
       - feature/deebo-team-sync-f378-2026-11-25
       - fatima/local-data-migration
+      - fatima/reorganization-phase1
   pull_request:
     branches:
       - feature/deebo-team-sync-f378-2026-11-25
       - fix/bike-analytics-report-brand
+      - fatima/reorganization-phase1
 
 jobs:
   test:
