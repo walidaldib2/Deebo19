@@ -396,7 +396,7 @@ window.DebooDB = (() => {
       const item={...x,blob};delete item.data_url;return item;
     });
     const current=await backup();
-    if(current.records.length||current.attachments.length) await downloadBlob(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}),"DEEB-before-restore.json");
+    if(current.records.length||current.attachments.length){const safety=await downloadBlob(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}),"DEEB-before-restore.json");if(safety?.saved!==true)throw new Error("تم إيقاف الاستعادة لحماية بياناتك؛ لم يتم التأكد من حفظ نسخة الأمان خارج التطبيق. احفظ نسخة JSON يدويًا من جهاز يدعم الحفظ المؤكد ثم أعد المحاولة.");}
     const d=await openDB();
     await new Promise((resolve,reject)=>{
       const names=["records","audit_logs","approved_reports"];
@@ -416,18 +416,20 @@ window.DebooDB = (() => {
     try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
   }
   async function downloadBlob(blob,name) {
+    if(!(blob instanceof Blob))throw new Error("محتوى الملف غير صالح.");
     const native=window.DEEBNativePlugins?.FileExport;
-    if(native?.saveFile&&blob?.arrayBuffer){
+    if(native?.saveFile){
       const bytes=new Uint8Array(await blob.arrayBuffer());
       let binary="";
-      for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+      for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
       const result=await native.saveFile({name,mimeType:blob.type||"application/octet-stream",base64:btoa(binary)});
-      return result;
+      if(result?.saved!==true)throw new Error("لم يؤكد أندرويد حفظ الملف في التنزيلات/DEEB.");
+      return {...result,saved:true,name,path:result.path||"التنزيلات/DEEB"};
     }
+    if(window.Capacitor?.isNativePlatform?.())throw new Error("خدمة حفظ الملفات في أندرويد غير متاحة؛ لم يتم حفظ الملف.");
     const a=document.createElement("a"),url=URL.createObjectURL(blob);
-    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
-    return {saved:true,name};
+    try{a.href=url;a.download=name;document.body.appendChild(a);a.click();return {saved:false,initiated:true,name};}
+    finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
   }
   // Local-first sync primitives. They are inert unless a team context is explicitly configured.
   async function readSyncState(key) { return get("sync_state",key); }
