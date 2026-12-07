@@ -302,7 +302,27 @@ async function main() {
     () => db.downloadBlob(new Blob(["unconfirmed"]), "unconfirmed.json"),
     /لم يؤكد أندرويد حفظ الملف/
   );
-  global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: true, path: "التنزيلات/DEEB" });
+  const originalDocument = global.document;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  global.DEEBNativePlugins = {};
+  global.document = {
+    createElement: () => ({ href: "", download: "", remove() {} }),
+    body: { appendChild() {} }
+  };
+  URL.createObjectURL = () => "blob:qa";
+  URL.revokeObjectURL = () => {};
+  const browserSave = await db.downloadBlob(new Blob(["browser"]), "browser.json");
+  assert.equal(browserSave.saved, false, "Browser download initiation must not be reported as a confirmed save");
+  assert.equal(browserSave.initiated, true);
+  await assert.rejects(() => db.restore(fullBackup), /لم يتم التأكد من حفظ نسخة الأمان/,
+    "Browser restore must stop when the required external safety copy cannot be confirmed");
+  assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
+    "Browser fallback restore must preserve existing data when the safety copy is unconfirmed");
+  global.document = originalDocument;
+  URL.createObjectURL = originalCreateObjectURL;
+  URL.revokeObjectURL = originalRevokeObjectURL;
+  global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true, path: "التنزيلات/DEEB" }) } };
   const confirmedSave = await db.downloadBlob(new Blob(["confirmed"]), "confirmed.json");
   assert.equal(confirmedSave.saved, true, "Native exports must return confirmed saved status");
   assert.equal(confirmedSave.path, "التنزيلات/DEEB");
