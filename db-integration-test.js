@@ -307,7 +307,7 @@ async function main() {
   const originalRevokeObjectURL = URL.revokeObjectURL;
   global.DEEBNativePlugins = {};
   global.document = {
-    createElement: () => ({ href: "", download: "", remove() {} }),
+    createElement: () => ({ href: "", download: "", click() {}, remove() {} }),
     body: { appendChild() {} }
   };
   URL.createObjectURL = () => "blob:qa";
