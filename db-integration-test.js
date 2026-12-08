@@ -298,34 +298,6 @@ async function main() {
   const fullBackup = await db.backup();
   assert.ok(fullBackup.report_archives.some(x => x.id === roundTripReport.id), "Full backup must include generated report archives");
   assert.ok(fullBackup.attachments.some(x => x.id === incidentAttachment.id && x.data_url.startsWith("data:text/plain;base64,")));
-  // The Android JSON export must stream valid JSON in bounded chunks and report progress.
-  const originalFileExport = global.DEEBNativePlugins.FileExport;
-  const streamedParts = [];
-  const exportProgress = [];
-  global.DEEBNativePlugins.FileExport = {
-    beginFileSave: async options => {
-      assert.equal(options.mimeType, "application/json");
-      return { sessionId: "backup-stream-qa" };
-    },
-    appendFileSave: async part => {
-      assert.equal(part.sessionId, "backup-stream-qa");
-      streamedParts.push(Buffer.from(part.base64, "base64"));
-      return { written: true, index: part.index };
-    },
-    finishFileSave: async options => ({ saved: true, path: "Downloads/DEEB", name: options.name }),
-    cancelFileSave: async () => ({ cancelled: true })
-  };
-  const streamedResult = await db.exportBackupToFile("DEEB-stream-test.json", progress => exportProgress.push(progress));
-  const streamedBackup = JSON.parse(Buffer.concat(streamedParts).toString("utf8"));
-  assert.equal(streamedResult.saved, true, "A confirmed native export must report success");
-  assert.equal(streamedBackup.app, "DEEB");
-  assert.ok(streamedBackup.records.some(x => x.id === incident.id), "Streamed backup must include operational records");
-  assert.ok(streamedBackup.report_archives.some(x => x.id === roundTripReport.id), "Streamed backup must include report archives");
-  assert.ok(streamedBackup.attachments.some(x => x.id === incidentAttachment.id && x.data_url.startsWith("data:text/plain;base64,")),
-    "Streamed backup must preserve attachment bytes");
-  assert.ok(exportProgress.length > 0 && exportProgress.at(-1).bytes > 0, "Streamed export must emit visible byte progress");
-  global.DEEBNativePlugins.FileExport = originalFileExport;
-
   // A failed native file-save confirmation must block restore before any current data is replaced.
   const recordsBeforeUnsafeRestore = await db.all();
   global.DEEBNativePlugins = { FileExport: {
@@ -381,6 +353,7 @@ async function main() {
 
   // The native streaming export must produce parseable JSON, including attachment data URLs.
   const streamedChunks = [];
+  const streamProgress = [];
   let expectedChunkIndex = 0;
   global.DEEBNativePlugins = { FileExport: {
     beginFileSave: async () => ({ sessionId: "stream-export-test" }),
@@ -393,10 +366,11 @@ async function main() {
     finishFileSave: async () => ({ saved: true, path: "test" }),
     cancelFileSave: async () => ({ cancelled: true })
   } };
-  const streamedResult = await db.exportBackupToFile("streamed-backup-test.json");
+  const streamedResult = await db.exportBackupToFile("streamed-backup-test.json", progress => streamProgress.push(progress));
   assert.equal(streamedResult.saved, true, "Streaming backup must report confirmed save only after native completion.");
   const streamedJson = JSON.parse(Buffer.concat(streamedChunks).toString("utf8"));
   assert.equal(streamedJson.app, "DEEB");
+  assert.ok(streamProgress.length > 0 && streamProgress.at(-1).bytes > 0, "Streaming export must report progress as chunks are written.");
   assert.ok(streamedJson.records.some(row => row.id === incident.id), "Streaming export must include operational records.");
   assert.ok(streamedJson.attachments.some(item =>
     item.id === incidentAttachment.id && /^data:[^;]+;base64,/.test(item.data_url || "")
