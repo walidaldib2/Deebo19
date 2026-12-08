@@ -413,7 +413,7 @@ window.DebooDB = (() => {
         const item={...attachments[i]};const blob=item.blob;
         delete item.blob;delete item.data_url;
         if(!(blob instanceof Blob))throw new Error("المرفق "+(item.name||item.id)+" لا يحتوي على ملف محفوظ؛ أوقفنا النسخ لحماية البيانات.");
-        const mime=String(blob.type||item.type||"application/octet-stream").replace(/[^A-Za-z0-9!#  async function backup() {
+        const mime=String(blob.type||item.type||"application/octet-stream").replace(/[^A-Za-z0-9!#        const mime=String(blob.type||item.type||"application/octet-stream").replace(/[^A-Za-z0-9!#  async function backup() {^_.+\\/-]/g,"")||"application/octet-stream";
 ^_.+-/]/g,"")||"application/octet-stream";
         const metadata=JSON.stringify(item);
         await write(metadata.slice(0,-1)+',"data_url":"data:'+mime+';base64,');
