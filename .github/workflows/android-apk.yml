@@ -78,6 +78,11 @@ jobs:
       - name: Build offline Arabic OCR
         run: npm run build:ocr-tools
 
+      - name: Version service-worker cache for every Android build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: node set-service-worker-version.js "$BUILD_NUMBER"
+
       - name: Prepare web assets
         run: npm run prepare:android
 
