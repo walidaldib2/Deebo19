@@ -40,6 +40,17 @@ if(!customReportSource.includes('let hoursHeatmapHtml="",lowHourNumbers="";') ||
    customReportSource.includes('const lowHourNumbers=')) {
   throw new Error('Bike custom report must declare the low-hours HTML in the enclosing scope so the hours report can render without a ReferenceError.');
 }
+const heatStart=app.indexOf('if(type==="heat"){',app.indexOf('const buildBikeCustomReport=()=>{'));
+const heatEnd=app.indexOf('customReportBuildStep="تجميع جدول التقرير";',heatStart);
+const heatSource=heatStart>=0&&heatEnd>heatStart?app.slice(heatStart,heatEnd):'';
+if(!heatSource.includes('const periodDates=[]') ||
+   !heatSource.includes('periodDates.push({date,day,label:dayNames[day]+" "+dayOfMonth+"-"+month+"-"+year})') ||
+   !heatSource.includes('const selectedHeat=Array.from({length:periodDates.length}') ||
+   !heatSource.includes('const hourBody=periodDates.map((item,index)=>') ||
+   heatSource.includes('Array.from({length:7}') ||
+   heatSource.includes('const dayIndexes=')) {
+  throw new Error('Hourly heatmap must show one separately dated row for every calendar day in the selected date range, not aggregate by weekday.');
+}
 const vm = require('node:vm');
 for (const file of ['app.js','db.js','team-sync.js','preferences.js','sw.js','qrcode.js','biometric.bundle.js','native-plugins.bundle.js']) {
   const source = fs.readFileSync(path.join(root,file),'utf8');
