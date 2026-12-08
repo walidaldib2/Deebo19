@@ -88,6 +88,28 @@ async function main() {
   const exportedBackup = await db.backup();
   assert.equal(exportedBackup.report_archives.length, 1, "External backup must include report archives");
 
+  // Streaming export must preserve every store and attachment bytes without building a full JSON Blob in memory.
+  await db.saveAttachment("legacy-before-sync-upgrade", new Blob(["مرفق تجريبي"], { type: "text/plain" }));
+  const exportChunks = [];
+  global.DEEBNativePlugins.FileExport = {
+    beginFileSave: async args => { assert.equal(args.totalBytes, 0, "Streaming export starts without requiring the full file size"); return { sessionId: "stream-test" }; },
+    appendFileSave: async args => { assert.equal(args.sessionId, "stream-test"); assert.equal(args.index, exportChunks.length); exportChunks.push(Buffer.from(args.base64, "base64")); return { written: true }; },
+    finishFileSave: async () => {
+      const parsed = JSON.parse(Buffer.concat(exportChunks).toString("utf8"));
+      assert.equal(parsed.app, "DEEB");
+      assert.equal(parsed.records.some(x => x.id === "legacy-before-sync-upgrade"), true);
+      assert.equal(parsed.report_archives.length, 1);
+      assert.equal(parsed.attachments.length, 1);
+      assert.equal(Buffer.from(parsed.attachments[0].data_url.split(",")[1], "base64").toString("utf8"), "مرفق تجريبي");
+      return { saved: true, path: "التنزيلات/DEEB" };
+    },
+    cancelFileSave: async () => ({ cancelled: true })
+  };
+  const streamed = await db.exportBackupStreaming("stream-test.json");
+  assert.equal(streamed.saved, true, "Streaming backup must be confirmed saved");
+  assert.ok(streamed.bytes > 0);
+  assert.ok(exportChunks.length > 0);
+
   // Team mode queue is durable, ordered, retryable, idempotent, and separate from local-only behavior.
   await db.setTeamContext({ org_id: "org-qa", user_id: "user-qa", display_name: "اختبار" });
   await assert.rejects(() => db.setTeamContext({ org_id: "another-org", user_id: "user-qa" }), /إدارة واحدة/);
