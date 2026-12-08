@@ -584,7 +584,7 @@ function mapPage(){
 // Map views include archived patrol entries so historical coordinates remain available.
  const mapRecords=[...cache,...archivedMapRecords].filter(x=>!x.is_deleted);
  const today=new Date().toLocaleDateString("en-CA");
- area.innerHTML=pageHead("مرور الدراجات",'<button class="primary" id="openBikePatrolRecords">تسجيل مرور جديد</button><button class="secondary" id="mapToday">اليوم</button>')+
+ area.innerHTML=pageHead("مرور الدراجات",'<button class="primary" id="openBikeHeatmap">الخريطة الحرارية</button><button class="primary" id="openBikePatrolRecords">تسجيل مرور جديد</button><button class="secondary" id="mapToday">اليوم</button>')+
  '<div class="card"><p class="muted">يعرض التطبيق نقاط الوصول التي تم حفظ إحداثياتها مع مرور الدراجات. اختر التاريخ والدراجة لعرض خط سير الزيارات حسب التوقيت.</p><div class="form"><div class="field"><label>تاريخ المرور</label><input id="mapDate" type="date" value="'+today+'"></div><div class="field"><label>الدراجة</label><select id="mapBike"><option value="">كل الدراجات</option>'+[...new Set(mapRecords.filter(x=>x.entity_type==="bike_patrols").map(x=>String(x.payload?.bike||"").trim()).filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join("")+'</select></div></div><div id="bikeRouteSummary"></div></div>';
  const paint=()=>{
   const date=$("#mapDate").value,bike=$("#mapBike").value;
@@ -695,8 +695,50 @@ function bikeMapsPage(){
  $("#bikeMapToday").onclick=()=>{$("#bikeMapFrom").value=today;$("#bikeMapTo").value=today;paint();};
  $("#openBikePatrolRecords").onclick=()=>render("bikepatrol");
  $("#openBikeMapReports").onclick=()=>render("bikeMapReports");
+ $("#openBikeHeatmap").onclick=()=>render("bikeHeatmap");
  paint();
  })().catch(error=>{console.error("DEEB bike maps page load failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل خرائط الدراجات")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
+}
+function bikeHeatmapPage(){
+ return (async()=>{
+  const archived=await DebooDB.all({archived:true});
+  const records=[...cache,...archived].filter(x=>!x.is_deleted&&x.entity_type==="bike_patrols");
+  const bikes=[...new Set(records.map(x=>String(x.payload?.bike||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar",{numeric:true}));
+  const fmt=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  const today=fmt(new Date()),monthStart=fmt(new Date(new Date().getFullYear(),new Date().getMonth(),1));
+  const weekdays=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  const normalize=value=>{
+   const raw=String(value??"").trim().replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+   if(!raw)return "";
+   let m=raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+   if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
+   m=raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+   if(m)return m[3]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0");
+   const d=new Date(raw);return Number.isNaN(d.getTime())?"":fmt(d);
+  };
+  const dateOf=x=>normalize(x.payload?.patrol_date)||normalize(x.created_at);
+  area.innerHTML=pageHead("الخريطة الحرارية للدراجات",'<button class="secondary" id="heatBackToMaps">خرائط الدراجات</button>')+
+   '<div class="card"><p class="muted">كثافة المرور حسب الموقع، مع التصفية حسب الدراجة والفترة ويوم الأسبوع. تعتمد الخريطة على الإحداثيات المحفوظة وليست تتبعًا مباشرًا.</p><div class="form"><div class="field"><label>الدراجة</label><select id="heatBike"><option value="">كل الدراجات</option>'+bikes.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></div><div class="field"><label>من تاريخ</label><input id="heatFrom" type="date" value="'+monthStart+'"></div><div class="field"><label>إلى تاريخ</label><input id="heatTo" type="date" value="'+today+'"></div><div class="field"><label>يوم الأسبوع</label><select id="heatDay"><option value="">كل الأيام</option>'+weekdays.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join("")+'</select></div></div><div id="bikeHeatSummary"></div><div id="bikeHeatMap" style="height:390px;width:100%;border:1px solid #c99a32;border-radius:10px;margin:14px 0"></div><h3>جدول المرور حسب التاريخ واليوم والموقع</h3><div id="bikeHeatTable"></div></div>';
+  const paint=()=>{
+   const bike=$("#heatBike").value,from=$("#heatFrom").value,to=$("#heatTo").value,day=$("#heatDay").value;
+   const visits=records.filter(x=>!bike||String(x.payload?.bike||"").trim()===bike).filter(x=>{const d=dateOf(x);return !!d&&(!from||d>=from)&&(!to||d<=to)&&(day===""||String(new Date(d+"T12:00:00").getDay())===day);}).sort((a,b)=>dateOf(a).localeCompare(dateOf(b))||comparePatrolTimes(a.payload?.patrol_time,b.payload?.patrol_time));
+   const located=visits.filter(x=>validCoordinatePair(x.payload?.lat,x.payload?.lng));
+   const places=new Map(),grouped=new Map();
+   located.forEach(x=>{const p=x.payload||{},lat=Number(p.lat),lng=Number(p.lng),key=lat.toFixed(5)+","+lng.toFixed(5);if(!places.has(key))places.set(key,{lat,lng,count:0,sites:new Set(),bikes:new Set()});const g=places.get(key);g.count++;g.sites.add(String(p.site||p.branch||"موقع غير محدد"));g.bikes.add(String(p.bike||"غير محددة"));});
+   visits.forEach(x=>{const p=x.payload||{},d=dateOf(x),wd=weekdays[new Date(d+"T12:00:00").getDay()],b=String(p.bike||"غير محددة"),site=String(p.site||p.branch||p.location||"موقع غير محدد"),key=[d,wd,b,site].join("|");if(!grouped.has(key))grouped.set(key,{date:d,weekday:wd,bike:b,site,count:0});grouped.get(key).count++;});
+   $("#bikeHeatSummary").innerHTML='<div class="stats"><div class="stat"><strong>'+visits.length+'</strong><span>إجمالي المرور</span></div><div class="stat"><strong>'+located.length+'</strong><span>مرور بإحداثيات</span></div><div class="stat"><strong>'+places.size+'</strong><span>مواقع مختلفة</span></div><div class="stat"><strong>'+new Set(visits.map(dateOf)).size+'</strong><span>أيام بها مرور</span></div></div>';
+   const table=[...grouped.values()].sort((a,b)=>b.count-a.count||a.date.localeCompare(b.date));
+   $("#bikeHeatTable").innerHTML=table.length?'<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اليوم</th><th>الدراجة</th><th>الموقع</th><th>عدد مرات المرور</th></tr></thead><tbody>'+table.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.weekday)+'</td><td>'+esc(x.bike)+'</td><td>'+esc(x.site)+'</td><td><b>'+x.count+'</b></td></tr>').join("")+'</tbody></table></div>':'<div class="empty">لا توجد سجلات في الفترة المحددة.</div>';
+   const host=$("#bikeHeatMap");host.innerHTML=located.length?"":'<div class="empty">لا توجد نقاط بإحداثيات صحيحة في الفترة المحددة.</div>';if(!located.length)return;
+   const draw=()=>{const el=$("#bikeHeatMap");if(!el||!window.L)return;el.innerHTML="";const map=L.map(el,{scrollWheelZoom:false});L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);const bounds=[],max=Math.max(1,...[...places.values()].map(v=>v.count));places.forEach(g=>{const ratio=g.count/max,color=ratio>=.67?"#8b1732":ratio>=.34?"#d97706":"#eab308";L.circleMarker([g.lat,g.lng],{radius:Math.min(30,9+g.count*2),color,weight:2,fillColor:color,fillOpacity:.58}).addTo(map).bindPopup("<b>مرات المرور: "+g.count+"</b><br>"+[...g.sites].map(esc).join("، ")+"<br>الدراجات: "+[...g.bikes].map(esc).join("، "));bounds.push([g.lat,g.lng]);});map.fitBounds(L.latLngBounds(bounds).pad(.2),{maxZoom:16});setTimeout(()=>map.invalidateSize(),120);};
+   if(window.L){draw();return;}
+   if(!$("#deebLeafletCss")){const css=document.createElement("link");css.id="deebLeafletCss";css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(css);}
+   let js=$("#deebLeafletJs");if(!js){js=document.createElement("script");js.id="deebLeafletJs";js.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";document.head.appendChild(js);}
+   js.addEventListener("load",draw,{once:true});js.addEventListener("error",()=>{const el=$("#bikeHeatMap");if(el)el.innerHTML='<div class="notice">تعذر تحميل الخريطة. تحقق من الإنترنت.</div>';},{once:true});
+  };
+  ["heatBike","heatFrom","heatTo","heatDay"].forEach(id=>$("#"+id).onchange=paint);
+  $("#heatBackToMaps").onclick=()=>render("bikeMaps");paint();
+ })().catch(error=>{console.error("Bike heatmap failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل الخريطة الحرارية")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
 }
 function bikeMapReportsPage(){
  return (async()=>{
@@ -1428,6 +1470,7 @@ function render(p){
   else if(p==="bikePatrolDeleted")bikePatrolDeletedPage();
   else if(p==="bikeMaps")bikeMapsPage();
   else if(p==="bikeShiftAssignments")singleSectionPage("توزيع شفت مرور الدراجات","bike_shift_assignments");
+  else if(p==="bikeHeatmap")bikeHeatmapPage();
   else if(p==="bikeMapReports")bikeMapReportsPage();
   else if(p==="bikepatrol")bikePatrolPage();
   else if(p==="reports")reports().catch(error=>{console.error("DEEB reports load failed:",error);area.innerHTML=pageHead("تعذر تحميل التقارير والسجلات")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
