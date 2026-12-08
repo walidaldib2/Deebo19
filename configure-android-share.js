@@ -197,6 +197,34 @@ public class FileExportPlugin extends Plugin {
     saveFileInternal(call);
   }
 
+  private final java.util.Map<String,FileOutputStream> pendingExports = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String,File> pendingExportFiles = new java.util.concurrent.ConcurrentHashMap<>();
+  @PluginMethod public void beginFileSave(PluginCall call) {
+    long expected=call.getLong("totalBytes",0L);
+    if(expected<0||expected>150L*1024L*1024L){call.reject("حجم النسخة يتجاوز الحد الآمن 150 ميجابايت.");return;}
+    File temp=null;
+    try{temp=File.createTempFile("deeb-export-",".part",getContext().getCacheDir());String id=java.util.UUID.randomUUID().toString();pendingExports.put(id,new FileOutputStream(temp));pendingExportFiles.put(id,temp);JSObject result=new JSObject();result.put("sessionId",id);call.resolve(result);}
+    catch(Exception e){if(temp!=null)temp.delete();call.reject("تعذر تجهيز ملف النسخة: "+e.getMessage(),e);}
+  }
+  @PluginMethod public void appendFileSave(PluginCall call) {
+    String id=call.getString("sessionId","");int index=call.getInt("index",-1);FileOutputStream out=pendingExports.get(id);
+    if(out==null||index<0){call.reject("جلسة حفظ الملف غير صالحة.");return;}
+    try{byte[] bytes=Base64.decode(call.getString("base64",""),Base64.DEFAULT);out.write(bytes);out.flush();JSObject result=new JSObject();result.put("written",true);result.put("index",index);call.resolve(result);}
+    catch(Exception e){call.reject("تعذر حفظ جزء من الملف: "+e.getMessage(),e);}
+  }
+  @PluginMethod public void finishFileSave(PluginCall call) {
+    String id=call.getString("sessionId","");String name=call.getString("name","DEEB-export.json").replace("/","_").replace(String.valueOf((char)92),"_");String mime=call.getString("mimeType","application/json");
+    FileOutputStream out=pendingExports.remove(id);File temp=pendingExportFiles.remove(id);if(out==null||temp==null){call.reject("جلسة حفظ الملف غير موجودة.");return;}
+    Uri insertedUri=null;File legacyFile=null;
+    try{out.close();
+      if(Build.VERSION.SDK_INT>=29){ContentValues values=new ContentValues();values.put(MediaStore.Downloads.DISPLAY_NAME,name);values.put(MediaStore.Downloads.MIME_TYPE,mime);values.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/DEEB");insertedUri=getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);if(insertedUri==null)throw new Exception("تعذر إنشاء الملف داخل التنزيلات.");try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream target=getContext().getContentResolver().openOutputStream(insertedUri)){if(target==null)throw new Exception("تعذر فتح ملف التنزيلات.");byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)target.write(buf,0,n);target.flush();}}
+      else{File dir=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"DEEB");if(!dir.exists()&&!dir.mkdirs())throw new Exception("تعذر إنشاء مجلد التنزيلات/DEEB.");legacyFile=new File(dir,name);try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream target=new FileOutputStream(legacyFile)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)target.write(buf,0,n);target.flush();}}
+      JSObject result=new JSObject();result.put("saved",true);result.put("name",name);result.put("path","التنزيلات/DEEB");call.resolve(result);
+    }catch(Exception e){if(insertedUri!=null)getContext().getContentResolver().delete(insertedUri,null,null);if(legacyFile!=null)legacyFile.delete();call.reject("تعذر إتمام حفظ النسخة: "+e.getMessage(),e);}finally{temp.delete();}
+  }
+  @PluginMethod public void cancelFileSave(PluginCall call) {
+    String id=call.getString("sessionId","");FileOutputStream out=pendingExports.remove(id);File temp=pendingExportFiles.remove(id);try{if(out!=null)out.close();}catch(Exception ignored){}if(temp!=null)temp.delete();JSObject result=new JSObject();result.put("cancelled",true);call.resolve(result);
+  }
   private void saveFileInternal(PluginCall call) {
     String name=call.getString("name","DEEB-export.txt");
     if(name==null||name.trim().isEmpty()) name="DEEB-export.txt";
