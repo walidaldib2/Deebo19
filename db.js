@@ -360,7 +360,11 @@ window.DebooDB = (() => {
   async function backup() {
     const [records,audit_logs,approved_reports,report_archives,handover_versions,rawAttachments]=await Promise.all([
       getAll("records"),getAll("audit_logs"),getAll("approved_reports"),getAll("report_archives"),getAll("handover_versions"),getAll("attachments")]);
-    const attachments=await Promise.all(rawAttachments.map(async a=>({...a,blob:undefined,data_url:await blobToDataURL(a.blob)})));
+    // Convert attachments one at a time to avoid holding multiple large Base64 strings at once.
+    const attachments=[];
+    for(const attachment of rawAttachments){
+      attachments.push({...attachment,blob:undefined,data_url:await blobToDataURL(attachment.blob)});
+    }
     return {app:"DEEB",format:2,mode:"local",created_at:now(),records,audit_logs,approved_reports,report_archives,handover_versions,attachments};
   }
   async function restore(obj) {
@@ -430,6 +434,17 @@ window.DebooDB = (() => {
     const a=document.createElement("a"),url=URL.createObjectURL(blob);
     try{a.href=url;a.download=name;document.body.appendChild(a);a.click();return {saved:false,initiated:true,name};}
     finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+  }
+  async function downloadText(text,name) {
+    if(typeof text!=="string")throw new Error("محتوى ملف JSON غير صالح.");
+    const native=window.DEEBNativePlugins?.FileExport;
+    if(native?.saveTextFile){
+      const result=await native.saveTextFile({name,mimeType:"application/json;charset=utf-8",text});
+      if(result?.saved!==true)throw new Error("لم يؤكد أندرويد حفظ ملف JSON في التنزيلات/DEEB.");
+      return {...result,saved:true,name,path:result.path||"التنزيلات/DEEB"};
+    }
+    if(window.Capacitor?.isNativePlatform?.())throw new Error("خدمة حفظ ملفات JSON غير متاحة في نسخة أندرويد؛ لم يتم حفظ الملف.");
+    return downloadBlob(new Blob([text],{type:"application/json;charset=utf-8"}),name);
   }
   // Local-first sync primitives. They are inert unless a team context is explicitly configured.
   async function readSyncState(key) { return get("sync_state",key); }
@@ -812,5 +827,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,downloadText,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
