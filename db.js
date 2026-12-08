@@ -490,9 +490,23 @@ window.DebooDB = (() => {
       if(!x.record_id||typeof x.name!=="string") throw new Error("بيانات مرفق ناقصة؛ لم يتم تغيير بياناتك.");
       const item={...x,blob};delete item.data_url;return item;
     });
-    const current=await backup();
-    if(current.records.length||current.attachments.length){const safety=await downloadBlob(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}),"DEEB-before-restore.json");if(safety?.saved!==true)throw new Error("تم إيقاف الاستعادة لحماية بياناتك؛ لم يتم التأكد من حفظ نسخة الأمان خارج التطبيق. احفظ نسخة JSON يدويًا من جهاز يدعم الحفظ المؤكد ثم أعد المحاولة.");}
     const d=await openDB();
+    const storesToProtect=["records","audit_logs","approved_reports","report_archives","handover_versions","attachments"];
+    const hasExistingData=await new Promise((resolve,reject)=>{
+      const tx=d.transaction(storesToProtect,"readonly");
+      const counts=storesToProtect.map(name=>tx.objectStore(name).count());
+      tx.oncomplete=()=>resolve(counts.some(request=>request.result>0));
+      tx.onerror=()=>reject(tx.error||new Error("تعذر فحص البيانات الحالية قبل الاستعادة."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء فحص البيانات الحالية قبل الاستعادة."));
+    });
+    if(hasExistingData){
+      // Stream the safety copy directly from IndexedDB. Never materialize all
+      // attachment bytes into one in-memory JSON string before replacing data.
+      let safety;
+      try{safety=await exportBackupToFile("DEEB-before-restore.json");}
+      catch(error){throw new Error("تم إيقاف الاستعادة لحماية بياناتك؛ تعذر حفظ نسخة الأمان التدريجية خارج التطبيق: "+error.message);}
+      if(safety?.saved!==true)throw new Error("تم إيقاف الاستعادة لحماية بياناتك؛ لم يتم التأكد من حفظ نسخة الأمان خارج التطبيق.");
+    }
     await new Promise((resolve,reject)=>{
       const names=["records","audit_logs","approved_reports"];
       if(Object.prototype.hasOwnProperty.call(obj,"report_archives"))names.push("report_archives");
