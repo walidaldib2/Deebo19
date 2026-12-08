@@ -364,10 +364,12 @@ window.DebooDB = (() => {
     const chunkBytes=192*1024, maxBytes=150*1024*1024;
     const started=await native.beginFileSave({name,mimeType:"application/json",totalBytes:0});
     if(!started?.sessionId)throw new Error("تعذر بدء حفظ النسخة الاحتياطية.");
-    let index=0,written=0,buffer="";
-    const appendBytes=async bytes=>{
-      for(let offset=0;offset<bytes.length;offset+=chunkBytes){
-        const part=bytes.subarray(offset,Math.min(bytes.length,offset+chunkBytes));
+    let index=0,written=0,buffer="",base64Carry=new Uint8Array(0);
+    const appendBytes=async(bytes,final=false)=>{
+      const combined=base64Carry.length?(()=>{const joined=new Uint8Array(base64Carry.length+bytes.length);joined.set(base64Carry);joined.set(bytes,base64Carry.length);return joined;})():bytes;
+      const sendLength=final?combined.length:combined.length-(combined.length%3);
+      for(let offset=0;offset<sendLength;offset+=chunkBytes){
+        const part=combined.subarray(offset,Math.min(sendLength,offset+chunkBytes));
         let binary="";
         for(let p=0;p<part.length;p+=0x6000)binary+=String.fromCharCode(...part.subarray(p,Math.min(part.length,p+0x6000)));
         const base64=btoa(binary);
@@ -377,6 +379,7 @@ window.DebooDB = (() => {
         const result=await native.appendFileSave({sessionId:started.sessionId,index:index++,base64});
         if(result?.written!==true)throw new Error("فشل حفظ جزء من النسخة الاحتياطية.");
       }
+      base64Carry=combined.slice(sendLength);
     };
     const flushText=async force=>{
       while(buffer.length&&(force||buffer.length>=chunkBytes)){
@@ -424,6 +427,7 @@ window.DebooDB = (() => {
       }
       await write("]}");
       await flushText(true);
+      await appendBytes(new Uint8Array(0),true);
       const result=await native.finishFileSave({sessionId:started.sessionId,name,mimeType:"application/json"});
       if(result?.saved!==true)throw new Error("لم يؤكد أندرويد اكتمال حفظ ملف النسخة.");
       return {...result,saved:true,name,path:result.path||"التنزيلات/DEEB",bytes:written,records:records.length,attachments:attachments.length};
