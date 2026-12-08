@@ -135,7 +135,7 @@ jobs:
           values = {name: os.environ.get(name, "") for name in names}
           if not any(values.values()):
               print("No upload keystore configured; signed APK/AAB packaging will be skipped.")
-              Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=false\\n", encoding="utf-8")
+              Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=false\n", encoding="utf-8")
               raise SystemExit(0)
           missing = [name for name, value in values.items() if not value]
           if missing:
@@ -167,7 +167,7 @@ jobs:
               key_path.unlink(missing_ok=True)
               raise SystemExit("Could not attach upload signing to the release build type.")
           gradle.write_text(source, encoding="utf-8")
-          Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=true\\n", encoding="utf-8")
+          Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=true\n", encoding="utf-8")
           print("Stable app signing configured. Keystore remains outside Git and will be removed after packaging.")
           PY
 
