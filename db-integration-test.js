@@ -334,6 +334,29 @@ async function main() {
   assert.ok((await db.approvedReports()).some(x => x.id === approved.id));
   assert.equal((await db.handoverHistory(handover.id)).length, 1);
 
+  // The native streaming export must produce parseable JSON, including attachment data URLs.
+  const streamedChunks = [];
+  let expectedChunkIndex = 0;
+  global.DEEBNativePlugins = { FileExport: {
+    beginFileSave: async () => ({ sessionId: "stream-export-test" }),
+    appendFileSave: async ({ sessionId, index, base64 }) => {
+      assert.equal(sessionId, "stream-export-test");
+      assert.equal(index, expectedChunkIndex++, "Streaming export chunks must be written in order.");
+      streamedChunks.push(Buffer.from(base64, "base64"));
+      return { written: true };
+    },
+    finishFileSave: async () => ({ saved: true, path: "test" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
+  const streamedResult = await db.exportBackupToFile("streamed-backup-test.json");
+  assert.equal(streamedResult.saved, true, "Streaming backup must report confirmed save only after native completion.");
+  const streamedJson = JSON.parse(Buffer.concat(streamedChunks).toString("utf8"));
+  assert.equal(streamedJson.app, "DEEB");
+  assert.ok(streamedJson.records.some(row => row.id === incident.id), "Streaming export must include operational records.");
+  assert.ok(streamedJson.attachments.some(item =>
+    item.id === incidentAttachment.id && /^data:[^;]+;base64,/.test(item.data_url || "")
+  ), "Streaming export must serialize attachment data_url as valid JSON.");
+
   // A malformed backup must be rejected before any current records are cleared.
   const beforeInvalidRestore = (await db.all()).length;
   await assert.rejects(
