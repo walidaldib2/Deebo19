@@ -357,6 +357,10 @@ async function main() {
     item.id === incidentAttachment.id && /^data:[^;]+;base64,/.test(item.data_url || "")
   ), "Streaming export must serialize attachment data_url as valid JSON.");
 
+  // Restore creates its own safety backup; give it the simple confirmation adapter
+  // rather than reusing the streaming test session and its chunk counter.
+  global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true, path: "test-safety-backup" }) } };
+
   // A malformed backup must be rejected before any current records are cleared.
   const beforeInvalidRestore = (await db.all()).length;
   await assert.rejects(
