@@ -426,7 +426,7 @@ window.DebooDB = (() => {
       await eachStore("attachments",async item=>{
         const {blob,...meta}=item;
         const type=blob?.type||item.type||"application/octet-stream";
-        const prefix=JSON.stringify({...meta,data_url:""}).slice(0,-2)+'"';
+        const prefix=JSON.stringify({...meta,data_url:""}).slice(0,-2);
         await write(prefix+"data:"+type+";base64,");
         if(blob instanceof Blob){
           // Read the attachment in bounded slices. Never allocate an ArrayBuffer
