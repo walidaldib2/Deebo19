@@ -90,6 +90,7 @@ async function main() {
 
   // Streaming export must preserve every store and attachment bytes without building a full JSON Blob in memory.
   await db.saveAttachment("legacy-before-sync-upgrade", new Blob(["مرفق تجريبي"], { type: "text/plain" }));
+  const longUnicodeRecord = await db.save("memos", { note: "س".repeat(200000) });
   const exportChunks = [];
   global.DEEBNativePlugins.FileExport = {
     beginFileSave: async args => { assert.equal(args.totalBytes, 0, "Streaming export starts without requiring the full file size"); return { sessionId: "stream-test" }; },
@@ -98,6 +99,7 @@ async function main() {
       const parsed = JSON.parse(Buffer.concat(exportChunks).toString("utf8"));
       assert.equal(parsed.app, "DEEB");
       assert.equal(parsed.records.some(x => x.id === "legacy-before-sync-upgrade"), true);
+      assert.equal(parsed.records.find(x => x.id === longUnicodeRecord.id).payload.note, "س".repeat(200000), "UTF-8 text must remain intact across chunk boundaries");
       assert.equal(parsed.report_archives.length, 1);
       assert.equal(parsed.attachments.length, 1);
       assert.equal(Buffer.from(parsed.attachments[0].data_url.split(",")[1], "base64").toString("utf8"), "مرفق تجريبي");
