@@ -59,6 +59,7 @@ jobs:
 
       - name: Run project checks
         run: |
+          npm audit --audit-level=high
           npm test
           node --check app.js
           node --check db.js
