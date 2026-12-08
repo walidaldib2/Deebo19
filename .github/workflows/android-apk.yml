@@ -14,6 +14,7 @@ on:
       - feature/deeb-premium-gold-ui-2026-11-24
       - feature/deebo-team-sync-f378-2026-11-25
       - restore-0746-map-only-2026-11-27
+      - restart/new-independent-app
 
 concurrency:
   group: deeb-android-apk-${{ github.event_name }}-${{ github.ref }}
@@ -119,7 +120,8 @@ jobs:
           print(f"Verified target API 36+; versionCode={os.environ['APP_VERSION']}, versionName={package['version']}")
           PY
 
-      - name: Configure Play upload signing when keystore secrets are available
+      - name: Configure stable app signing when keystore secrets are available
+        id: signing
         env:
           DEEB_UPLOAD_KEYSTORE_BASE64: ${{ secrets.DEEB_UPLOAD_KEYSTORE_BASE64 }}
           DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
@@ -132,7 +134,8 @@ jobs:
           names = ["DEEB_UPLOAD_KEYSTORE_BASE64", "DEEB_UPLOAD_STORE_PASSWORD", "DEEB_UPLOAD_KEY_ALIAS", "DEEB_UPLOAD_KEY_PASSWORD"]
           values = {name: os.environ.get(name, "") for name in names}
           if not any(values.values()):
-              print("No upload keystore configured; the AAB will be built unsigned for validation only.")
+              print("No upload keystore configured; signed APK/AAB packaging will be skipped.")
+              Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=false\\n", encoding="utf-8")
               raise SystemExit(0)
           missing = [name for name, value in values.items() if not value]
           if missing:
@@ -164,7 +167,8 @@ jobs:
               key_path.unlink(missing_ok=True)
               raise SystemExit("Could not attach upload signing to the release build type.")
           gradle.write_text(source, encoding="utf-8")
-          print("Play upload signing configured. Keystore remains outside Git and will be removed after packaging.")
+          Path(os.environ["GITHUB_OUTPUT"]).write_text("configured=true\\n", encoding="utf-8")
+          print("Stable app signing configured. Keystore remains outside Git and will be removed after packaging.")
           PY
 
       - name: Configure Maven Central mirrors
@@ -206,6 +210,32 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Build APK signed with the stable app key
+        if: steps.signing.outputs.configured == 'true'
+        timeout-minutes: 20
+        working-directory: android
+        env:
+          DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
+          DEEB_UPLOAD_KEY_ALIAS: ${{ secrets.DEEB_UPLOAD_KEY_ALIAS }}
+          DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon --no-configuration-cache --max-workers=2 --console=plain --stacktrace
+
+      - name: Verify stable APK signature
+        if: steps.signing.outputs.configured == 'true'
+        run: |
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          apksigner verify --verbose --print-certs "$apk"
+
+      - name: Upload update-compatible signed APK
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEEB19-Restart-Signed-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Build Play Store Android App Bundle
         timeout-minutes: 20
