@@ -26,7 +26,7 @@ on:
       - fix/peak-hours-a4-layout
 
 concurrency:
-  group: deeb-android-apk-${{ github.event_name }}-${{ github.ref }}
+  group: deeb-android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
