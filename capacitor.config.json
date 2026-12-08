@@ -1,6 +1,6 @@
 {
-  "appId": "com.deebo19.fieldops",
-  "appName": "DEEB19",
+  "appId": "com.deebo19.restart",
+  "appName": "DEEB19 جديد",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
