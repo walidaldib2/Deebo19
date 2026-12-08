@@ -14,7 +14,8 @@ try {
   for (const build of ["3456", "3457"]) {
     const result = spawnSync(process.execPath, ["set-service-worker-version.js", build], {
       cwd: root,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: { ...process.env, BUILD_NUMBER: build }
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const source = fs.readFileSync(path.join(root, "sw.js"), "utf8");
