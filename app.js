@@ -1728,6 +1728,12 @@ async function bikeAnalyticsPage(){
  const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
  const records=[...active,...archived].filter(r=>!r.is_deleted);
  const registry=orderedBikes(records.filter(r=>r.entity_type==="bikes"&&!r.is_archived));
+ const isValidPatrolDate=value=>{
+  const date=String(value||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const [y,m,d]=date.split("-").map(Number),check=new Date(y,m-1,d);
+  return check.getFullYear()===y&&check.getMonth()===m-1&&check.getDate()===d;
+ };
  const uniqueRecords=new Map();
  records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time).forEach(r=>{
   const key=String(r.id||"").trim();
@@ -1749,12 +1755,6 @@ async function bikeAnalyticsPage(){
   const pm=/(م|مساء|pm)/i.test(raw),am=/(ص|صباح|am)/i.test(raw);
   if(pm&&hour<12)hour+=12;if(am&&hour===12)hour=0;
   return {hour,minute,total:hour*60+minute};
- };
- const isValidPatrolDate=value=>{
-  const date=String(value||"").slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
-  const [y,m,d]=date.split("-").map(Number),check=new Date(y,m-1,d);
-  return check.getFullYear()===y&&check.getMonth()===m-1&&check.getDate()===d;
  };
  const dateTimeOf=row=>{
   const date=String(row.payload?.patrol_date||"").slice(0,10),t=timeParts(row.payload?.patrol_time);
