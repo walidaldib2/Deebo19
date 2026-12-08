@@ -418,9 +418,24 @@ window.DebooDB = (() => {
   async function downloadBlob(blob,name) {
     if(!(blob instanceof Blob))throw new Error("محتوى الملف غير صالح.");
     const native=window.DEEBNativePlugins?.FileExport;
+    if(native?.beginFileSave&&native?.appendFileSave&&native?.finishFileSave){
+      const bytes=new Uint8Array(await blob.arrayBuffer()),chunkSize=192*1024,total=Math.ceil(bytes.length/chunkSize);
+      const started=await native.beginFileSave({name,mimeType:blob.type||"application/octet-stream",totalBytes:bytes.length});
+      if(!started?.sessionId)throw new Error("تعذر بدء حفظ ملف النسخة الاحتياطية.");
+      try{
+        for(let index=0;index<total;index++){
+          const part=bytes.subarray(index*chunkSize,Math.min(bytes.length,(index+1)*chunkSize));let binary="";
+          for(let offset=0;offset<part.length;offset+=0x8000)binary+=String.fromCharCode(...part.subarray(offset,Math.min(part.length,offset+0x8000)));
+          const piece=await native.appendFileSave({sessionId:started.sessionId,index,base64:btoa(binary)});
+          if(piece?.written!==true)throw new Error("فشل حفظ جزء "+(index+1)+" من "+total+".");
+        }
+        const result=await native.finishFileSave({sessionId:started.sessionId,name,mimeType:blob.type||"application/octet-stream"});
+        if(result?.saved!==true)throw new Error("لم يؤكد أندرويد اكتمال حفظ الملف.");
+        return {...result,saved:true,name,path:result.path||"التنزيلات/DEEB"};
+      }catch(error){try{await native.cancelFileSave?.({sessionId:started.sessionId});}catch(_){}throw error;}
+    }
     if(native?.saveFile){
-      const bytes=new Uint8Array(await blob.arrayBuffer());
-      let binary="";
+      const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";
       for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
       const result=await native.saveFile({name,mimeType:blob.type||"application/octet-stream",base64:btoa(binary)});
       if(result?.saved!==true)throw new Error("لم يؤكد أندرويد حفظ الملف في التنزيلات/DEEB.");
