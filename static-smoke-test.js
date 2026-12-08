@@ -788,11 +788,11 @@ for(const testCase of rangeFilterCases){
   if(JSON.stringify(actual)!==JSON.stringify(testCase.expected)) throw new Error('Selected hour filter boundary failed: '+JSON.stringify(testCase));
 }
 if(customHoursSource.includes('shiftHours.length=Math.min') ||
-   !customHoursSource.includes('rows=shiftHours.map(h=>[String(h).padStart(2,"0")') ||
-   !customHoursSource.includes('const printedHeatValues=dayIndexes.flatMap(day=>shiftHours.map(h=>selectedHeat[day][h]))') ||
-   !customHoursSource.includes('summary=[["الساعات المطبوعة",shiftHours.length]') ||
-   customHoursSource.indexOf('const dayIndexes=')>customHoursSource.indexOf('rows=shiftHours.map')) {
-  throw new Error('Heatmap rows, totals, and color intensity must be calculated from the complete selected hour range after dayIndexes is initialized.');
+   !customHoursSource.includes('const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0))') ||
+   !customHoursSource.includes('const hourTotals=shiftHours.map(h=>({hour:h,count:dateIndexesInPeriod.reduce((sum,index)=>sum+selectedHeat[index][h],0)}))') ||
+   !customHoursSource.includes('const maxSelectedHeat=Math.max(1,...selectedHeat.flatMap(day=>shiftHours.map(h=>day[h])))') ||
+   !customHoursSource.includes('shiftHours.map(h=>{const count=selectedHeat[index][h]')) {
+  throw new Error('Heatmap daily totals, hourly totals, and intensity must use every selected date and hour.');
 }
 const imageHandlerStart=app.indexOf('$("#imageBikeCustomReport").onclick=');
 const imageHandlerEnd=app.indexOf('$("#archiveBikeCustomReport").onclick=',imageHandlerStart);
