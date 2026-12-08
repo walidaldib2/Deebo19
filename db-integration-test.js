@@ -326,6 +326,15 @@ async function main() {
   const confirmedSave = await db.downloadBlob(new Blob(["confirmed"]), "confirmed.json");
   assert.equal(confirmedSave.saved, true, "Native exports must return confirmed saved status");
   assert.equal(confirmedSave.path, "التنزيلات/DEEB");
+  let savedJsonText = null;
+  global.DEEBNativePlugins.FileExport.saveTextFile = async args => {
+    savedJsonText = args;
+    return { saved: true, path: "التنزيلات/DEEB" };
+  };
+  const directJsonSave = await db.downloadText('{"app":"DEEB","records":[]}', "DEEB-backup.json");
+  assert.equal(directJsonSave.saved, true, "Native JSON text export must confirm the completed save");
+  assert.equal(savedJsonText.text, '{"app":"DEEB","records":[]}', "JSON export must send UTF-8 text directly without Base64 conversion");
+  assert.equal(savedJsonText.mimeType, "application/json;charset=utf-8");
   await db.restore(fullBackup);
   assert.ok((await db.reportArchives()).some(x => x.id === roundTripReport.id), "Report archives must survive backup restore");
   assert.ok((await db.getRecord(incident.id))?.payload?.description === "اختبار مرفق بلاغ");
