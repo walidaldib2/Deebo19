@@ -234,6 +234,63 @@ public class FileExportPlugin extends Plugin {
       call.reject("تعذر حفظ الملف: "+e.getMessage(),e);
     }
   }
+  @PluginMethod public void saveTextFile(PluginCall call) {
+    if (Build.VERSION.SDK_INT < 29 &&
+        getContext().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      requestPermissionForAlias("legacyStorage", call, "legacyTextStoragePermissionCallback");
+      return;
+    }
+    saveTextFileInternal(call);
+  }
+
+  @com.getcapacitor.annotation.PermissionCallback
+  private void legacyTextStoragePermissionCallback(PluginCall call) {
+    if (Build.VERSION.SDK_INT < 29 &&
+        getContext().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      call.reject("إذن التخزين مطلوب لحفظ ملف JSON على إصدارات أندرويد القديمة.");
+      return;
+    }
+    saveTextFileInternal(call);
+  }
+
+  private void saveTextFileInternal(PluginCall call) {
+    String name=call.getString("name","DEEB-backup.json");
+    if(name==null||name.trim().isEmpty()) name="DEEB-backup.json";
+    name=name.replace("/","_").replace(String.valueOf((char)92),"_");
+    String mime=call.getString("mimeType","application/json;charset=utf-8");
+    String content=call.getString("text","");
+    Uri insertedUri=null;
+    File legacyFile=null;
+    try {
+      byte[] bytes=content.getBytes(StandardCharsets.UTF_8);
+      if (Build.VERSION.SDK_INT >= 29) {
+        ContentValues values=new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME,name);
+        values.put(MediaStore.Downloads.MIME_TYPE,mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/DEEB");
+        insertedUri=getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+        if(insertedUri==null) throw new Exception("تعذر إنشاء الملف في التنزيلات");
+        try(OutputStream out=getContext().getContentResolver().openOutputStream(insertedUri)){
+          if(out==null) throw new Exception("تعذر فتح الملف للحفظ");
+          out.write(bytes); out.flush();
+        }
+      } else {
+        File downloads=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File directory=new File(downloads,"DEEB");
+        if(!directory.exists()&&!directory.mkdirs()) throw new Exception("تعذر إنشاء مجلد DEEB داخل التنزيلات");
+        legacyFile=new File(directory,name);
+        try(FileOutputStream out=new FileOutputStream(legacyFile)){out.write(bytes);out.flush();}
+      }
+      JSObject result=new JSObject(); result.put("saved",true); result.put("name",name);
+      result.put("path",Build.VERSION.SDK_INT>=29?"التنزيلات/DEEB":legacyFile.getAbsolutePath());
+      call.resolve(result);
+    } catch(Exception e) {
+      if(insertedUri!=null){try{getContext().getContentResolver().delete(insertedUri,null,null);}catch(Exception ignored){}}
+      if(legacyFile!=null&&legacyFile.exists())legacyFile.delete();
+      call.reject("تعذر حفظ ملف JSON: "+e.getMessage(),e);
+    }
+  }
+
   @PluginMethod public void saveHtmlAsImages(PluginCall call) {
     final String html=call.getString("html","");
     final String requestedName=call.getString("name","DEEB-report");
