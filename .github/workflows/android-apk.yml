@@ -188,8 +188,12 @@ jobs:
           if count != 1:
               key_path.unlink(missing_ok=True)
               raise SystemExit("Could not attach upload signing to the release build type.")
+          source, count = re.subn(r"(\n\s*debug\s*\{)", r"\1\n            signingConfig signingConfigs.release", source, count=1)
+          if count != 1:
+              key_path.unlink(missing_ok=True)
+              raise SystemExit("Could not attach the permanent signing key to the debug APK build type.")
           gradle.write_text(source, encoding="utf-8")
-          print("Play upload signing configured. Keystore remains outside Git and will be removed after packaging.")
+          print("Permanent DEEB signing configured for both debug APK and release AAB. Keystore remains outside Git and will be removed after packaging.")
           PY
 
       - name: Configure Maven Central mirrors
