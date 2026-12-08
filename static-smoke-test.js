@@ -754,7 +754,7 @@ if ((hourSelectorMarkup.match(/Array\.from\(\{length:25\}/g)||[]).length!==2 ||
   throw new Error('Both user-controlled hour selectors must offer every choice from 00:00 through 24:00.');
 }
 const shiftHoursStart=customHoursSource.indexOf('const shiftHours=[];');
-const shiftHoursEnd=customHoursSource.indexOf('const dayIndexes=',shiftHoursStart);
+const shiftHoursEnd=customHoursSource.indexOf('const dateIndexesInPeriod=',shiftHoursStart);
 if(shiftHoursStart<0||shiftHoursEnd<=shiftHoursStart) throw new Error('Requested heatmap hour selection logic is missing.');
 const shiftHoursLogic='const startHour=fromHour===24?0:fromHour,endHour=toHour===24?0:toHour;'+customHoursSource.slice(shiftHoursStart,shiftHoursEnd)+'return shiftHours;';
 const requestedHourCases=[
