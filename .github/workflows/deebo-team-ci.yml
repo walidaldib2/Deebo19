@@ -28,6 +28,8 @@ jobs:
           npm ls pdfjs-dist tar --all || true
           npm explain tar || true
           npm audit fix --dry-run || true
+      - name: Enforce dependency security audit
+        run: npm audit --audit-level=high
       - run: npm test
 
   android-debug:
