@@ -1,0 +1,52 @@
+name: Check historical Android debug signing key
+
+on:
+  push:
+    branches:
+      - fatima/reorganization-phase1
+    paths:
+      - .github/workflows/check-debug-signing-key.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Locate and verify the existing runner debug keystore
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="69:C9:76:46:C8:AE:9C:0D:75:25:46:EF:BE:01:76:69:02:F5:48:3D:23:52:25:D6:F4:67:8B:9A:3C:6B:B4:F9"
+          found=""
+          for base in "$HOME/.android" "$HOME/.config/.android" "/usr/local/share/android-sdk/.android"; do
+            if [ -f "$base/debug.keystore" ]; then found="$base/debug.keystore"; break; fi
+          done
+          if [ -z "$found" ]; then
+            found="$(find "$HOME" -type f -name debug.keystore -print -quit 2>/dev/null || true)"
+          fi
+          if [ -z "$found" ]; then
+            echo "RESULT=NO_EXISTING_KEYSTORE"
+            exit 0
+          fi
+          echo "Found candidate at $found"
+          actual="$(keytool -list -v -keystore "$found" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}')"
+          echo "Certificate fingerprint: $actual"
+          if [ "$actual" = "$expected" ]; then
+            mkdir -p "$RUNNER_TEMP/key-recovery"
+            cp "$found" "$RUNNER_TEMP/key-recovery/debug.keystore"
+            echo "MATCH=true" >> "$GITHUB_OUTPUT"
+            echo "RESULT=MATCHING_KEYSTORE_FOUND"
+          else
+            echo "RESULT=KEYSTORE_FOUND_BUT_FINGERPRINT_MISMATCH"
+          fi
+      - name: Upload matching key for owner-only recovery
+        if: steps.inspect.outputs.MATCH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: matching-android-debug-keystore
+          path: ${{ runner.temp }}/key-recovery/debug.keystore
+          retention-days: 1
