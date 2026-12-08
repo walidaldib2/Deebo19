@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const buildNumber = String(process.argv[2] || process.env.GITHUB_RUN_NUMBER || "").trim();
-if (!/^\\d+$/.test(buildNumber)) {
+if (!/^\d+$/.test(buildNumber)) {
   throw new Error("A numeric GitHub Actions run number is required to version the service-worker cache.");
 }
 
