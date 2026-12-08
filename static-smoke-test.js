@@ -292,6 +292,7 @@ if (!bikeReportDateTemplate.includes('class="bike-meta-date"') || !bikeReportDat
 const scannerBridgeSource = fs.readFileSync(path.join(root,'native-plugins-entry.js'),'utf8');
 const androidAssetsSource = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8');
 const serviceWorkerSource = fs.readFileSync(path.join(root,'sw.js'),'utf8');
+if (!app.includes('register("./sw.js",{updateViaCache:"none"})') || !app.includes("await registration.update()") || !app.includes('addEventListener("controllerchange"')) throw new Error("Android/PWA must check for service-worker updates and reload only after a controller change");
 const androidWorkflowSource = fs.readFileSync(path.join(root,'.github/workflows/android-apk.yml'),'utf8');
 if (scannerBridgeSource.includes('DocumentScanner') || androidAssetsSource.includes('"scanner.js"') || serviceWorkerSource.includes('./scanner.js') || androidWorkflowSource.includes('scanner.js') || androidSetup.includes('const documentScannerPlugin =') || androidSetup.includes('@CapacitorPlugin(name = "DocumentScanner")') || androidSetup.includes('implementation "com.google.android.gms:play-services-mlkit-document-scanner')) throw new Error('Document scanning must be fully excluded from the app bundle, Android plugins, dependencies, and service-worker cache');
 if (androidSetup.includes('saveScannedPdf') || androidSetup.includes('scannedPdfStoragePermissionCallback')) throw new Error('Unused scanner PDF export code must not remain in the native file plugin');
