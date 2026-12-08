@@ -294,8 +294,13 @@ async function main() {
   assert.ok(fullBackup.attachments.some(x => x.id === incidentAttachment.id && x.data_url.startsWith("data:text/plain;base64,")));
   // A failed native file-save confirmation must block restore before any current data is replaced.
   const recordsBeforeUnsafeRestore = await db.all();
-  global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: false });
-  await assert.rejects(() => db.restore(fullBackup), /لم يؤكد أندرويد حفظ الملف/);
+  global.DEEBNativePlugins = { FileExport: {
+    beginFileSave: async () => ({ sessionId: "safety-failure" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: false }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
+  await assert.rejects(() => db.restore(fullBackup), /لم يؤكد أندرويد اكتمال حفظ النسخة/);
   assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
     "Restore must leave current records untouched when the safety backup is not confirmed");
   await assert.rejects(
@@ -315,14 +320,20 @@ async function main() {
   const browserSave = await db.downloadBlob(new Blob(["browser"]), "browser.json");
   assert.equal(browserSave.saved, false, "Browser download initiation must not be reported as a confirmed save");
   assert.equal(browserSave.initiated, true);
-  await assert.rejects(() => db.restore(fullBackup), /لم يتم التأكد من حفظ نسخة الأمان/,
+  await assert.rejects(() => db.restore(fullBackup), /التصدير التدريجي يحتاج خدمة حفظ الملفات الأصلية/,
     "Browser restore must stop when the required external safety copy cannot be confirmed");
   assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
     "Browser fallback restore must preserve existing data when the safety copy is unconfirmed");
   global.document = originalDocument;
   URL.createObjectURL = originalCreateObjectURL;
   URL.revokeObjectURL = originalRevokeObjectURL;
-  global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true, path: "التنزيلات/DEEB" }) } };
+  global.DEEBNativePlugins = { FileExport: {
+    saveFile: async () => ({ saved: true, path: "التنزيلات/DEEB" }),
+    beginFileSave: async () => ({ sessionId: "safety-success" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: true, path: "التنزيلات/DEEB" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
   const confirmedSave = await db.downloadBlob(new Blob(["confirmed"]), "confirmed.json");
   assert.equal(confirmedSave.saved, true, "Native exports must return confirmed saved status");
   assert.equal(confirmedSave.path, "التنزيلات/DEEB");
@@ -359,7 +370,13 @@ async function main() {
 
   // Restore creates its own safety backup; give it the simple confirmation adapter
   // rather than reusing the streaming test session and its chunk counter.
-  global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true, path: "test-safety-backup" }) } };
+  global.DEEBNativePlugins = { FileExport: {
+    saveFile: async () => ({ saved: true, path: "test-safety-backup" }),
+    beginFileSave: async () => ({ sessionId: "post-stream-safety" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: true, path: "test-safety-backup" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
 
   // A malformed backup must be rejected before any current records are cleared.
   const beforeInvalidRestore = (await db.all()).length;
