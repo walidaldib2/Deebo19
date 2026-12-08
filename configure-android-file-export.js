@@ -20,6 +20,7 @@ if (onCreateStart < 0 || earlyDrawInit < 0 || bridgeInit < 0 || earlyDrawInit > 
   throw new Error("Whole-document WebView drawing must be enabled in MainActivity before BridgeActivity creates the app WebView.");
 }
 const required = [
+  "saveTextFile",
   "saveHtmlAsImages",
   "printHtml",
   "writeWebViewToPdf",
