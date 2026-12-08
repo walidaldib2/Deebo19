@@ -357,13 +357,13 @@ window.DebooDB = (() => {
     await restore(item.snapshot);
     return {date:item.date,record_count:item.record_count};
   }
-  async function exportBackupToFile(name="DEEB-backup.json") {
+  async function exportBackupToFile(name="DEEB-backup.json",onProgress=null) {
     const native=window.DEEBNativePlugins?.FileExport;
     if(!native?.beginFileSave||!native?.appendFileSave||!native?.finishFileSave)
       throw new Error("التصدير التدريجي يحتاج خدمة حفظ الملفات الأصلية في أندرويد.");
     const started=await native.beginFileSave({name,mimeType:"application/json",totalBytes:-1});
     if(!started?.sessionId)throw new Error("تعذر بدء تصدير النسخة الاحتياطية.");
-    let index=0,failed=false;
+    let index=0,failed=false,totalWritten=0;
     const encoder=new TextEncoder();
     async function appendBytes(bytes) {
       const chunkSize=24*1024;
@@ -373,6 +373,8 @@ window.DebooDB = (() => {
         for(let i=0;i<part.length;i+=0x4000)binary+=String.fromCharCode(...part.subarray(i,Math.min(part.length,i+0x4000)));
         const result=await native.appendFileSave({sessionId:started.sessionId,index:index++,base64:btoa(binary)});
         if(result?.written!==true)throw new Error("فشل حفظ جزء من النسخة الاحتياطية.");
+        totalWritten+=part.length;
+        try{onProgress?.({chunks:index,bytes:totalWritten});}catch(_){}
       }
     }
     async function write(value){if(value)await appendBytes(encoder.encode(value));}
