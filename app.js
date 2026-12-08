@@ -1728,9 +1728,16 @@ async function bikeAnalyticsPage(){
  const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
  const records=[...active,...archived].filter(r=>!r.is_deleted);
  const registry=orderedBikes(records.filter(r=>r.entity_type==="bikes"&&!r.is_archived));
- const visits=records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time);
+ const uniqueRecords=new Map();
+ records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time).forEach(r=>{
+  const key=String(r.id||"").trim();
+  if(!key){uniqueRecords.set("missing:"+uniqueRecords.size,r);return;}
+  const previous=uniqueRecords.get(key);
+  if(!previous||String(r.updated_at||r.created_at||"")>=String(previous.updated_at||previous.created_at||""))uniqueRecords.set(key,r);
+ });
+ const visits=[...uniqueRecords.values()];
  const today=localISODate();
- const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+ const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(isValidPatrolDate).sort();
  const initialFrom=validDates[0]||today;
  let selectedFrom=initialFrom,selectedTo=today;
  const normalizeDigits=value=>String(value??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -1743,16 +1750,22 @@ async function bikeAnalyticsPage(){
   if(pm&&hour<12)hour+=12;if(am&&hour===12)hour=0;
   return {hour,minute,total:hour*60+minute};
  };
+ const isValidPatrolDate=value=>{
+  const date=String(value||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const [y,m,d]=date.split("-").map(Number),check=new Date(y,m-1,d);
+  return check.getFullYear()===y&&check.getMonth()===m-1&&check.getDate()===d;
+ };
  const dateTimeOf=row=>{
   const date=String(row.payload?.patrol_date||"").slice(0,10),t=timeParts(row.payload?.patrol_time);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!t)return null;
+  if(!isValidPatrolDate(date)||!t)return null;
   const [y,m,d]=date.split("-").map(Number),value=new Date(y,m-1,d,t.hour,t.minute,0,0);
   return Number.isFinite(value.getTime())?value:null;
  };
  const dayNames=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
  const renderStats=()=>{
   const from=selectedFrom,to=selectedTo;
-  const filtered=visits.filter(r=>String(r.payload.patrol_date).slice(0,10)>=from&&String(r.payload.patrol_date).slice(0,10)<=to);
+  const filtered=visits.filter(r=>{const date=String(r.payload?.patrol_date||"").slice(0,10);return isValidPatrolDate(date)&&date>=from&&date<=to;});
   const bikeKey=value=>normalize(value).replace(/\s+/g," ");
   const bikeNames=new Map();
   registry.forEach(r=>{const n=String(r.payload?.number||"").trim();if(n)bikeNames.set(bikeKey(n),n);});
@@ -1885,21 +1898,23 @@ async function bikeAnalyticsPage(){
     const cursor=new Date(from+"T12:00:00"),lastDay=new Date(to+"T12:00:00");
     for(;cursor<=lastDay;cursor.setDate(cursor.getDate()+1)){
      const date=localISODate(cursor),day=cursor.getDay(),[year,month,dayOfMonth]=date.split("-");
-     periodDates.push({date,day,label:dayNames[day]+" "+dayOfMonth+"-"+month+"-"+year});
+     periodDates.push({date,day,label:dayNames[day]+" "+String(Number(dayOfMonth))+(date.slice(0,7)!==from.slice(0,7)?"/"+month:"")});
     }
     const dateIndexes=new Map(periodDates.map((item,index)=>[item.date,index]));
     const selectedHeat=Array.from({length:periodDates.length},()=>Array(24).fill(0));
-    selected.forEach(r=>{const p=r.payload||{},t=timeParts(p.patrol_time),date=String(p.patrol_date||"").slice(0,10),index=dateIndexes.get(date);if(!t||index===undefined||!inHours(t))return;selectedHeat[index][t.hour]++;});
+    let excludedHeatRecords=0;
+    selected.forEach(r=>{const p=r.payload||{},t=timeParts(p.patrol_time),date=String(p.patrol_date||"").slice(0,10),index=dateIndexes.get(date);if(!isValidPatrolDate(date)||!t||index===undefined||!inHours(t)){excludedHeatRecords++;return;}selectedHeat[index][t.hour]++;});
     const shiftHours=[];
     if(startHour===endHour){for(let offset=0;offset<24;offset++)shiftHours.push((startHour+offset)%24);}else if(startHour<endHour){for(let h=startHour;h<endHour;h++)shiftHours.push(h);}else{for(let h=startHour;h<24;h++)shiftHours.push(h);for(let h=0;h<endHour;h++)shiftHours.push(h);}
     const dateIndexesInPeriod=periodDates.map((_,index)=>index);
-    rows=shiftHours.map(h=>[String(h).padStart(2,"0")+":00",dateIndexesInPeriod.reduce((sum,index)=>sum+selectedHeat[index][h],0)]);
-    const printedHeatValues=dateIndexesInPeriod.flatMap(index=>shiftHours.map(h=>selectedHeat[index][h]));
-    const maxSelectedHeat=Math.max(1,...printedHeatValues);
+    const heatGrandTotal=selectedHeat.reduce((sum,day)=>sum+shiftHours.reduce((daySum,h)=>daySum+day[h],0),0);
+    const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0));
     const hourTotals=shiftHours.map(h=>({hour:h,count:dateIndexesInPeriod.reduce((sum,index)=>sum+selectedHeat[index][h],0)}));
-    summary=[["الساعات المطبوعة",shiftHours.length],["إجمالي الزيارات",hourTotals.reduce((sum,x)=>sum+x.count,0)],["أعلى عدد زيارات في ساعة",hourTotals.length?Math.max(...hourTotals.map(x=>x.count)):"—"],["أقل عدد زيارات في ساعة",hourTotals.length?Math.min(...hourTotals.map(x=>x.count)):"—"]];
-    const hourHead=shiftHours.map(h=>'<th style="min-width:9mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">'+String(h).padStart(2,"0")+":00</th>").join("");
-    const hourBody=periodDates.map((item,index)=>'<tr><th style="white-space:nowrap;padding:4px 6px;background:#073b28;color:#fff;font-size:9px">'+cell(item.label)+'</th>'+shiftHours.map(h=>{const count=selectedHeat[index][h];return '<td style="min-width:0;padding:3px 1px;text-align:center;border:1px solid #c99a32;font-size:8px;font-weight:800;overflow-wrap:anywhere;background:rgba(139,20,41,'+(count?(.12+.78*count/maxSelectedHeat):.035)+');color:'+(count/maxSelectedHeat>.55?'#fff':'#10275b')+'">'+count+'</td>';}).join("")+'</tr>').join("");
+    const maxSelectedHeat=Math.max(1,...selectedHeat.flatMap(day=>shiftHours.map(h=>day[h])));
+    summary=[["عدد الأيام",periodDates.length],["سجلات المرور المطابقة",selected.length],["إجمالي الزيارات المعروضة",heatGrandTotal],["سجلات مستبعدة لعدم صلاحية التاريخ أو الساعة",excludedHeatRecords]];
+    if(heatGrandTotal+excludedHeatRecords!==selected.length)throw new Error("تعذر مطابقة عدد السجلات مع مجموع الخريطة الحرارية؛ أوقفنا إنشاء التقرير لمنع عرض أرقام غير دقيقة.");
+    const hourHead=shiftHours.map(h=>'<th style="min-width:9mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">'+String(h).padStart(2,"0")+":00</th>").join("")+'<th style="min-width:11mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">إجمالي اليوم</th>';
+    const hourBody=periodDates.map((item,index)=>'<tr><th style="white-space:nowrap;padding:4px 6px;background:#073b28;color:#fff;font-size:9px">'+cell(item.label)+'</th>'+shiftHours.map(h=>{const count=selectedHeat[index][h];return '<td style="min-width:0;padding:3px 1px;text-align:center;border:1px solid #c99a32;font-size:8px;font-weight:800;overflow-wrap:anywhere;background:rgba(139,20,41,'+(count?(.12+.78*count/maxSelectedHeat):.035)+');color:'+(count/maxSelectedHeat>.55?'#fff':'#10275b')+'">'+count+'</td>';}).join("")+'<td style="padding:3px 2px;text-align:center;border:1px solid #c99a32;background:#fbf4e6;color:#10275b;font-size:8px;font-weight:900">'+dayTotals[index]+'</td></tr>').join("");
     hoursHeatmapHtml='<section class="heatmap-print" style="margin:12px 0 16px;page-break-inside:avoid;break-inside:avoid"><h2 style="margin:0 0 6px;padding:7px 10px;background:#073b28;color:#fff;border-right:5px solid #c99a32;font-size:14px">ساعات المرور ومربعات كثافة التسجيل</h2><p style="margin:0 0 6px;color:#073b28;font-size:10px">أيام الفترة المختارة فقط: '+cell(period)+' — ساعات الشفت: '+cell(range)+'؛ كل خلية تعرض عدد الزيارات المسجلة، واللون الأغمق يعني كثافة أعلى.</p><div style="width:100%;overflow:visible"><table style="width:100%;table-layout:fixed;border-collapse:collapse;direction:rtl"><thead><tr><th style="width:14mm;min-width:14mm;padding:3px 2px;background:#073b28;color:#fff;font-size:7px">اليوم / الساعة</th>'+hourHead+'</tr></thead><tbody>'+hourBody+'</tbody></table></div><p style="margin:5px 0 0;color:#073b28;font-size:9px">الجدول يعرض الأيام الواقعة داخل الفترة المحددة وساعات الشفت المحددة فقط. المربعات الحمراء الأغمق تعني عدد زيارات مسجلة أعلى.</p></section>'; 
     const maxHourTotal=Math.max(1,...hourTotals.map(x=>x.count));
     const chartRows=hourTotals.map(x=>'<div class="heat-chart-row"><b>'+String(x.hour).padStart(2,"0")+':00</b><div class="heat-chart-track"><i style="width:'+(x.count/maxHourTotal*100)+'%"></i></div><strong>'+x.count+'</strong></div>').join("");
