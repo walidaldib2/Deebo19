@@ -357,6 +357,81 @@ window.DebooDB = (() => {
     await restore(item.snapshot);
     return {date:item.date,record_count:item.record_count};
   }
+  async function exportBackupStreaming(name="DEEB-backup-"+localDateISO()+".json") {
+    const native=window.DEEBNativePlugins?.FileExport;
+    if(!native?.beginFileSave||!native?.appendFileSave||!native?.finishFileSave)
+      throw new Error("ميزة الحفظ المتتابع غير متاحة في هذا الإصدار؛ لم يتم إنشاء ملف ناقص.");
+    const chunkBytes=192*1024, maxBytes=150*1024*1024;
+    const started=await native.beginFileSave({name,mimeType:"application/json",totalBytes:0});
+    if(!started?.sessionId)throw new Error("تعذر بدء حفظ النسخة الاحتياطية.");
+    let index=0,written=0,buffer="";
+    const appendBytes=async bytes=>{
+      for(let offset=0;offset<bytes.length;offset+=chunkBytes){
+        const part=bytes.subarray(offset,Math.min(bytes.length,offset+chunkBytes));
+        let binary="";
+        for(let p=0;p<part.length;p+=0x6000)binary+=String.fromCharCode(...part.subarray(p,Math.min(part.length,p+0x6000)));
+        const base64=btoa(binary);
+        const decodedLength=Math.floor(base64.length*3/4)-(base64.endsWith("==")?2:base64.endsWith("=")?1:0);
+        written+=decodedLength;
+        if(written>maxBytes)throw new Error("حجم النسخة تجاوز 150 ميجابايت؛ أوقفنا التصدير بأمان دون حذف أي بيانات.");
+        const result=await native.appendFileSave({sessionId:started.sessionId,index:index++,base64});
+        if(result?.written!==true)throw new Error("فشل حفظ جزء من النسخة الاحتياطية.");
+      }
+    };
+    const flushText=async force=>{
+      while(buffer.length&&(force||buffer.length>=chunkBytes)){
+        let take=Math.min(buffer.length,chunkBytes);
+        if(!force&&take<buffer.length){
+          const code=buffer.charCodeAt(take-1);
+          if(code>=0xD800&&code<=0xDBFF)take--;
+        }
+        const piece=buffer.slice(0,take);buffer=buffer.slice(take);
+        await appendBytes(new TextEncoder().encode(piece));
+      }
+    };
+    const write=async value=>{buffer+=value;await flushText(false);};
+    const writeArray=async(storeName,items,serialize)=>{
+      await write(JSON.stringify(storeName)+":[");
+      for(let i=0;i<items.length;i++){if(i)await write(",");await serialize(items[i]);}
+      await write("]");
+    };
+    try{
+      const [records,audit_logs,approved_reports,report_archives,handover_versions,attachments]=await Promise.all([
+        getAll("records"),getAll("audit_logs"),getAll("approved_reports"),getAll("report_archives"),getAll("handover_versions"),getAll("attachments")
+      ]);
+      await write('{"app":"DEEB","format":2,"mode":"local","created_at":'+JSON.stringify(now())+',');
+      for(const [i,entry] of ["records","audit_logs","approved_reports","report_archives","handover_versions"].entries()){
+        if(i)await write(",");
+        await writeArray(entry,({records,audit_logs,approved_reports,report_archives,handover_versions})[entry],async row=>write(JSON.stringify(row)));
+      }
+      await write(',"attachments":[');
+      for(let i=0;i<attachments.length;i++){
+        if(i)await write(",");
+        const item={...attachments[i]};const blob=item.blob;
+        delete item.blob;delete item.data_url;
+        if(!(blob instanceof Blob))throw new Error("المرفق "+(item.name||item.id)+" لا يحتوي على ملف محفوظ؛ أوقفنا النسخ لحماية البيانات.");
+        const mime=String(blob.type||item.type||"application/octet-stream").replace(/[^A-Za-z0-9!#  async function backup() {
+^_.+-/]/g,"")||"application/octet-stream";
+        const metadata=JSON.stringify(item);
+        await write(metadata.slice(0,-1)+',"data_url":"data:'+mime+';base64,');
+        for(let offset=0;offset<blob.size;offset+=chunkBytes){
+          const bytes=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+chunkBytes)).arrayBuffer());
+          let binary="";
+          for(let p=0;p<bytes.length;p+=0x6000)binary+=String.fromCharCode(...bytes.subarray(p,Math.min(bytes.length,p+0x6000)));
+          await write(btoa(binary));
+        }
+        await write('"}');
+      }
+      await write("]}");
+      await flushText(true);
+      const result=await native.finishFileSave({sessionId:started.sessionId,name,mimeType:"application/json"});
+      if(result?.saved!==true)throw new Error("لم يؤكد أندرويد اكتمال حفظ ملف النسخة.");
+      return {...result,saved:true,name,path:result.path||"التنزيلات/DEEB",bytes:written,records:records.length,attachments:attachments.length};
+    }catch(error){
+      try{await native.cancelFileSave?.({sessionId:started.sessionId});}catch(_){}
+      throw error;
+    }
+  }
   async function backup() {
     const [records,audit_logs,approved_reports,report_archives,handover_versions,rawAttachments]=await Promise.all([
       getAll("records"),getAll("audit_logs"),getAll("approved_reports"),getAll("report_archives"),getAll("handover_versions"),getAll("attachments")]);
@@ -827,5 +902,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupStreaming,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
