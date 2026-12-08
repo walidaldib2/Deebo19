@@ -4,7 +4,13 @@ require("fake-indexeddb/auto");
 
 global.window = global;
 global.crypto = webcrypto;
-global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true }) } };
+global.DEEBNativePlugins = { FileExport: {
+  saveFile: async () => ({ saved: true }),
+  beginFileSave: async () => ({ sessionId: "default-test-safety" }),
+  appendFileSave: async () => ({ written: true }),
+  finishFileSave: async () => ({ saved: true, path: "test" }),
+  cancelFileSave: async () => ({ cancelled: true })
+} };
 global.FileReader = class {
   async readAsDataURL(blob) {
     try {
