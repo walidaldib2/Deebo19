@@ -384,7 +384,7 @@ window.DebooDB = (() => {
     const flushText=async force=>{
       while(buffer.length&&(force||buffer.length>=chunkBytes)){
         let take=Math.min(buffer.length,chunkBytes);
-        if(!force&&take<buffer.length){
+        if(!force){
           const code=buffer.charCodeAt(take-1);
           if(code>=0xD800&&code<=0xDBFF)take--;
         }
