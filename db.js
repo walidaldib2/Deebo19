@@ -429,9 +429,12 @@ window.DebooDB = (() => {
         const prefix=JSON.stringify({...meta,data_url:""}).slice(0,-2)+'"';
         await write(prefix+"data:"+type+";base64,");
         if(blob instanceof Blob){
-          const bytes=new Uint8Array(await blob.arrayBuffer()),chunkSize=24*1024;
-          for(let offset=0;offset<bytes.length;offset+=chunkSize){
-            const part=bytes.subarray(offset,Math.min(bytes.length,offset+chunkSize));
+          // Read the attachment in bounded slices. Never allocate an ArrayBuffer
+          // for the entire attachment: large photos/PDFs previously caused the
+          // Android WebView process to run out of memory during JSON export.
+          const chunkSize=24*1024;
+          for(let offset=0;offset<blob.size;offset+=chunkSize){
+            const part=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+chunkSize)).arrayBuffer());
             let binary="";
             for(let i=0;i<part.length;i+=0x4000)binary+=String.fromCharCode(...part.subarray(i,Math.min(part.length,i+0x4000)));
             await write(btoa(binary));
