@@ -34,6 +34,8 @@ jobs:
           set -euo pipefail
           expected="69:C9:76:46:C8:AE:9C:0D:75:25:46:EF:BE:01:76:69:02:F5:48:3D:23:52:25:D6:F4:67:8B:9A:3C:6B:B4:F9"
           mkdir -p "$RUNNER_TEMP/key-recovery"
+          # Fetch every remote branch, not only the branch used for this workflow.
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' --force
           found_match=false
           while IFS= read -r entry; do
             object="${entry%% *}"
@@ -48,6 +50,20 @@ jobs:
                   echo "MATCH=true" >> "$GITHUB_OUTPUT"
                   echo "SOURCE=git-history:$path" >> "$GITHUB_OUTPUT"
                   echo "Historical signing certificate matched in repository history."
+                  found_match=true
+                  break
+                fi
+                ;;
+              *.apk)
+                candidate="$RUNNER_TEMP/key-recovery/candidate.apk"
+                git cat-file blob "$object" > "$candidate" 2>/dev/null || continue
+                actual="$(apksigner verify --print-certs "$candidate" 2>/dev/null | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2); exit}' || true)"
+                expected_compact="$(printf '%s' "$expected" | tr -d ':')"
+                actual_compact="$(printf '%s' "$actual" | tr -d ':')"
+                if [ -n "$actual_compact" ] && [ "$actual_compact" = "$expected_compact" ]; then
+                  echo "MATCHING_APK_FOUND=true" >> "$GITHUB_OUTPUT"
+                  echo "MATCHING_APK_PATH=$path" >> "$GITHUB_OUTPUT"
+                  echo "A historical APK with the target certificate was found at $path."
                   found_match=true
                   break
                 fi
