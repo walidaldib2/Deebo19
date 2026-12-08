@@ -311,7 +311,7 @@ async function main() {
     "Restore must leave current records untouched when the safety backup is not confirmed");
   await assert.rejects(
     () => db.downloadBlob(new Blob(["unconfirmed"]), "unconfirmed.json"),
-    /لم يؤكد أندرويد حفظ الملف/
+    /لم يؤكد أندرويد اكتمال حفظ الملف/
   );
   const originalDocument = global.document;
   const originalCreateObjectURL = URL.createObjectURL;
