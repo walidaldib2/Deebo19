@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,7 +26,41 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Search every fetched branch and commit for a historical Android keystore
+        id: history
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="69:C9:76:46:C8:AE:9C:0D:75:25:46:EF:BE:01:76:69:02:F5:48:3D:23:52:25:D6:F4:67:8B:9A:3C:6B:B4:F9"
+          mkdir -p "$RUNNER_TEMP/key-recovery"
+          found_match=false
+          while IFS= read -r entry; do
+            object="${entry%% *}"
+            path="${entry#* }"
+            case "$path" in
+              *.jks|*.keystore|*/debug.keystore|debug.keystore)
+                candidate="$RUNNER_TEMP/key-recovery/candidate.keystore"
+                git cat-file blob "$object" > "$candidate" 2>/dev/null || continue
+                actual="$(keytool -list -v -keystore "$candidate" -storepass android 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' || true)"
+                if [ "$actual" = "$expected" ]; then
+                  cp "$candidate" "$RUNNER_TEMP/key-recovery/debug.keystore"
+                  echo "MATCH=true" >> "$GITHUB_OUTPUT"
+                  echo "SOURCE=git-history:$path" >> "$GITHUB_OUTPUT"
+                  echo "Historical signing certificate matched in repository history."
+                  found_match=true
+                  break
+                fi
+                ;;
+            esac
+          done < <(git rev-list --objects --all)
+          if [ "$found_match" = false ]; then
+            echo "MATCH=false" >> "$GITHUB_OUTPUT"
+            echo "No matching keystore found in fetched Git branches or commit history."
+          fi
+
       - name: Prepare all Android assets and native plugins
+        if: steps.history.outputs.MATCH != 'true'
         run: |
           npm install
           npm run build:pdf-tools
@@ -37,12 +73,16 @@ jobs:
           npx cap sync android
           npm run configure:android:share
           node configure-android-file-export.js
+
       - name: Build Android debug APK exactly as the current workflow does
+        if: steps.history.outputs.MATCH != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --no-configuration-cache --max-workers=2 --console=plain
-      - name: Compare the keystore created by Gradle with the November APK certificate
+
+      - name: Compare Gradle debug keystore with the November APK certificate
+        if: steps.history.outputs.MATCH != 'true'
         id: inspect
         shell: bash
         run: |
@@ -56,20 +96,33 @@ jobs:
             echo "RESULT=NO_KEYSTORE_AFTER_BUILD"
             exit 0
           fi
-          actual="$(keytool -list -v -keystore "$found" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}')"
+          actual="$(keytool -list -v -keystore "$found" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' || true)"
           echo "Generated debug certificate fingerprint: $actual"
           if [ "$actual" = "$expected" ]; then
             mkdir -p "$RUNNER_TEMP/key-recovery"
             cp "$found" "$RUNNER_TEMP/key-recovery/debug.keystore"
             echo "MATCH=true" >> "$GITHUB_OUTPUT"
+            echo "SOURCE=gradle-runner-debug-keystore" >> "$GITHUB_OUTPUT"
             echo "RESULT=HISTORICAL_KEY_RECOVERED"
           else
+            echo "MATCH=false" >> "$GITHUB_OUTPUT"
             echo "RESULT=GENERATED_KEY_DOES_NOT_MATCH_HISTORICAL_CERTIFICATE"
           fi
-      - name: Preserve the matching key for secure recovery
-        if: steps.inspect.outputs.MATCH == 'true'
+
+      - name: Preserve matching key briefly for secure recovery
+        if: steps.history.outputs.MATCH == 'true' || steps.inspect.outputs.MATCH == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: matching-android-debug-keystore
           path: ${{ runner.temp }}/key-recovery/debug.keystore
           retention-days: 1
+
+      - name: Report outcome without exposing key material
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ steps.history.outputs.MATCH }}" = "true" ] || [ "${{ steps.inspect.outputs.MATCH }}" = "true" ]; then
+            echo "A keystore matching the historical certificate was found and stored as a short-lived private workflow artifact."
+          else
+            echo "No matching keystore was recovered. The private signing key cannot be derived from the certificate."
+          fi
