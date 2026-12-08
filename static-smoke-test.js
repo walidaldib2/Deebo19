@@ -806,18 +806,22 @@ const heatmapSourceEnd=customHoursSource.indexOf('const table=',heatmapSourceSta
 const heatmapSource=heatmapSourceStart>=0&&heatmapSourceEnd>heatmapSourceStart?customHoursSource.slice(heatmapSourceStart,heatmapSourceEnd):'';
 if (!heatmapSource.includes('if(type==="hours"){') ||
     !heatmapSource.includes('if(type==="heat"){') ||
-    !customHoursSource.includes('const selectedHeat=Array.from({length:7},()=>Array(24).fill(0))') ||
-    !customHoursSource.includes('const weekDays=new Map()') ||
+    !customHoursSource.includes('const periodDates=[]') ||
+    !customHoursSource.includes('const dateIndexes=new Map(periodDates.map((item,index)=>[item.date,index]))') ||
+    !customHoursSource.includes('const selectedHeat=Array.from({length:periodDates.length},()=>Array(24).fill(0))') ||
     !customHoursSource.includes('const cursor=new Date(from+"T12:00:00"),lastDay=new Date(to+"T12:00:00")') ||
-    !customHoursSource.includes('const shiftHours=[]') ||
-    !customHoursSource.includes('if(startHour===endHour){for(let offset=0;offset<24;offset++)shiftHours.push((startHour+offset)%24);}else if(startHour<endHour){for(let h=startHour;h<endHour;h++)shiftHours.push(h);}else{for(let h=startHour;h<24;h++)shiftHours.push(h);for(let h=0;h<endHour;h++)shiftHours.push(h);}') ||
-    !customHoursSource.includes('const dayIndexes=[...new Set([...weekDays.values()])].sort') ||
-    !customHoursSource.includes('shiftHours.map(h=>') ||
-    !customHoursSource.includes("'+count+'</td>'") ||
+    !customHoursSource.includes('label:dayNames[day]+" "+String(Number(dayOfMonth))') ||
+    !customHoursSource.includes('const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0))') ||
+    !customHoursSource.includes('إجمالي اليوم') ||
+    !customHoursSource.includes('const heatGrandTotal=') ||
+    !customHoursSource.includes('if(heatGrandTotal+excludedHeatRecords!==selected.length)') ||
     !customHoursSource.includes('const hourTotals=shiftHours.map')) {
-  throw new Error('The printed peak-hour heatmap must show every selected day/hour, visit counts, and heat intensity for the full selected period.');
+  throw new Error('The peak-hour heatmap must show one dated row per calendar date, daily totals, hourly counts, and reconcile every selected saved record.');
 }
-
+if (!customHoursSource.includes('if(!isValidPatrolDate(date)||!t||index===undefined||!inHours(t)){excludedHeatRecords++;return;}') ||
+    !customHoursSource.includes('selectedHeat[index][t.hour]++')) {
+  throw new Error('Heatmap counts must use only saved visits with valid calendar dates and valid times in the selected period and hour range.');
+}
 
 // Patrol gaps must use exact elapsed hours/minutes and include per-bike plus fleet-wide intervals.
 if (!app.includes('const fmt=m=>{if(m===null||m===undefined||!Number.isFinite(Number(m)))return "—";') ||
