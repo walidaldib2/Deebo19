@@ -2081,7 +2081,21 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 function lockApplication(){if(!pinLockEnabled())return;const root=$("#appRoot"),auth=$("#authPanel");if(root&&!root.classList.contains("hidden")){root.classList.add("hidden");auth?.classList.remove("hidden");$("#authPassword").value="";$("#authMessage").textContent="تم قفل التطبيق تلقائيًا. أدخل رمز PIN للمتابعة.";}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")lockApplication();});
 window.addEventListener("pagehide",lockApplication);
-dateText();if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));authState().catch(e=>toast(e.message));
+dateText();
+if("serviceWorker" in navigator){
+ let previousController=navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{
+  if(previousController)window.location.reload();
+  previousController=navigator.serviceWorker.controller;
+ });
+ window.addEventListener("load",async()=>{
+  try{
+   const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+   await registration.update();
+  }catch(error){console.warn("DEEB service-worker update check failed:",error);}
+ });
+}
+authState().catch(e=>toast(e.message));
 
 async function bikeAnalyticsDetailPage(kind){
  const titles={bikeStatBike:"تقرير أداء كل دراجة",bikeStatPerson:"تقرير أداء كل مسؤول قائم بالمرور",bikeStatSite:"تقرير عدد زيارات كل موقع خلال فترة",bikeStatTime:"تقرير أوقات المرور والنشاط",bikeStatShift:"تقرير إحصائيات الورديات",bikeStatCompare:"تقرير المقارنات والتحليلات",bikeStatQuality:"تقرير جودة واكتمال البيانات",bikeStatOverall:"التقرير الإجمالي لإحصائيات الدراجات"};
