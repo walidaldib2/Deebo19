@@ -11,6 +11,7 @@ on:
       - fix/peak-hours-a4-layout
       - fatima/local-data-migration
       - fatima/reorganization-phase1
+      - fatima/backup-rescue-streaming
       - fix/bike-analytics-report-brand
   push:
     branches:
@@ -23,6 +24,7 @@ on:
       - fix/bike-report-rider-identity
       - fatima/local-data-migration
       - fatima/reorganization-phase1
+      - fatima/backup-rescue-streaming
       - fix/peak-hours-a4-layout
 
 concurrency:
