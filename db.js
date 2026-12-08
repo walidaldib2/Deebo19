@@ -528,15 +528,19 @@ window.DebooDB = (() => {
     if(!(blob instanceof Blob))throw new Error("محتوى الملف غير صالح.");
     const native=window.DEEBNativePlugins?.FileExport;
     if(native?.beginFileSave&&native?.appendFileSave&&native?.finishFileSave){
-      const bytes=new Uint8Array(await blob.arrayBuffer()),chunkSize=192*1024,total=Math.ceil(bytes.length/chunkSize);
-      const started=await native.beginFileSave({name,mimeType:blob.type||"application/octet-stream",totalBytes:bytes.length});
-      if(!started?.sessionId)throw new Error("تعذر بدء حفظ ملف النسخة الاحتياطية.");
+      const chunkSize=24*1024,total=Math.ceil(blob.size/chunkSize);
+      if(!blob.size)throw new Error("لا يمكن حفظ ملف فارغ.");
+      const started=await native.beginFileSave({name,mimeType:blob.type||"application/octet-stream",totalBytes:blob.size});
+      if(!started?.sessionId)throw new Error("تعذر بدء حفظ الملف.");
       try{
-        for(let index=0;index<total;index++){
-          const part=bytes.subarray(index*chunkSize,Math.min(bytes.length,(index+1)*chunkSize));let binary="";
-          for(let offset=0;offset<part.length;offset+=0x8000)binary+=String.fromCharCode(...part.subarray(offset,Math.min(part.length,offset+0x8000)));
+        let index=0;
+        for(let offset=0;offset<blob.size;offset+=chunkSize){
+          const part=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+chunkSize)).arrayBuffer());
+          let binary="";
+          for(let cursor=0;cursor<part.length;cursor+=0x4000)binary+=String.fromCharCode(...part.subarray(cursor,Math.min(part.length,cursor+0x4000)));
           const piece=await native.appendFileSave({sessionId:started.sessionId,index,base64:btoa(binary)});
           if(piece?.written!==true)throw new Error("فشل حفظ جزء "+(index+1)+" من "+total+".");
+          index++;
         }
         const result=await native.finishFileSave({sessionId:started.sessionId,name,mimeType:blob.type||"application/octet-stream"});
         if(result?.saved!==true)throw new Error("لم يؤكد أندرويد اكتمال حفظ الملف.");
