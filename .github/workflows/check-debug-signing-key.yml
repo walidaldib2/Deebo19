@@ -13,25 +13,34 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build the Android debug APK exactly as the historical workflow did
+      - name: Prepare all Android assets and native plugins
         run: |
           npm install
+          npm run build:pdf-tools
+          npm run build:ocr-tools
           npm run prepare:android
+          npm run build:biometric
+          npm run build:native-plugins
           npx cap add android
+          npm run prepare:android:icons
           npx cap sync android
-          chmod +x android/gradlew
-          cd android
+          npm run configure:android:share
+          node configure-android-file-export.js
+      - name: Build Android debug APK exactly as the current workflow does
+        working-directory: android
+        run: |
+          chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --no-configuration-cache --max-workers=2 --console=plain
       - name: Compare the keystore created by Gradle with the November APK certificate
         id: inspect
@@ -41,7 +50,7 @@ jobs:
           expected="69:C9:76:46:C8:AE:9C:0D:75:25:46:EF:BE:01:76:69:02:F5:48:3D:23:52:25:D6:F4:67:8B:9A:3C:6B:B4:F9"
           found="$HOME/.android/debug.keystore"
           if [ ! -f "$found" ]; then
-            found="$(find "$HOME" -type f -name debug.keystore -print -quit 2>/dev/null || true)"
+            found="$(find / -type f -name debug.keystore -print -quit 2>/dev/null || true)"
           fi
           if [ -z "$found" ] || [ ! -f "$found" ]; then
             echo "RESULT=NO_KEYSTORE_AFTER_BUILD"
