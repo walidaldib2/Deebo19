@@ -1353,6 +1353,36 @@ async function reports(){
   main.sheet{padding:4mm 3mm 0!important}
   .brand{margin-top:2mm!important}
  }
+  /* Final branch-follow-up layout: reserve footer space and fit ten body rows inside its named A4 page. */
+ @page branch-followup{size:A4 portrait;margin:1mm!important}
+ .branch-sheet-section{
+  display:flex!important;flex-direction:column!important;box-sizing:border-box!important;
+  width:208mm!important;min-width:208mm!important;max-width:208mm!important;
+  height:295mm!important;min-height:295mm!important;max-height:295mm!important;
+  margin:0 auto!important;padding:1mm 0!important;overflow:hidden!important;
+  page:branch-followup!important;break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .branch-sheet-section .brand{flex:0 0 auto!important;margin:2mm 0 3mm!important;padding-bottom:2mm!important}
+ .branch-sheet-section .bike-report-heading{flex:0 0 auto!important;margin:2mm 0 3mm!important;padding:1mm 2mm!important}
+ .branch-sheet-section .bike-report-heading h1{margin:1mm 0!important;padding:2mm 5mm!important;line-height:1.25!important}
+ .branch-sheet-section .period{display:flex!important;flex:0 0 17mm!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:100%!important;height:17mm!important;min-height:17mm!important;margin:0 0 2mm!important;padding:2mm!important;line-height:1.3!important;overflow:hidden!important}
+ .branch-sheet-section .branch-table-wrap{display:block!important;flex:1 1 auto!important;width:100%!important;min-height:0!important;overflow:hidden!important}
+ .branch-sheet-section .branch-table{display:table!important;width:100%!important;height:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+ .branch-sheet-section .branch-table thead{display:table-header-group!important}
+ .branch-sheet-section .branch-table thead tr,.branch-sheet-section .branch-table thead th{height:11mm!important;min-height:11mm!important;padding:2mm 1mm!important;line-height:1.25!important;vertical-align:middle!important}
+ .branch-sheet-section .branch-table tbody tr{height:18mm!important;min-height:18mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .branch-sheet-section .branch-table tbody td{height:18mm!important;min-height:18mm!important;padding:1mm!important;line-height:1.3!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
+ .branch-sheet-section .foot{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;min-height:7mm!important;margin:2mm 0 0!important;padding:1.5mm 0 0!important;line-height:1.2!important;break-inside:avoid!important;page-break-inside:avoid!important}
+
+/* Fatma A4 alignment: fixed equal 3mm side margins on both requested reports. */
+ @page deeb-written-report{size:A4 portrait;margin:0!important}
+ @page branch-followup{size:A4 portrait;margin:0!important}
+ @media print{
+  html,body{box-sizing:border-box!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin:0!important;padding:0!important;position:static!important;transform:none!important;overflow:visible!important}
+  .written-page{page:deeb-written-report!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;min-height:297mm!important;margin-left:3mm!important;margin-right:3mm!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important}
+  .written-inner{box-sizing:border-box!important;width:100%!important;min-height:297mm!important;padding:0!important;margin:0!important}
+  .branch-sheet-section{page:branch-followup!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;height:295mm!important;min-height:295mm!important;max-height:295mm!important;margin-left:3mm!important;margin-right:3mm!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important}
+ }
 `+"</style>");
 
  $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};

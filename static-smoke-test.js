@@ -7,6 +7,19 @@ if (missing.length) throw new Error('Missing required files: '+missing.join(', '
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
+// Branch follow-up report must fit its ten body rows and footer inside a single named A4 page.
+const branchFitStart=app.indexOf('Final branch-follow-up layout: reserve footer space and fit ten body rows inside its named A4 page.');
+const branchFitEnd=app.indexOf('`+"</style>");',branchFitStart);
+const branchFit=branchFitStart>=0&&branchFitEnd>branchFitStart?app.slice(branchFitStart,branchFitEnd):'';
+if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!important}') ||
+   !branchFit.includes('height:295mm!important') ||
+   !branchFit.includes('tbody tr{height:18mm!important') ||
+   !branchFit.includes('.branch-sheet-section .foot{display:flex!important;flex:0 0 auto!important') ||
+   !branchFit.includes('.branch-sheet-section .branch-table-wrap{display:block!important;flex:1 1 auto!important') ||
+   branchFit.includes('@page{size:A4 portrait') ||
+   branchFit.includes('html,body{width:208mm')) {
+  throw new Error('Branch follow-up report must reserve footer space on a named A4 page without changing other reports page sizing.');
+}
 // Parent navigation must be contextual and must not point a section to itself.
 const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
 if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
@@ -184,7 +197,8 @@ const spacedReadyCalls=(androidSetup.match(/waitForReportResources\(v, handler, 
 if (!androidSetup.includes('private void waitForReportResources(WebView view, Handler handler') || !androidSetup.includes('window.__DEEB_REPORT_READY') || !androidSetup.includes("handler.postDelayed(poll[0], 100)") || !androidSetup.includes("window.__DEEB_REPORT_READY='resource-error'") || compactReadyCalls!==1 || spacedReadyCalls!==2 || !printHandler.includes('waitForReportResources(v, handler, 30000')) throw new Error('Report image export and print must asynchronously wait for WebView images/fonts and poll readiness before rendering');
 if (!androidSetup.includes('document.fonts.ready') || !androidSetup.includes('document.images') || !androidSetup.includes('requestAnimationFrame')) throw new Error('WebView resource readiness must wait for document images, fonts, and layout frames');
 if (!imageExport.includes('writeWebViewToPdf(v)') || !imageExport.includes('WebView.enableSlowWholeDocumentDraw()') || !imageExport.includes('new android.graphics.pdf.PdfDocument()') || !imageExport.includes('v.layout(0,0,width,contentHeight)') || !imageExport.includes('v.draw(canvas)') || !imageExport.includes('document.writeTo(output)') || !imageExport.includes('PdfRenderer') || !imageExport.includes('page.render(bitmap') || !imageExport.includes('final int width=landscape?2246:1588,height=landscape?1588:2246')) throw new Error('A4 image export must draw the complete WebView report into paginated PDF pages and render fixed-size portrait PNGs');
-if (!imageExport.includes('canvas.translate(0f,-(float)(index*height))') || !imageExport.includes('result.put("count",savedCount)') || !imageExport.includes('baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"')) throw new Error('Each nonblank A4 document slice must become exactly one consecutively numbered PNG image');
+if (!imageExport.includes('final String exportId=System.currentTimeMillis()+"-"+java.util.UUID.randomUUID().toString().substring(0,8)')) throw new Error('Each image export must use a collision-resistant ID to avoid MediaStore filename conflicts');
+if (!imageExport.includes('canvas.translate(0f,-(float)(index*height))') || !imageExport.includes('result.put("count",savedCount)') || !imageExport.includes('baseName+"-"+exportId+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"')) throw new Error('Each nonblank A4 document slice must become exactly one consecutively numbered PNG image');
 if (!imageExport.includes('pdfCaptureStarted.compareAndSet(false,true)') || !imageExport.includes('if(finished.get()||!pdfCaptureStarted.compareAndSet(false,true))return;')) throw new Error('Android image export must ignore duplicate WebView page-finished callbacks and start a single PDF/PNG capture per request');
 if (imageExport.includes('createPrintDocumentAdapter("DEEB-image-export")') || imageExport.includes('nativeAdapter.onLayout') || imageExport.includes('nativeAdapter.onWrite')) throw new Error('Image export must not invoke Android framework print callbacks directly');
 for (const required of ['setMediaSize(landscape?PrintAttributes.MediaSize.ISO_A4.asLandscape():PrintAttributes.MediaSize.ISO_A4.asPortrait())','setResolution(new PrintAttributes.Resolution("DEEB","DEEB",300,300))','setMinMargins(PrintAttributes.Margins.NO_MARGINS)','createPrintDocumentAdapter(jobName)','setJavaScriptEnabled(true)']) if (!printHandler.includes(required)) throw new Error('Android printing must use fixed A4 print attributes and the native print adapter: '+required);
@@ -650,7 +664,7 @@ if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
 
 if (!exporter.includes('final int width=landscape?2246:1588,height=landscape?1588:2246') ||
     !exporter.includes('Environment.DIRECTORY_PICTURES+"/DEEB"') ||
-    !exporter.includes('baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"') ||
+    !exporter.includes('baseName+"-"+exportId+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"') ||
     !exporter.includes('MediaStore.Images.Media.IS_PENDING,1') ||
     !exporter.includes('MediaStore.Images.Media.IS_PENDING,0')) {
   throw new Error('Report image export must save numbered A4 portrait PNG pages into Pictures/DEEB without exposing incomplete files.');

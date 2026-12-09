@@ -384,6 +384,10 @@ public class FileExportPlugin extends Plugin {
             if(pageCount<1||pageCount>100)throw new Exception("عدد صفحات PDF الناتج غير صالح ("+pageCount+").");
             final int width=landscape?2246:1588,height=landscape?1588:2246;
             int savedCount=0;
+            // MediaStore does not guarantee automatic renaming when a previous export
+            // already owns the same DISPLAY_NAME/RELATIVE_PATH on Android 10+.
+            // Give every export a collision-resistant filename while keeping all pages grouped.
+            final String exportId=System.currentTimeMillis()+"-"+java.util.UUID.randomUUID().toString().substring(0,8);
             for(int index=0;index<pageCount;index++){
               if(finished.get())return;
               android.graphics.pdf.PdfRenderer.Page page=renderer.openPage(index);
@@ -402,7 +406,7 @@ public class FileExportPlugin extends Plugin {
                 // the whole multi-page export. Saved images are numbered consecutively.
                 if(nonWhite==0)continue;
                 ContentValues values=new ContentValues();
-                values.put(MediaStore.Images.Media.DISPLAY_NAME,baseName+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png");
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,baseName+"-"+exportId+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
                 if(Build.VERSION.SDK_INT>=29){
                   values.put(MediaStore.Images.Media.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/DEEB");
