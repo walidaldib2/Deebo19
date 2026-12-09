@@ -7,17 +7,18 @@ if (missing.length) throw new Error('Missing required files: '+missing.join(', '
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
-// Branch follow-up report must fit its ten body rows and footer inside a single A4 page.
-const branchFitStart=app.indexOf('Final branch-follow-up layout: reserve space for the footer and fit ten body rows inside one A4 page.');
+// Branch follow-up report must fit its ten body rows and footer inside a single named A4 page.
+const branchFitStart=app.indexOf('Final branch-follow-up layout: reserve footer space and fit ten body rows inside its named A4 page.');
 const branchFitEnd=app.indexOf('`+"</style>");',branchFitStart);
 const branchFit=branchFitStart>=0&&branchFitEnd>branchFitStart?app.slice(branchFitStart,branchFitEnd):'';
-if(!branchFit.includes('@page{size:A4 portrait;margin:1mm!important}') ||
+if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!important}') ||
    !branchFit.includes('height:295mm!important') ||
    !branchFit.includes('tbody tr{height:18mm!important') ||
    !branchFit.includes('.branch-sheet-section .foot{display:flex!important;flex:0 0 auto!important') ||
-   !branchFit.includes('.branch-sheet-section .branch-table-wrap{display:flex!important;flex:1 1 auto!important') ||
-   !branchFit.includes('overflow:hidden!important')) {
-  throw new Error('Branch follow-up report must reserve footer space and keep its ten fixed-height rows within one A4 page.');
+   !branchFit.includes('.branch-sheet-section .branch-table-wrap{display:block!important;flex:1 1 auto!important') ||
+   branchFit.includes('@page{size:A4 portrait') ||
+   branchFit.includes('html,body{width:208mm')) {
+  throw new Error('Branch follow-up report must reserve footer space on a named A4 page without changing other reports page sizing.');
 }
 // Parent navigation must be contextual and must not point a section to itself.
 const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
