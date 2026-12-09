@@ -1342,16 +1342,10 @@ async function reports(){
    .branch-pdf-mode .branch-sheet-section .branch-table tbody tr{height:19mm!important;min-height:19mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
    .branch-pdf-mode .branch-sheet-section .branch-table tbody td{height:19mm!important;min-height:19mm!important;padding:3px 4px!important;vertical-align:middle!important}
   }
- /* Unified A4 print safe area: symmetric side margins and visible breathing room above the DEEB masthead. */
- @page{size:A4 portrait;margin:2mm 3mm 1mm!important}
+ /* Branch follow-up only: do not alter margins or page widths for bike patrol and other reports. */
+ @page branch-followup{size:A4 portrait;margin:1mm!important}
  @media print{
-  html,body{width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}
-  .branch-sheet-section,.bike-sheet-section,.written-page,main.sheet{box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;margin-left:auto!important;margin-right:auto!important}
-  .branch-sheet-section{padding-top:4mm!important}
-  .bike-sheet-section{padding-top:6mm!important}
-  .written-page{padding-top:4mm!important}
-  main.sheet{padding:4mm 3mm 0!important}
-  .brand{margin-top:2mm!important}
+  .branch-sheet-section{box-sizing:border-box!important;width:208mm!important;min-width:208mm!important;max-width:208mm!important;margin-left:auto!important;margin-right:auto!important;padding-top:0!important}
  }
  /* Branch follow-up report: outer A4 margin capped at 1mm on every side. */
  @page branch-followup{size:A4 portrait;margin:1mm!important}
