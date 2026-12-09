@@ -1353,6 +1353,13 @@ async function reports(){
   main.sheet{padding:4mm 3mm 0!important}
   .brand{margin-top:2mm!important}
  }
+ /* Branch follow-up report: outer A4 margin capped at 1mm on every side. */
+ @page branch-followup{size:A4 portrait;margin:1mm!important}
+ @media print{
+  html,body{width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin:0!important;padding:0!important}
+  .branch-sheet-section,.branch-pdf-mode .branch-sheet-section{box-sizing:border-box!important;width:208mm!important;min-width:208mm!important;max-width:208mm!important;height:295mm!important;min-height:295mm!important;max-height:295mm!important;margin:0 auto!important;padding:1mm 0!important}
+ }
+ .branch-sheet-section{box-sizing:border-box!important;width:208mm!important;max-width:208mm!important;margin-left:auto!important;margin-right:auto!important}
 `+"</style>");
 
  $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
