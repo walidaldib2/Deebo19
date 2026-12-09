@@ -94,6 +94,22 @@ async function main() {
   const exportedBackup = await db.backup();
   assert.equal(exportedBackup.report_archives.length, 1, "External backup must include report archives");
 
+  // Permanent deletion in the document vault removes both the document row and its stored attachments.
+  const vaultDocument = await db.save("documents", {
+    title: "مستند اختبار الحذف", category: "اختبار", reference: "delete-test.pdf", source: "general-vault"
+  });
+  const vaultAttachment = await db.saveAttachment(vaultDocument.id, new Blob(["vault test file"], { type: "application/pdf" }));
+  assert.equal((await db.attachments(vaultDocument.id)).length, 1);
+  const deletionResult = await db.deleteDocument(vaultDocument.id, "اختبار حذف الخزنة");
+  assert.equal(deletionResult.deleted_attachments, 1);
+  assert.equal(await db.getRecord(vaultDocument.id), null, "Deleted vault document must no longer exist");
+  assert.equal(await db.getAttachment(vaultAttachment.id), null, "Deleted vault attachment bytes must no longer exist");
+  assert.ok((await db.audit(20)).some(item => item.action === "permanent_delete" && item.record_id === vaultDocument.id),
+    "Permanent document deletion must leave an audit entry");
+  const protectedDocument = await db.save("documents", { title: "مستند عادي", source: "other" });
+  await assert.rejects(() => db.deleteDocument(protectedDocument.id), /خزنة الملفات فقط/,
+    "Permanent vault deletion must reject documents outside the general file vault");
+
   // Team mode queue is durable, ordered, retryable, idempotent, and separate from local-only behavior.
   await db.setTeamContext({ org_id: "org-qa", user_id: "user-qa", display_name: "اختبار" });
   await assert.rejects(() => db.setTeamContext({ org_id: "another-org", user_id: "user-qa" }), /إدارة واحدة/);

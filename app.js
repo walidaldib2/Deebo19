@@ -732,7 +732,7 @@ function generalFileVaultPage(){
   const categoryOptions=["الكل",...categories].map(c=>'<option value="'+esc(c)+'" '+(selectedCategory===c?'selected':'')+'>'+esc(c)+'</option>').join("");
   const cards=visible.map(x=>{
    const p=x.record.payload||{},file=x.files[0],name=file?.name||p.reference||"ملف بدون مرفق";
-   return '<article class="card vault-file"><h3>'+esc(p.title||name)+'</h3><p class="muted">'+esc(p.category||"بدون تصنيف")+' · '+esc(p.document_date||"تاريخ غير محدد")+'</p><p>'+esc(name)+'</p>'+(p.notes?'<p>'+esc(p.notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-vault-open="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>فتح الملف</button><button type="button" class="secondary" data-vault-download="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>حفظ نسخة</button><button type="button" class="secondary" data-vault-edit="'+esc(x.record.id)+'">تعديل البيانات</button><button type="button" class="danger" data-vault-archive="'+esc(x.record.id)+'">أرشفة / إزالة من العرض</button></div></article>';
+   return '<article class="card vault-file"><h3>'+esc(p.title||name)+'</h3><p class="muted">'+esc(p.category||"بدون تصنيف")+' · '+esc(p.document_date||"تاريخ غير محدد")+'</p><p>'+esc(name)+'</p>'+(p.notes?'<p>'+esc(p.notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-vault-open="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>فتح الملف</button><button type="button" class="secondary" data-vault-download="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>حفظ نسخة</button><button type="button" class="secondary" data-vault-edit="'+esc(x.record.id)+'">تعديل البيانات</button><button type="button" class="danger" data-vault-archive="'+esc(x.record.id)+'">أرشفة / إزالة من العرض</button><button type="button" class="danger" data-vault-delete="'+esc(x.record.id)+'">حذف نهائي</button></div></article>';
   }).join("");
   area.innerHTML=pageHead("خزنة المستندات والملفات",'<button class="secondary" id="vaultBack">العودة إلى البيانات</button>')+
    '<div class="card"><p class="muted">أرشيف مستقل لحفظ الصور وملفات PDF وWord وExcel وغيرها. تُحفظ الملفات الأصلية محليًا على الجهاز، ولا تُقرأ محتوياتها أو تُضاف بياناتها تلقائيًا من هذا القسم.</p><div class="notice">الحد الحالي للمرفق الواحد 15 ميجابايت. الملفات لا تُرفع إلى أي خدمة خارجية.</div>'+
@@ -769,6 +769,13 @@ function generalFileVaultPage(){
   $("#vaultCancelEdit")?.addEventListener("click",()=>{editing=null;load();});
   $$("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
   $$("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
+  $$("[data-vault-delete]").forEach(b=>b.onclick=async()=>{
+   const id=b.dataset.vaultDelete;
+   if(!confirm("حذف نهائي؟ سيتم حذف المستند وجميع مرفقاته من التخزين المحلي، ولن يمكن استعادته من الخزنة."))return;
+   b.disabled=true;b.textContent="جارٍ الحذف...";
+   try{const result=await DebooDB.deleteDocument(id,"حذف نهائي من خزنة المستندات");toast("تم حذف المستند ومرفقاته ("+result.deleted_attachments+").");if(editing?.id===id)editing=null;await load();}
+   catch(error){toast(error.message||"تعذر حذف المستند.");b.disabled=false;b.textContent="حذف نهائي";}
+  });
   let vaultPreviewUrl=null;
   const closeVaultPreview=()=>{
    const modal=document.getElementById("vaultPreviewModal");

@@ -238,6 +238,25 @@ window.DebooDB = (() => {
     try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
     return row;
   }
+  async function deleteDocument(id,reason="حذف مستند من خزنة المستندات") {
+    const old=await get("records",id);
+    if(!old)throw new Error("المستند غير موجود.");
+    if(old.entity_type!=="documents"||old.payload?.source!=="general-vault")
+      throw new Error("الحذف النهائي متاح لمستندات خزنة الملفات فقط.");
+    const linked=await attachments(id),d=await openDB();
+    const auditItem=makeAudit("permanent_delete",id,old,{deleted_attachments:linked.length},reason);
+    await new Promise((resolve,reject)=>{
+      const tx=d.transaction(["records","attachments","audit_logs"],"readwrite");
+      tx.objectStore("records").delete(id);
+      linked.forEach(item=>tx.objectStore("attachments").delete(item.id));
+      tx.objectStore("audit_logs").put(auditItem);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("تعذر حذف المستند ومرفقاته."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حذف المستند."));
+    });
+    try{await createAutoBackup();}catch(error){console.warn("DEEB document deletion backup:",error);}
+    return {id,deleted_attachments:linked.length};
+  }
   async function softDelete(id,reason="نقل بند مرور دراجة إلى المحذوفات") {
     const old=await get("records",id);
     if(!old)throw new Error("بند المرور غير موجود.");
@@ -942,5 +961,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
