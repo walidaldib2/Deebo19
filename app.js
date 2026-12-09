@@ -9,10 +9,10 @@ branches:[["name","اسم الفرع","text",1],["code","كود الفرع","tex
 patrol_people:[["name","اسم فرد الدورية","text",1],["employee_no","الرقم الوظيفي","text"],["phone","رقم الهاتف","tel"],["branch","الفرع","text"],["job","الوظيفة","text"],["status","الحالة","select","متاح|إجازة|موقوف"]],
 emergency_people:[["name","اسم فرد الطوارئ","text",1],["specialty","التخصص","text"],["phone","رقم الهاتف","tel"],["branch","الفرع","text"],["availability","التوفر","select","متاح|مشغول|إجازة"]],
 bikes:[["number","رقم الدراجة","text",1],["code","كود الدراجة","text"],["type","نوع الدراجة","text"],["description","الوصف","text"],["status","الحالة","select","جاهزة|بالمرور|صيانة|متوقفة"]],
-patrol_sites:[["name","اسم المكان","text",1],["site_type","نوع المكان","select","مخزن|معرض|مركز خدمة",1],["address","العنوان / الوصف","text"],["lat","خط العرض","number"],["lng","خط الطول","number"],["notes","ملاحظات","textarea"]],
+patrol_sites:[["name","اسم المكان","text",1],["site_type","نوع المكان","select","مخزن|معرض|مركز خدمة|موقع",1],["address","العنوان / الوصف","text"],["lat","خط العرض","number"],["lng","خط الطول","number"],["notes","ملاحظات","textarea"]],
 managers:[["name","اسم المدير","text",1],["department","القسم","text"],["phone","رقم التواصل","tel"],["branches","الفروع التابعة","text"]],
 branch_patrols:[["branch","الفرع","text",1],["supervisor","المشرف","text",1],["responsible","المسؤول","text"],["patrol_date","تاريخ المرور","date",1],["patrol_time","ساعة المرور","time",1],["condition","حالة الفرع","select","جيد|ملاحظات|مخالفة|مغلق"],["notes","الملاحظات","textarea"]],
-bike_patrols:[["bike","الدراجة","text",1],["person","اسم الفرد القائم بالمرور","text",1],["patrol_date","تاريخ المرور","date",1],["site_type","نوع المكان","select","مخزن|معرض|مركز خدمة",1],["site","تفاصيل المكان","text",1],["patrol_time","توقيت الوصول","time",1],["location_url","رابط موقع واتساب","url"],["lat","خط العرض","number"],["lng","خط الطول","number"],["notes","ملاحظات","textarea"]],
+bike_patrols:[["bike","الدراجة","text",1],["person","اسم الفرد القائم بالمرور","text",1],["patrol_date","تاريخ المرور","date",1],["site_type","نوع المكان","select","مخزن|معرض|مركز خدمة|موقع",1],["site","تفاصيل المكان","text",1],["patrol_time","توقيت الوصول","time",1],["location_url","رابط موقع واتساب","url"],["lat","خط العرض","number"],["lng","خط الطول","number"],["notes","ملاحظات","textarea"]],
 manager_rounds:[["manager","مدير القسم","text",1],["department","القسم","text"],["branches","الفروع التي تمت زيارتها","text"],["patrol_date","تاريخ المرور","date",1],["patrol_time","توقيت المرور","time",1],["result","نتيجة المرور","textarea"]],
 incidents:[["incident_type","نوع البلاغ","select","أمني|تشغيلي|فني|إداري|حادث|أخرى",1],["incident_date","تاريخ البلاغ","date",1],["incident_time","وقت البلاغ","time",1],["branch","الفرع / الموقع","text"],["responsible","المسؤول","text"],["priority","الأولوية","select","عاجل|مرتفع|متوسط|منخفض"],["status","الحالة","select","جديد|قيد المعالجة|بانتظار إجراء|مغلق"],["description","وصف البلاغ","textarea",1],["lat","خط العرض","number"],["lng","خط الطول","number"],["action_taken","الإجراءات المتخذة","textarea"]],
 tasks:[["title","عنوان المهمة","text",1],["responsible","المسؤول","text"],["branch","الفرع","text"],["start_date","تاريخ البداية","date"],["due_date","تاريخ النهاية","date"],["priority","الأولوية","select","عاجل|مرتفع|متوسط|منخفض"],["status","الحالة","select","جديدة|جارية|مكتملة|متأخرة"],["progress","نسبة الإنجاز %","number"],["notes","ملاحظات","textarea"]],
@@ -35,8 +35,8 @@ fields.handovers.unshift(["handover_date","تاريخ الشفت","date",1]);
 fields.emergencies.unshift(["emergency_date","تاريخ الحالة","date",1]);
 fields.tasks.unshift(["work_date","تاريخ العمل","date",1]);
 fields.absences.find(f=>f[0]==="shift")[4]=1;
-const pageGroups={follow:["daily_rosters","branch_patrols","written_reports","memos"],data:["branches","patrol_people","bikes","patrol_sites","managers","documents","custom_data"],emergency:["emergencies","emergency_people"]};
-const sectionMenus={bikeAnalyticsGroup:{title:"إحصائيات الدراجات",items:[["bikeStatBike","أداء كل دراجة"],["bikeStatPerson","أداء كل مسؤول قائم بالمرور"],["bikeStatSite","عدد زيارات كل موقع خلال فترة"],["bikeStatTime","أوقات المرور والنشاط"],["bikeStatShift","إحصائيات الورديات"],["bikeStatCompare","المقارنات والتحليلات"],["bikeStatQuality","جودة واكتمال البيانات"],["bikeStatOverall","التقرير الإجمالي"]] },bikesGroup:{title:"الدراجات",items:[["bikeData","بيانات الدراجات وترتيبها"],["bikeShiftAssignments","توزيع الدراجات والراكبين للشفت"],["bikepatrol","تسجيل ومتابعة المرور"],["bikeMaps","خرائط المرور الحالية والسابقة"],["bikeMapReports","تقارير الخرائط وأرشيفها"],["bikeAnalytics","الإحصائيات الشاملة والخريطة الحرارية"],["bikeAnalyticsGroup","التقارير الإحصائية التفصيلية"],["bikePatrolDeleted","محذوفات سجلات المرور"]]},dataGroup:{title:"البيانات الأساسية",items:[["branches","الفروع"],["patrol_people","أفراد الدوريات"],["bikes","بيانات الدراجات"],["patrol_sites","المخازن والمعارض ومراكز الخدمة"],["managers","مديرو الأقسام"],["employees","بيانات الموظفين"],["documents","المستندات"],["custom_data","بيانات إضافية"],["smartDocuments","المستندات الذكية"],["staffDailyRoster","اليومية"],["generalFileVault","خزنة المستندات والملفات"]]},operations:{title:"التشغيل الميداني",items:[["follow","متابعة الفروع"],["map","خط سير المرور اليومي"],["managerRounds","مرور المديرين"],["tasks","المهام والتكليفات"],["handovers","تسليم واستلام الشفت"]]},security:{title:"إدارة الأمن",items:[["attendance","الغياب والاستئذان"],["incidents","الحوادث والبلاغات"],["emergency","الطوارئ"]]},reportsGroup:{title:"التقارير والإحصائيات",items:[["reports","مركز التقارير"],["stats","الإحصائيات"]]}};
+const pageGroups={follow:["daily_rosters","branch_patrols","written_reports","memos"],data:["branches","patrol_people","patrol_sites","managers","documents","custom_data"],emergency:["emergencies","emergency_people"]};
+const sectionMenus={bikeAnalyticsGroup:{title:"إحصائيات الدراجات",items:[["bikeStatBike","أداء كل دراجة"],["bikeStatPerson","أداء كل مسؤول قائم بالمرور"],["bikeStatSite","عدد زيارات كل موقع خلال فترة"],["bikeStatTime","أوقات المرور والنشاط"],["bikeStatShift","إحصائيات الورديات"],["bikeStatCompare","المقارنات والتحليلات"],["bikeStatQuality","جودة واكتمال البيانات"],["bikeStatOverall","التقرير الإجمالي"]] },bikesGroup:{title:"الدراجات",items:[["bikeData","بيانات الدراجات وترتيبها"],["bikeShiftAssignments","توزيع الدراجات والراكبين للشفت"],["bikepatrol","تسجيل ومتابعة المرور"],["map","خط سير المرور اليومي"],["bikeMaps","خرائط المرور الحالية والسابقة"],["bikeMapReports","تقارير الخرائط وأرشيفها"],["bikeAnalytics","الإحصائيات الشاملة والخريطة الحرارية"],["bikeAnalyticsGroup","التقارير الإحصائية التفصيلية"],["bikePatrolDeleted","محذوفات سجلات المرور"]]},dataGroup:{title:"البيانات الأساسية",items:[["branches","الفروع"],["patrol_people","أفراد الدوريات"],["patrol_sites","المخازن والمعارض ومراكز الخدمة"],["managers","مديرو الأقسام"],["documents","المستندات"],["custom_data","بيانات إضافية"],["smartDocuments","المستندات الذكية"],["staffDailyRoster","اليومية"],["generalFileVault","خزنة المستندات والملفات"]]},operations:{title:"التشغيل الميداني",items:[["follow","متابعة الفروع"],["managerRounds","مرور المديرين"],["tasks","المهام والتكليفات"],["handovers","تسليم واستلام الشفت"]]},security:{title:"إدارة الأمن",items:[["employees","سجل الموظفين"],["attendance","الغياب والاستئذان"],["incidents","الحوادث والبلاغات"],["emergency","الطوارئ"]]},reportsGroup:{title:"التقارير والإحصائيات",items:[["reports","مركز التقارير"],["stats","الإحصائيات"]]}};
 let cache=[],currentPage="home",currentType=null,currentEdit=null,currentEmployeeDetailId=null,weatherTimer=null,archiveTimer=null,searchTerm="",deferredInstallPrompt=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize=v=>String(v||"").trim().toLocaleLowerCase("ar").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
@@ -199,7 +199,8 @@ async function storePin(pin){if(!crypto?.subtle)throw Error("التشفير ال
 async function verifyPin(pin){const cfg=JSON.parse(localStorage.getItem("deboo16_pin_v1")||"null");if(!cfg)return true;const attempts=JSON.parse(localStorage.getItem("deboo16_pin_attempts")||"{\"count\":0,\"until\":0}");if(Date.now()<attempts.until)throw Error("تم إيقاف المحاولة مؤقتًا. حاول بعد قليل.");const hash=await derivePin(pin,fromB64(cfg.salt));const a=new Uint8Array(hash),b=fromB64(cfg.hash);let diff=a.length^b.length;for(let i=0;i<Math.min(a.length,b.length);i++)diff|=a[i]^b[i];if(diff){attempts.count++;if(attempts.count>=5){attempts.count=0;attempts.until=Date.now()+30000;}localStorage.setItem("deboo16_pin_attempts",JSON.stringify(attempts));return false;}localStorage.removeItem("deboo16_pin_attempts");return true}
 $("#loginBtn").onclick=async()=>{try{const ok=await verifyPin($("#authPassword").value);if(!ok){$("#authMessage").textContent="رمز PIN غير صحيح.";$("#authPassword").value="";return;}$("#authPassword").value="";await openApplication()}catch(e){$("#authMessage").textContent=e.message}};
 async function refresh(){try{const [active,archived]=await Promise.all([DebooDB.all(),DebooDB.all({archived:true})]);cache=[...active,...archived];$("#branchCount").textContent=cache.filter(x=>x.entity_type==="branches"&&!x.is_archived).length;$("#followCount").textContent=cache.filter(x=>["branch_patrols","manager_rounds"].includes(x.entity_type)&&!x.is_archived).length}catch(e){toast("تعذر تحميل البيانات: "+e.message)}}
-function pageHead(title,actions=""){const bikePages=["bikesGroup","bikeData","bikeShiftAssignments","bikepatrol","bikeMaps","bikeMapReports","bikeAnalytics","bikeAnalyticsGroup","bikeStatBike","bikeStatPerson","bikeStatSite","bikeStatTime","bikeStatShift","bikeStatCompare","bikeStatQuality","bikeStatOverall","bikePatrolDeleted"];const backBike=bikePages.includes(currentPage)?`<button class="secondary" type="button" data-back-bikes>رجوع لقسم الدراجات</button>`:"";const backHome=currentPage==="landing"?"":`<button class="secondary" type="button" data-back-home>رجوع للقائمة الرئيسية</button>`;return `<div class="page-head"><h1>${title}</h1><div class="actions no-print">${backBike}${backHome}${actions}</div></div>`}
+const pageParents={bikeData:"bikesGroup",bikeShiftAssignments:"bikesGroup",bikepatrol:"bikesGroup",map:"bikesGroup",bikeMaps:"bikesGroup",bikeMapReports:"bikesGroup",bikeAnalytics:"bikesGroup",bikeAnalyticsGroup:"bikesGroup",bikeStatBike:"bikesGroup",bikeStatPerson:"bikesGroup",bikeStatSite:"bikesGroup",bikeStatTime:"bikesGroup",bikeStatShift:"bikesGroup",bikeStatCompare:"bikesGroup",bikeStatQuality:"bikesGroup",bikeStatOverall:"bikesGroup",bikePatrolDeleted:"bikesGroup",follow:"operations",managerRounds:"operations",tasks:"operations",handovers:"operations",employees:"security",attendance:"security",incidents:"security",emergency:"security",branches:"dataGroup",patrol_people:"dataGroup",patrol_sites:"dataGroup",managers:"dataGroup",documents:"dataGroup",custom_data:"dataGroup",smartDocuments:"dataGroup",staffDailyRoster:"dataGroup",generalFileVault:"dataGroup",reports:"reportsGroup",stats:"reportsGroup"};
+function pageHead(title,actions=""){const parent=pageParents[currentPage];const parentLabel=parent==="bikesGroup"?"قسم الدراجات":parent==="operations"?"التشغيل الميداني":parent==="security"?"إدارة الأمن":parent==="dataGroup"?"البيانات الأساسية":parent==="reportsGroup"?"التقارير والإحصائيات":"";const backSection=parent?'<button class="secondary" type="button" data-back-section="'+parent+'">رجوع إلى '+parentLabel+'</button>':"";const backHome=currentPage==="landing"?"":'<button class="secondary" type="button" data-back-home>رجوع للقائمة الرئيسية</button>';return '<div class="page-head"><h1>'+title+'</h1><div class="actions no-print">'+backSection+backHome+actions+'</div></div>'}
 function stats(items){return `<div class="stats">${items.map(x=>`<div class="stat"><strong>${x[1]}</strong><span>${x[0]}</span></div>`).join("")}</div>`}
 function orderedBikes(list){return [...list].sort((a,b)=>{const ao=Number(a.payload?.sort_order),bo=Number(b.payload?.sort_order),av=Number.isFinite(ao)&&ao>0?ao:Number.MAX_SAFE_INTEGER,bv=Number.isFinite(bo)&&bo>0?bo:Number.MAX_SAFE_INTEGER;return av-bv||String(a.created_at||"").localeCompare(String(b.created_at||""));});}
 async function moveBikeOrder(id,direction){const bikes=orderedBikes(cache.filter(r=>r.entity_type==="bikes"&&!r.is_archived)),index=bikes.findIndex(r=>r.id===id),next=index+direction;if(index<0||next<0||next>=bikes.length)return;[bikes[index],bikes[next]]=[bikes[next],bikes[index]];for(let i=0;i<bikes.length;i++)await DebooDB.save("bikes",{...(bikes[i].payload||{}),sort_order:i+1},bikes[i].id);await refresh();renderEntity("bikes");toast("تم حفظ ترتيب الدراجات الجديد.");}
@@ -627,7 +628,7 @@ function home(){if(localStorage.getItem("deboo_weather_city")==="Shibin El Kom")
 async function weather(city){if(!city)return;localStorage.setItem("deboo_weather_city",city);$("#weatherDesc").textContent="جارٍ جلب البيانات...";try{const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ar&format=json`);const j=await g.json();if(!j.results?.length)throw Error("لم يتم العثور على الموقع");await weatherCoords(j.results[0].latitude,j.results[0].longitude,j.results[0].name)}catch(e){$("#weatherDesc").textContent="تعذر تحديث الطقس";$("#weatherExtra").textContent=e.message}}
 async function weatherCoords(lat,lon,name="موقعك"){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&timezone=auto`);if(!r.ok)throw Error("خدمة الطقس غير متاحة");const j=await r.json(),c=j.current;const desc=({0:"سماء صافية",1:"غالبًا صافٍ",2:"غائم جزئيًا",3:"غائم",45:"ضباب",48:"ضباب متجمد",51:"رذاذ خفيف",61:"مطر خفيف",63:"مطر متوسط",65:"مطر غزير",71:"ثلوج خفيفة",80:"زخات مطر",95:"عواصف رعدية"})[c.weather_code]||"حالة جوية متغيرة";$("#weatherTemp").textContent=Math.round(c.temperature_2m)+"°";$("#weatherDesc").textContent=desc+" — "+name;$("#weatherExtra").textContent=`الرطوبة ${c.relative_humidity_2m}% • الرياح ${c.wind_speed_10m} كم/س • المحسوسة ${c.apparent_temperature}°`;$("#weatherUpdated").textContent="آخر تحديث: "+new Date().toLocaleTimeString("ar-EG")}catch(e){$("#weatherDesc").textContent="تعذر تحديث الطقس";$("#weatherExtra").textContent=e.message}}
 function groupPage(p){const list=pageGroups[p]||[];area.innerHTML=pageHead(p==="follow"?"متابعة الفروع":"البيانات الأساسية")+"<div class=\"subnav\">"+list.map((t,i)=>"<button data-type=\""+t+"\" class=\""+(i===0?"active":"")+"\">"+labels[t]+"</button>").join("")+"</div><div id=\"groupContent\"></div>";$$(".subnav button").forEach(b=>b.onclick=()=>{$$(".subnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentEdit=null;currentEmployeeDetailId=null;renderEntity(b.dataset.type)});renderEntity(list[0]);}
-function dataManagementPage(){const section=sectionMenus.dataGroup,icons={branches:"🏢",patrol_people:"👥",bikes:"🏍️",patrol_sites:"📍",managers:"👔",employees:"🧑‍💼",documents:"📁",custom_data:"🗂️",smartDocuments:"🧠",staffDailyRoster:"📋",generalFileVault:"🗃️"};area.innerHTML=pageHead("البيانات الأساسية")+"<div class=\"tiles section-tiles\">"+section.items.map(item=>"<button class=\"tile section-tile\" type=\"button\" data-subpage=\""+item[0]+"\"><span class=\"section-tile-icon\" aria-hidden=\"true\">"+(icons[item[0]]||"◆")+"</span><b>"+item[1]+"</b></button>").join("")+"</div>";area.querySelectorAll("[data-subpage]").forEach(button=>button.addEventListener("click",()=>render(button.dataset.subpage)));}
+function dataManagementPage(){const section=sectionMenus.dataGroup,icons={branches:"🏢",patrol_people:"👥",patrol_sites:"📍",managers:"👔",employees:"🧑‍💼",documents:"📁",custom_data:"🗂️",smartDocuments:"🧠",staffDailyRoster:"📋",generalFileVault:"🗃️"};area.innerHTML=pageHead("البيانات الأساسية")+"<div class=\"tiles section-tiles\">"+section.items.map(item=>"<button class=\"tile section-tile\" type=\"button\" data-subpage=\""+item[0]+"\"><span class=\"section-tile-icon\" aria-hidden=\"true\">"+(icons[item[0]]||"◆")+"</span><b>"+item[1]+"</b></button>").join("")+"</div>";area.querySelectorAll("[data-subpage]").forEach(button=>button.addEventListener("click",()=>render(button.dataset.subpage)));}
 function smartDocumentsPage(){area.innerHTML=pageHead("المستندات الذكية",'<button class="secondary" id="backToData">العودة إلى البيانات</button>')+'<div class="card"><h3>قراءة المستندات وإضافة بياناتها</h3><p class="muted">هذا القسم مخصص لاستيراد صور المستندات وملفات PDF، واستخراج البيانات منها ثم مراجعتها قبل إضافتها إلى السجلات المناسبة.</p><div class="notice">واجهة القراءة والاعتماد ستُفعّل بعد تجهيز محرك OCR العربي وقراءة PDF محليًا داخل التطبيق. لن تُرسل الملفات أو البيانات إلى الإنترنت، ولن تُضاف أي بيانات تلقائيًا دون مراجعتك.</div></div>';$("#backToData").onclick=()=>render("data");}
 function staffDailyRosterPage(){
  const today=localISODate(),shifts=["الوردية الأولى","الوردية الثانية","الوردية الثالثة"];
@@ -731,7 +732,7 @@ function generalFileVaultPage(){
   const categoryOptions=["الكل",...categories].map(c=>'<option value="'+esc(c)+'" '+(selectedCategory===c?'selected':'')+'>'+esc(c)+'</option>').join("");
   const cards=visible.map(x=>{
    const p=x.record.payload||{},file=x.files[0],name=file?.name||p.reference||"ملف بدون مرفق";
-   return '<article class="card vault-file"><h3>'+esc(p.title||name)+'</h3><p class="muted">'+esc(p.category||"بدون تصنيف")+' · '+esc(p.document_date||"تاريخ غير محدد")+'</p><p>'+esc(name)+'</p>'+(p.notes?'<p>'+esc(p.notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-vault-open="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>فتح الملف</button><button type="button" class="secondary" data-vault-download="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>حفظ نسخة</button><button type="button" class="secondary" data-vault-edit="'+esc(x.record.id)+'">تعديل البيانات</button><button type="button" class="danger" data-vault-archive="'+esc(x.record.id)+'">أرشفة / إزالة من العرض</button></div></article>';
+   return '<article class="card vault-file"><h3>'+esc(p.title||name)+'</h3><p class="muted">'+esc(p.category||"بدون تصنيف")+' · '+esc(p.document_date||"تاريخ غير محدد")+'</p><p>'+esc(name)+'</p>'+(p.notes?'<p>'+esc(p.notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-vault-open="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>فتح الملف</button><button type="button" class="secondary" data-vault-download="'+esc(file?.id||"")+'" '+(!file?'disabled':'')+'>حفظ نسخة</button><button type="button" class="secondary" data-vault-edit="'+esc(x.record.id)+'">تعديل البيانات</button><button type="button" class="danger" data-vault-archive="'+esc(x.record.id)+'">أرشفة / إزالة من العرض</button><button type="button" class="danger" data-vault-delete="'+esc(x.record.id)+'">حذف نهائي</button></div></article>';
   }).join("");
   area.innerHTML=pageHead("خزنة المستندات والملفات",'<button class="secondary" id="vaultBack">العودة إلى البيانات</button>')+
    '<div class="card"><p class="muted">أرشيف مستقل لحفظ الصور وملفات PDF وWord وExcel وغيرها. تُحفظ الملفات الأصلية محليًا على الجهاز، ولا تُقرأ محتوياتها أو تُضاف بياناتها تلقائيًا من هذا القسم.</p><div class="notice">الحد الحالي للمرفق الواحد 15 ميجابايت. الملفات لا تُرفع إلى أي خدمة خارجية.</div>'+
@@ -768,6 +769,13 @@ function generalFileVaultPage(){
   $("#vaultCancelEdit")?.addEventListener("click",()=>{editing=null;load();});
   $$("[data-vault-edit]").forEach(b=>b.onclick=async()=>{const row=await DebooDB.getRecord(b.dataset.vaultEdit);if(row){editing=row;load();}});
   $$("[data-vault-archive]").forEach(b=>b.onclick=async()=>{if(!confirm("إزالة هذا الملف من قائمة الخزنة؟ سيظل المرفق محفوظًا داخل قاعدة البيانات المحلية."))return;try{await DebooDB.archive(b.dataset.vaultArchive,"إزالة ملف من عرض خزنة المستندات");toast("تمت أرشفة الملف وإخفاؤه من القائمة.");await load();}catch(error){toast(error.message||"تعذرت الأرشفة.");}});
+  $$("[data-vault-delete]").forEach(b=>b.onclick=async()=>{
+   const id=b.dataset.vaultDelete;
+   if(!confirm("حذف نهائي؟ سيتم حذف المستند وجميع مرفقاته من التخزين المحلي، ولن يمكن استعادته من الخزنة."))return;
+   b.disabled=true;b.textContent="جارٍ الحذف...";
+   try{const result=await DebooDB.deleteDocument(id,"حذف نهائي من خزنة المستندات");toast("تم حذف المستند ومرفقاته ("+result.deleted_attachments+").");if(editing?.id===id)editing=null;await load();}
+   catch(error){toast(error.message||"تعذر حذف المستند.");b.disabled=false;b.textContent="حذف نهائي";}
+  });
   let vaultPreviewUrl=null;
   const closeVaultPreview=()=>{
    const modal=document.getElementById("vaultPreviewModal");
@@ -1709,27 +1717,40 @@ async function openArchivePage(){
 }
 async function openBackupPage(){
  area.innerHTML=pageHead("النسخ الاحتياطي والاستعادة")+`
- <div class="card"><h3>نسخة احتياطية خارجية</h3><p class="muted">نزّل ملف JSON يحتوي على بيانات التطبيق ومرفقاته، واحتفظ به خارج الهاتف في مكان آمن.</p><div class="actions"><button class="primary" id="backupBtn">إنشاء وتنزيل نسخة احتياطية</button><label class="secondary">استعادة نسخة JSON من ملف <input id="restoreFile" type="file" accept="application/json" hidden></label></div><p class="muted">الاستعادة تستبدل البيانات الحالية بمحتويات النسخة المختارة. أنشئ نسخة حديثة أولًا.</p></div>
+ <div class="card"><h3>نسخة احتياطية خارجية</h3><p class="muted">نزّل ملف JSON يحتوي على بيانات التطبيق ومرفقاته، واحتفظ به خارج الهاتف في مكان آمن.</p><div class="actions"><button class="primary" id="backupBtn">إنشاء وتنزيل نسخة احتياطية</button><label class="secondary">استعادة نسخة JSON من ملف <input id="restoreFile" type="file" accept="application/json" hidden></label></div><p id="backupStatus" class="notice" role="status" aria-live="polite" hidden></p><p class="muted">الاستعادة تستبدل البيانات الحالية بمحتويات النسخة المختارة. أنشئ نسخة حديثة أولًا.</p></div>
  <div class="card"><h3>النسخ التلقائية على هذا الجهاز</h3><p class="muted">يحاول التطبيق إنشاء نسخة تلقائية يوميًا ويحتفظ بآخر 3 نسخ. النسخ المحلية لا تحمي عند فقد الهاتف أو حذف بيانات التطبيق.</p><div id="autoBackupArea" class="muted">جارٍ تحميل النسخ التلقائية...</div></div>`;
- $("#backupBtn").onclick=async()=>{const button=$("#backupBtn");button.disabled=true;try{const b=await DebooDB.backup();const result=await DebooDB.downloadBlob(new Blob([JSON.stringify(b,null,2)],{type:"application/json"}),"DEEB-backup-"+new Date().toISOString().slice(0,10)+".json");toast(result.saved?"تم حفظ النسخة الاحتياطية في "+(result.path||"التنزيلات/DEEB"):"بدأ تنزيل النسخة؛ لم يتم تأكيد حفظها. تحقق من وجود ملف JSON قبل الاعتماد عليه.");}catch(e){toast("تعذر إنشاء النسخة الاحتياطية: "+(e.message||e));}finally{button.disabled=false;}};
+ $("#backupBtn").onclick=async()=>{const button=$("#backupBtn"),status=$("#backupStatus"),original=button.textContent;const show=message=>{if(status){status.hidden=false;status.textContent=message;}};button.disabled=true;button.textContent="جارٍ تجهيز النسخة...";show("بدأ إنشاء النسخة الاحتياطية. لا تغلق التطبيق حتى يكتمل الحفظ.");try{if(!window.DEEBNativePlugins?.FileExport)throw new Error("خدمة حفظ الملفات في أندرويد غير متاحة داخل التطبيق.");const result=await DebooDB.exportBackupToFile("DEEB-backup-"+new Date().toISOString().slice(0,10)+".json",progress=>{const mb=(progress.bytes/1048576).toFixed(2);show("جارٍ حفظ البيانات... تم تجهيز "+mb+" ميجابايت.");});show("تم حفظ النسخة الاحتياطية بنجاح في "+(result.path||"التنزيلات/DEEB")+".");toast("تم حفظ النسخة الاحتياطية في "+(result.path||"التنزيلات/DEEB"));}catch(e){console.error("DEEB backup export failed:",e);const message="تعذر إنشاء النسخة الاحتياطية: "+(e.message||e);show(message);toast(message);}finally{button.disabled=false;button.textContent=original;}};
  $("#restoreFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!confirm("سيتم استبدال السجلات الحالية بالنسخة المختارة. هل تريد المتابعة؟"))return;await DebooDB.restore(obj);await refresh();toast("اكتملت الاستعادة");openBackupPage();}catch(err){toast("فشلت الاستعادة: "+err.message)}};
+ const host=$("#autoBackupArea");
  try{
-  const host=$("#autoBackupArea");
   const latest=await DebooDB.createAutoBackup();
   const backups=await DebooDB.automaticBackups();
   const status=latest.reason==="attachments-over-limit"?"تخطى التطبيق النسخة التلقائية اليوم لأن حجم المرفقات تجاوز 30 ميجابايت.":latest.updated?"تم تحديث النسخة التلقائية لهذا اليوم.":latest.created?"تم إنشاء النسخة التلقائية لهذا اليوم.":"لم يتم تأكيد تحديث نسخة جديدة.";
   host.innerHTML='<div class="notice">'+esc(status)+'</div>'+(backups.length?'<b>النسخ المحفوظة:</b>'+backups.map(x=>'<div class="notice">'+esc(x.date)+' — '+x.record_count+' سجل — '+x.attachment_count+' مرفق <button class="tiny" data-auto-restore="'+x.id+'">استعادة هذه النسخة</button></div>').join(""):"لا توجد نسخ تلقائية محفوظة.");
   host.querySelectorAll("[data-auto-restore]").forEach(btn=>btn.onclick=async()=>{if(!confirm("سيتم استبدال بيانات العمل الحالية بهذه النسخة. هل لديك نسخة خارجية حديثة؟"))return;btn.disabled=true;try{await DebooDB.restoreAutoBackup(btn.dataset.autoRestore);await refresh();toast("تمت استعادة النسخة التلقائية.");openBackupPage();}catch(e){toast("تعذرت الاستعادة: "+e.message);}finally{btn.disabled=false;}});
- }catch(e){host.textContent="تعذر تحميل النسخ التلقائية: "+e.message;}
+ }catch(e){console.error("DEEB automatic backup status failed:",e);host.textContent="تعذر تحميل النسخ التلقائية: "+e.message;}
 }
 async function bikeAnalyticsPage(){
  area.innerHTML=pageHead("إحصائيات وتحليل مرور الدراجات")+'<div class="card">جارٍ تحليل سجلات المرور المحفوظة...</div>';
  const [active,archived]=await Promise.all([DebooDB.all({archived:false}),DebooDB.all({archived:true})]);
  const records=[...active,...archived].filter(r=>!r.is_deleted);
  const registry=orderedBikes(records.filter(r=>r.entity_type==="bikes"&&!r.is_archived));
- const visits=records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time);
+ const isValidPatrolDate=value=>{
+  const date=String(value||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const [y,m,d]=date.split("-").map(Number),check=new Date(y,m-1,d);
+  return check.getFullYear()===y&&check.getMonth()===m-1&&check.getDate()===d;
+ };
+ const uniqueRecords=new Map();
+ records.filter(r=>r.entity_type==="bike_patrols"&&r.payload?.patrol_date&&r.payload?.patrol_time).forEach(r=>{
+  const key=String(r.id||"").trim();
+  if(!key){uniqueRecords.set("missing:"+uniqueRecords.size,r);return;}
+  const previous=uniqueRecords.get(key);
+  if(!previous||String(r.updated_at||r.created_at||"")>=String(previous.updated_at||previous.created_at||""))uniqueRecords.set(key,r);
+ });
+ const visits=[...uniqueRecords.values()];
  const today=localISODate();
- const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+ const validDates=visits.map(r=>String(r.payload.patrol_date||"").slice(0,10)).filter(isValidPatrolDate).sort();
  const initialFrom=validDates[0]||today;
  let selectedFrom=initialFrom,selectedTo=today;
  const normalizeDigits=value=>String(value??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -1744,14 +1765,14 @@ async function bikeAnalyticsPage(){
  };
  const dateTimeOf=row=>{
   const date=String(row.payload?.patrol_date||"").slice(0,10),t=timeParts(row.payload?.patrol_time);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!t)return null;
+  if(!isValidPatrolDate(date)||!t)return null;
   const [y,m,d]=date.split("-").map(Number),value=new Date(y,m-1,d,t.hour,t.minute,0,0);
   return Number.isFinite(value.getTime())?value:null;
  };
  const dayNames=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
  const renderStats=()=>{
   const from=selectedFrom,to=selectedTo;
-  const filtered=visits.filter(r=>String(r.payload.patrol_date).slice(0,10)>=from&&String(r.payload.patrol_date).slice(0,10)<=to);
+  const filtered=visits.filter(r=>{const date=String(r.payload?.patrol_date||"").slice(0,10);return isValidPatrolDate(date)&&date>=from&&date<=to;});
   const bikeKey=value=>normalize(value).replace(/\s+/g," ");
   const bikeNames=new Map();
   registry.forEach(r=>{const n=String(r.payload?.number||"").trim();if(n)bikeNames.set(bikeKey(n),n);});
@@ -1880,21 +1901,27 @@ async function bikeAnalyticsPage(){
    }
    if(type==="heat"){
     customReportBuildStep="حساب الخريطة الحرارية";
-    const selectedHeat=Array.from({length:7},()=>Array(24).fill(0));
-    const weekDays=new Map();
+    const periodDates=[];
     const cursor=new Date(from+"T12:00:00"),lastDay=new Date(to+"T12:00:00");
-    for(;cursor<=lastDay;cursor.setDate(cursor.getDate()+1)){const date=localISODate(cursor);weekDays.set(date,cursor.getDay());}
-    selected.forEach(r=>{const p=r.payload||{},t=timeParts(p.patrol_time),date=String(p.patrol_date||"").slice(0,10);if(!t||!weekDays.has(date)||!inHours(t))return;selectedHeat[weekDays.get(date)][t.hour]++;});
+    for(;cursor<=lastDay;cursor.setDate(cursor.getDate()+1)){
+     const date=localISODate(cursor),day=cursor.getDay(),[year,month,dayOfMonth]=date.split("-");
+     periodDates.push({date,day,label:dayNames[day]+" "+String(Number(dayOfMonth))+(date.slice(0,7)!==from.slice(0,7)?"/"+month:"")});
+    }
+    const dateIndexes=new Map(periodDates.map((item,index)=>[item.date,index]));
+    const selectedHeat=Array.from({length:periodDates.length},()=>Array(24).fill(0));
+    let excludedHeatRecords=0;
+    selected.forEach(r=>{const p=r.payload||{},t=timeParts(p.patrol_time),date=String(p.patrol_date||"").slice(0,10),index=dateIndexes.get(date);if(!isValidPatrolDate(date)||!t||index===undefined||!inHours(t)){excludedHeatRecords++;return;}selectedHeat[index][t.hour]++;});
     const shiftHours=[];
     if(startHour===endHour){for(let offset=0;offset<24;offset++)shiftHours.push((startHour+offset)%24);}else if(startHour<endHour){for(let h=startHour;h<endHour;h++)shiftHours.push(h);}else{for(let h=startHour;h<24;h++)shiftHours.push(h);for(let h=0;h<endHour;h++)shiftHours.push(h);}
-    const dayIndexes=[...new Set([...weekDays.values()])].sort((x,y)=>x-y);
-    rows=shiftHours.map(h=>[String(h).padStart(2,"0")+":00",dayIndexes.reduce((sum,day)=>sum+selectedHeat[day][h],0)]);
-    const printedHeatValues=dayIndexes.flatMap(day=>shiftHours.map(h=>selectedHeat[day][h]));
-    const maxSelectedHeat=Math.max(1,...printedHeatValues);
-    const hourTotals=shiftHours.map(h=>({hour:h,count:dayIndexes.reduce((sum,day)=>sum+selectedHeat[day][h],0)}));
-    summary=[["الساعات المطبوعة",shiftHours.length],["إجمالي الزيارات",hourTotals.reduce((sum,x)=>sum+x.count,0)],["أعلى عدد زيارات في ساعة",hourTotals.length?Math.max(...hourTotals.map(x=>x.count)):"—"],["أقل عدد زيارات في ساعة",hourTotals.length?Math.min(...hourTotals.map(x=>x.count)):"—"]];
-    const hourHead=shiftHours.map(h=>'<th style="min-width:9mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">'+String(h).padStart(2,"0")+":00</th>").join("");
-    const hourBody=dayIndexes.map(day=>'<tr><th style="white-space:nowrap;padding:4px 6px;background:#073b28;color:#fff;font-size:9px">'+cell(dayNames[day])+'</th>'+shiftHours.map(h=>{const count=selectedHeat[day][h];return '<td style="min-width:0;padding:3px 1px;text-align:center;border:1px solid #c99a32;font-size:8px;font-weight:800;overflow-wrap:anywhere;background:rgba(139,20,41,'+(count?(.12+.78*count/maxSelectedHeat):.035)+');color:'+(count/maxSelectedHeat>.55?'#fff':'#10275b')+'">'+count+'</td>';}).join("")+'</tr>').join("");
+    const dateIndexesInPeriod=periodDates.map((_,index)=>index);
+    const heatGrandTotal=selectedHeat.reduce((sum,day)=>sum+shiftHours.reduce((daySum,h)=>daySum+day[h],0),0);
+    const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0));
+    const hourTotals=shiftHours.map(h=>({hour:h,count:dateIndexesInPeriod.reduce((sum,index)=>sum+selectedHeat[index][h],0)}));
+    const maxSelectedHeat=Math.max(1,...selectedHeat.flatMap(day=>shiftHours.map(h=>day[h])));
+    summary=[["عدد الأيام",periodDates.length],["سجلات المرور المطابقة",selected.length],["إجمالي الزيارات المعروضة",heatGrandTotal],["سجلات مستبعدة لعدم صلاحية التاريخ أو الساعة",excludedHeatRecords]];
+    if(heatGrandTotal+excludedHeatRecords!==selected.length)throw new Error("تعذر مطابقة عدد السجلات مع مجموع الخريطة الحرارية؛ أوقفنا إنشاء التقرير لمنع عرض أرقام غير دقيقة.");
+    const hourHead=shiftHours.map(h=>'<th style="min-width:9mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">'+String(h).padStart(2,"0")+":00</th>").join("")+'<th style="min-width:11mm;padding:3px 2px;background:#073b28;color:#fff;font-size:8px">إجمالي اليوم</th>';
+    const hourBody=periodDates.map((item,index)=>'<tr><th style="white-space:nowrap;padding:4px 6px;background:#073b28;color:#fff;font-size:9px">'+cell(item.label)+'</th>'+shiftHours.map(h=>{const count=selectedHeat[index][h];return '<td style="min-width:0;padding:3px 1px;text-align:center;border:1px solid #c99a32;font-size:8px;font-weight:800;overflow-wrap:anywhere;background:rgba(139,20,41,'+(count?(.12+.78*count/maxSelectedHeat):.035)+');color:'+(count/maxSelectedHeat>.55?'#fff':'#10275b')+'">'+count+'</td>';}).join("")+'<td style="padding:3px 2px;text-align:center;border:1px solid #c99a32;background:#fbf4e6;color:#10275b;font-size:8px;font-weight:900">'+dayTotals[index]+'</td></tr>').join("");
     hoursHeatmapHtml='<section class="heatmap-print" style="margin:12px 0 16px;page-break-inside:avoid;break-inside:avoid"><h2 style="margin:0 0 6px;padding:7px 10px;background:#073b28;color:#fff;border-right:5px solid #c99a32;font-size:14px">ساعات المرور ومربعات كثافة التسجيل</h2><p style="margin:0 0 6px;color:#073b28;font-size:10px">أيام الفترة المختارة فقط: '+cell(period)+' — ساعات الشفت: '+cell(range)+'؛ كل خلية تعرض عدد الزيارات المسجلة، واللون الأغمق يعني كثافة أعلى.</p><div style="width:100%;overflow:visible"><table style="width:100%;table-layout:fixed;border-collapse:collapse;direction:rtl"><thead><tr><th style="width:14mm;min-width:14mm;padding:3px 2px;background:#073b28;color:#fff;font-size:7px">اليوم / الساعة</th>'+hourHead+'</tr></thead><tbody>'+hourBody+'</tbody></table></div><p style="margin:5px 0 0;color:#073b28;font-size:9px">الجدول يعرض الأيام الواقعة داخل الفترة المحددة وساعات الشفت المحددة فقط. المربعات الحمراء الأغمق تعني عدد زيارات مسجلة أعلى.</p></section>'; 
     const maxHourTotal=Math.max(1,...hourTotals.map(x=>x.count));
     const chartRows=hourTotals.map(x=>'<div class="heat-chart-row"><b>'+String(x.hour).padStart(2,"0")+':00</b><div class="heat-chart-track"><i style="width:'+(x.count/maxHourTotal*100)+'%"></i></div><strong>'+x.count+'</strong></div>').join("");
@@ -2050,7 +2077,7 @@ function render(p){
 }
 window.DEebRender=render;
 document.addEventListener("click",event=>{const button=event.target.closest("#mainTiles [data-page], .stories [data-page]");if(!button)return;event.preventDefault();render(button.dataset.page);});
-document.addEventListener("click",e=>{if(e.target.closest("#globalHomeBack")){render("landing");return;}if(e.target.closest("[data-back-bikes]")){render("bikesGroup");return;}if(e.target.closest("[data-back-home]"))render("landing")});
+document.addEventListener("click",e=>{if(e.target.closest("#globalHomeBack")){render("landing");return;}const parentButton=e.target.closest("[data-back-section]");if(parentButton){render(parentButton.dataset.backSection);return;}if(e.target.closest("[data-back-home]"))render("landing")});
 bindGlobalSearchSuggestions();$("#globalSearch").addEventListener("input",e=>{const value=e.target.value,caret=e.target.selectionStart;searchTerm=value;if(currentType){renderEntity(currentType);const next=$("#globalSearch");if(next){next.focus();next.setSelectionRange(caret,caret)}}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;if(currentPage==="settings")settings();});
 window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;toast("تم تثبيت DEEB على الجهاز.");if(currentPage==="settings")settings();});
@@ -2061,7 +2088,21 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 function lockApplication(){if(!pinLockEnabled())return;const root=$("#appRoot"),auth=$("#authPanel");if(root&&!root.classList.contains("hidden")){root.classList.add("hidden");auth?.classList.remove("hidden");$("#authPassword").value="";$("#authMessage").textContent="تم قفل التطبيق تلقائيًا. أدخل رمز PIN للمتابعة.";}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")lockApplication();});
 window.addEventListener("pagehide",lockApplication);
-dateText();if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));authState().catch(e=>toast(e.message));
+dateText();
+if("serviceWorker" in navigator){
+ let previousController=navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{
+  if(previousController)window.location.reload();
+  previousController=navigator.serviceWorker.controller;
+ });
+ window.addEventListener("load",async()=>{
+  try{
+   const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+   await registration.update();
+  }catch(error){console.warn("DEEB service-worker update check failed:",error);}
+ });
+}
+authState().catch(e=>toast(e.message));
 
 async function bikeAnalyticsDetailPage(kind){
  const titles={bikeStatBike:"تقرير أداء كل دراجة",bikeStatPerson:"تقرير أداء كل مسؤول قائم بالمرور",bikeStatSite:"تقرير عدد زيارات كل موقع خلال فترة",bikeStatTime:"تقرير أوقات المرور والنشاط",bikeStatShift:"تقرير إحصائيات الورديات",bikeStatCompare:"تقرير المقارنات والتحليلات",bikeStatQuality:"تقرير جودة واكتمال البيانات",bikeStatOverall:"التقرير الإجمالي لإحصائيات الدراجات"};

@@ -4,7 +4,13 @@ require("fake-indexeddb/auto");
 
 global.window = global;
 global.crypto = webcrypto;
-global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true }) } };
+global.DEEBNativePlugins = { FileExport: {
+  saveFile: async () => ({ saved: true }),
+  beginFileSave: async () => ({ sessionId: "default-test-safety" }),
+  appendFileSave: async () => ({ written: true }),
+  finishFileSave: async () => ({ saved: true, path: "test" }),
+  cancelFileSave: async () => ({ cancelled: true })
+} };
 global.FileReader = class {
   async readAsDataURL(blob) {
     try {
@@ -87,6 +93,22 @@ async function main() {
   assert.equal((await db.reportArchives()).length, 1, "Report archive entries must be retrievable");
   const exportedBackup = await db.backup();
   assert.equal(exportedBackup.report_archives.length, 1, "External backup must include report archives");
+
+  // Permanent deletion in the document vault removes both the document row and its stored attachments.
+  const vaultDocument = await db.save("documents", {
+    title: "مستند اختبار الحذف", category: "اختبار", reference: "delete-test.pdf", source: "general-vault"
+  });
+  const vaultAttachment = await db.saveAttachment(vaultDocument.id, new Blob(["vault test file"], { type: "application/pdf" }));
+  assert.equal((await db.attachments(vaultDocument.id)).length, 1);
+  const deletionResult = await db.deleteDocument(vaultDocument.id, "اختبار حذف الخزنة");
+  assert.equal(deletionResult.deleted_attachments, 1);
+  assert.equal(await db.getRecord(vaultDocument.id), null, "Deleted vault document must no longer exist");
+  assert.equal(await db.getAttachment(vaultAttachment.id), null, "Deleted vault attachment bytes must no longer exist");
+  assert.ok((await db.audit(20)).some(item => item.action === "permanent_delete" && item.record_id === vaultDocument.id),
+    "Permanent document deletion must leave an audit entry");
+  const protectedDocument = await db.save("documents", { title: "مستند عادي", source: "other" });
+  await assert.rejects(() => db.deleteDocument(protectedDocument.id), /خزنة الملفات فقط/,
+    "Permanent vault deletion must reject documents outside the general file vault");
 
   // Team mode queue is durable, ordered, retryable, idempotent, and separate from local-only behavior.
   await db.setTeamContext({ org_id: "org-qa", user_id: "user-qa", display_name: "اختبار" });
@@ -294,13 +316,18 @@ async function main() {
   assert.ok(fullBackup.attachments.some(x => x.id === incidentAttachment.id && x.data_url.startsWith("data:text/plain;base64,")));
   // A failed native file-save confirmation must block restore before any current data is replaced.
   const recordsBeforeUnsafeRestore = await db.all();
-  global.DEEBNativePlugins.FileExport.saveFile = async () => ({ saved: false });
-  await assert.rejects(() => db.restore(fullBackup), /لم يؤكد أندرويد حفظ الملف/);
+  global.DEEBNativePlugins = { FileExport: {
+    beginFileSave: async () => ({ sessionId: "safety-failure" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: false }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
+  await assert.rejects(() => db.restore(fullBackup), /لم يؤكد أندرويد اكتمال حفظ النسخة/);
   assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
     "Restore must leave current records untouched when the safety backup is not confirmed");
   await assert.rejects(
     () => db.downloadBlob(new Blob(["unconfirmed"]), "unconfirmed.json"),
-    /لم يؤكد أندرويد حفظ الملف/
+    /لم يؤكد أندرويد اكتمال حفظ الملف/
   );
   const originalDocument = global.document;
   const originalCreateObjectURL = URL.createObjectURL;
@@ -315,14 +342,20 @@ async function main() {
   const browserSave = await db.downloadBlob(new Blob(["browser"]), "browser.json");
   assert.equal(browserSave.saved, false, "Browser download initiation must not be reported as a confirmed save");
   assert.equal(browserSave.initiated, true);
-  await assert.rejects(() => db.restore(fullBackup), /لم يتم التأكد من حفظ نسخة الأمان/,
+  await assert.rejects(() => db.restore(fullBackup), /التصدير التدريجي يحتاج خدمة حفظ الملفات الأصلية/,
     "Browser restore must stop when the required external safety copy cannot be confirmed");
   assert.deepEqual((await db.all()).map(x => x.id).sort(), recordsBeforeUnsafeRestore.map(x => x.id).sort(),
     "Browser fallback restore must preserve existing data when the safety copy is unconfirmed");
   global.document = originalDocument;
   URL.createObjectURL = originalCreateObjectURL;
   URL.revokeObjectURL = originalRevokeObjectURL;
-  global.DEEBNativePlugins = { FileExport: { saveFile: async () => ({ saved: true, path: "التنزيلات/DEEB" }) } };
+  global.DEEBNativePlugins = { FileExport: {
+    saveFile: async () => ({ saved: true, path: "التنزيلات/DEEB" }),
+    beginFileSave: async () => ({ sessionId: "safety-success" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: true, path: "التنزيلات/DEEB" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
   const confirmedSave = await db.downloadBlob(new Blob(["confirmed"]), "confirmed.json");
   assert.equal(confirmedSave.saved, true, "Native exports must return confirmed saved status");
   assert.equal(confirmedSave.path, "التنزيلات/DEEB");
@@ -333,6 +366,41 @@ async function main() {
   assert.ok((await db.getAttachment(incidentAttachment.id))?.blob?.size > 0);
   assert.ok((await db.approvedReports()).some(x => x.id === approved.id));
   assert.equal((await db.handoverHistory(handover.id)).length, 1);
+
+  // The native streaming export must produce parseable JSON, including attachment data URLs.
+  const streamedChunks = [];
+  const streamProgress = [];
+  let expectedChunkIndex = 0;
+  global.DEEBNativePlugins = { FileExport: {
+    beginFileSave: async () => ({ sessionId: "stream-export-test" }),
+    appendFileSave: async ({ sessionId, index, base64 }) => {
+      assert.equal(sessionId, "stream-export-test");
+      assert.equal(index, expectedChunkIndex++, "Streaming export chunks must be written in order.");
+      streamedChunks.push(Buffer.from(base64, "base64"));
+      return { written: true };
+    },
+    finishFileSave: async () => ({ saved: true, path: "test" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
+  const streamedResult = await db.exportBackupToFile("streamed-backup-test.json", progress => streamProgress.push(progress));
+  assert.equal(streamedResult.saved, true, "Streaming backup must report confirmed save only after native completion.");
+  const streamedJson = JSON.parse(Buffer.concat(streamedChunks).toString("utf8"));
+  assert.equal(streamedJson.app, "DEEB");
+  assert.ok(streamProgress.length > 0 && streamProgress.at(-1).bytes > 0, "Streaming export must report progress as chunks are written.");
+  assert.ok(streamedJson.records.some(row => row.id === incident.id), "Streaming export must include operational records.");
+  assert.ok(streamedJson.attachments.some(item =>
+    item.id === incidentAttachment.id && /^data:[^;]+;base64,/.test(item.data_url || "")
+  ), "Streaming export must serialize attachment data_url as valid JSON.");
+
+  // Restore creates its own safety backup; give it the simple confirmation adapter
+  // rather than reusing the streaming test session and its chunk counter.
+  global.DEEBNativePlugins = { FileExport: {
+    saveFile: async () => ({ saved: true, path: "test-safety-backup" }),
+    beginFileSave: async () => ({ sessionId: "post-stream-safety" }),
+    appendFileSave: async () => ({ written: true }),
+    finishFileSave: async () => ({ saved: true, path: "test-safety-backup" }),
+    cancelFileSave: async () => ({ cancelled: true })
+  } };
 
   // A malformed backup must be rejected before any current records are cleared.
   const beforeInvalidRestore = (await db.all()).length;

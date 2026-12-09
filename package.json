@@ -4,7 +4,7 @@
   "private": true,
   "description": "DEEB field operations PWA prepared for Capacitor Android packaging",
   "scripts": {
-    "test": "node document-intelligence-test.js && node pdf-roster-import-test.js && node static-smoke-test.js && node db-integration-test.js && node team-sync-test.js && node local-migration-test.js && node service-worker-test.js",
+    "test": "node document-intelligence-test.js && node pdf-roster-import-test.js && node static-smoke-test.js && node db-integration-test.js && node team-sync-test.js && node local-migration-test.js && node service-worker-test.js && node service-worker-version-test.js",
     "android:add": "cap add android",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
@@ -20,7 +20,7 @@
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor/android": "^8.0.2",
     "@capacitor/core": "^8.0.2",
-    "pdfjs-dist": "^5.4.394",
+    "pdfjs-dist": "^6.2.108",
     "tesseract.js": "^5.1.1",
     "@tesseract.js-data/ara": "^1.0.0"
   },
@@ -29,5 +29,8 @@
     "esbuild": "^0.25.12",
     "fake-indexeddb": "^6.2.4",
     "sharp": "^0.35.5"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

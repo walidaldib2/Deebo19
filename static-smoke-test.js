@@ -7,6 +7,22 @@ if (missing.length) throw new Error('Missing required files: '+missing.join(', '
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
+// Parent navigation must be contextual and must not point a section to itself.
+const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
+if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
+for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikesGroup\"","bikeAnalyticsGroup:\"bikesGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"dataGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
+if(parentMap[1].includes("bikesGroup:\"bikesGroup\""))throw new Error("The Bikes main section must not show a self-referential back button.");
+if(!app.includes("data-back-section")||!app.includes("render(parentButton.dataset.backSection)"))throw new Error("Contextual parent navigation button is not wired.");
+// Navigation regression checks: each operational function has one primary home.
+const bikeMenu=app.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\},dataGroup:/);
+const dataMenu=app.match(/dataGroup:\{title:"البيانات الأساسية",items:\[(.*?)\]\},operations:/);
+const operationsMenu=app.match(/operations:\{title:"التشغيل الميداني",items:\[(.*?)\]\},security:/);
+const securityMenu=app.match(/security:\{title:"إدارة الأمن",items:\[(.*?)\]\},reportsGroup:/);
+if(!bikeMenu||!bikeMenu[1].includes('["map","خط سير المرور اليومي"]')||!bikeMenu[1].includes('["bikepatrol","تسجيل ومتابعة المرور"]')) throw new Error('Daily bike route and bike patrol must live in the dedicated Bikes section.');
+if(!dataMenu||dataMenu[1].includes('["bikes","بيانات الدراجات"]')||dataMenu[1].includes('["employees","بيانات الموظفين"]')) throw new Error('Bike registry and employee registry must not be duplicated in Basic Data.');
+if(!operationsMenu||operationsMenu[1].includes('["map","خط سير المرور اليومي"]')) throw new Error('Daily bike route must not remain duplicated under Field Operations.');
+if(!securityMenu||!securityMenu[1].includes('["employees","سجل الموظفين"]')) throw new Error('Employee registry must have its primary entry under Security Management.');
+if(!app.includes('map:"bikesGroup"') || !app.includes('data-back-section')) throw new Error('Daily bike route must return to Bikes and retain the main navigation path.');
 const patrolDateResolver=app.match(/const dayOf=x=>\{const p=x\.payload\|\|\{\};const specific=([\s\S]*?)return String\(specific\|\|p\.work_date\|\|x\.created_at\|\|""\)\.slice\(0,10\);\};/);
 if(!patrolDateResolver || !patrolDateResolver[1].includes('p.patrol_date') || !patrolDateResolver[1].includes('p.incident_date') || !patrolDateResolver[1].includes('p.report_date')) throw new Error('Report date filtering must prioritize each patrol record\'s own patrol_date over a generic work_date so historical branch and bike follow-ups remain visible.');
 
@@ -23,6 +39,26 @@ if(!customReportSource.includes('let hoursHeatmapHtml="",lowHourNumbers="";') ||
    !customReportSource.includes('lowHourNumbers=\'<section class="low-hours-numbers"') ||
    customReportSource.includes('const lowHourNumbers=')) {
   throw new Error('Bike custom report must declare the low-hours HTML in the enclosing scope so the hours report can render without a ReferenceError.');
+}
+const heatStart=app.indexOf('if(type==="heat"){',app.indexOf('const buildBikeCustomReport=()=>{'));
+const heatEnd=app.indexOf('customReportBuildStep="تجميع جدول التقرير";',heatStart);
+const heatSource=heatStart>=0&&heatEnd>heatStart?app.slice(heatStart,heatEnd):'';
+if(!heatSource.includes('const periodDates=[]') ||
+   !heatSource.includes('periodDates.push({date,day,label:dayNames[day]+" "+String(Number(dayOfMonth))') ||
+   !heatSource.includes('const selectedHeat=Array.from({length:periodDates.length}') ||
+   !heatSource.includes('const hourBody=periodDates.map((item,index)=>') ||
+   !heatSource.includes('const dayTotals=selectedHeat.map(') ||
+   !heatSource.includes('إجمالي اليوم') ||
+   !heatSource.includes('if(heatGrandTotal+excludedHeatRecords!==selected.length)throw new Error(') ||
+   !heatSource.includes('سجلات مستبعدة لعدم صلاحية التاريخ أو الساعة') ||
+   heatSource.includes('Array.from({length:7}') ||
+   heatSource.includes('const dayIndexes=')) {
+  throw new Error('Hourly heatmap must show one compactly dated row per calendar day, daily totals, and reconcile displayed counts against real matching records.');
+}
+if(!app.includes('const isValidPatrolDate=value=>') ||
+   !app.includes('const uniqueRecords=new Map()') ||
+   !app.includes('const visits=[...uniqueRecords.values()]')) {
+  throw new Error('Bike analytics must validate calendar dates and prevent the same stored record ID from being counted twice.');
 }
 const vm = require('node:vm');
 for (const file of ['app.js','db.js','team-sync.js','preferences.js','sw.js','qrcode.js','biometric.bundle.js','native-plugins.bundle.js']) {
@@ -108,7 +144,7 @@ const sw = fs.readFileSync(path.join(root,'sw.js'),'utf8');
 for (const f of ['index.html','style.css','app.js','db.js','team-sync.js','qrcode.js','manifest.json','icon.svg']) if (!sw.includes(`./${f}`)) throw new Error('Service worker core cache missing '+f);
 const pkg = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const cap = JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
-if (cap.appId !== 'com.deebo19.fieldops.bikereporttest' || cap.appName !== 'DEEB19 تجربة 2') throw new Error('The bike report test build must have its own Android package ID and label so it installs beside the approved Malek app');
+if (cap.appId !== 'com.deebo19.fieldops.bikereporttest2' || cap.appName !== 'DEEB19 تجربة 3') throw new Error('The bike report test build must have its own Android package ID and label so it installs beside the approved Malek app');
 const androidPrep = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8');
 if (!androidPrep.includes('"team-sync.js"')) throw new Error('Android preparation must package the DEEB19 team sync engine');
 if (!html.includes('<title>DEEB19') || !html.includes('class="wordmark">DEEB19')) throw new Error('DEEB19 app shell branding is missing');
@@ -218,7 +254,7 @@ const navigationHtml = navigationStart >= 0 && navigationEnd > navigationStart ?
 for (const page of ['home','operations','security','data','reportsGroup','archive','settings']) {
   if (!navigationHtml.includes('data-page="'+page+'"')) throw new Error('Main navigation tile is missing: '+page);
 }
-for (const label of ['لوحة التحكم','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الأرشيف العام','الإعدادات']) {
+for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الأرشيف العام','الإعدادات']) {
   if (!navigationHtml.includes(label)) throw new Error('Main navigation label was lost: '+label);
 }
 for (const required of ['class="tile-icon"','viewBox="0 0 24 24"']) if (!navigationHtml.includes(required)) throw new Error('Premium vector navigation icon system is missing: '+required);
@@ -234,7 +270,7 @@ const groupsEnd=appSource.indexOf(';',groupsStart);
 const groupsSource=groupsStart>=0&&groupsEnd>groupsStart?appSource.slice(groupsStart,groupsEnd+1):'';
 const dataGroupMatch=groupsSource.match(/data:\[([^\]]*)\]/);
 const dataGroupSource=dataGroupMatch?.[1]||"";
-if (!dataGroupSource.startsWith('"branches","patrol_people","bikes"') || dataGroupSource.includes('"employees"') || dataGroupSource.includes('"emergency_people"')) throw new Error('Employee and emergency-person registries must not be duplicated in general master data.');
+if (!dataGroupSource.startsWith('"branches","patrol_people","patrol_sites"') || dataGroupSource.includes('"bikes"') || dataGroupSource.includes('"employees"') || dataGroupSource.includes('"emergency_people"')) throw new Error('Bike, employee, and emergency-person registries must not be duplicated in general master data.');
 if (!groupsSource.includes('emergency:["emergencies","emergency_people"]')) throw new Error('Emergency personnel must remain available inside the emergency section.');
 if (!appSource.includes('else if(p==="tasksGroup"){render("operations");return;}')) throw new Error('Legacy tasks-group route must safely redirect to field operations.');
 
@@ -256,6 +292,7 @@ if (!bikeReportDateTemplate.includes('class="bike-meta-date"') || !bikeReportDat
 const scannerBridgeSource = fs.readFileSync(path.join(root,'native-plugins-entry.js'),'utf8');
 const androidAssetsSource = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8');
 const serviceWorkerSource = fs.readFileSync(path.join(root,'sw.js'),'utf8');
+if (!app.includes('register("./sw.js",{updateViaCache:"none"})') || !app.includes("await registration.update()") || !app.includes('addEventListener("controllerchange"')) throw new Error("Android/PWA must check for service-worker updates and reload only after a controller change");
 const androidWorkflowSource = fs.readFileSync(path.join(root,'.github/workflows/android-apk.yml'),'utf8');
 if (scannerBridgeSource.includes('DocumentScanner') || androidAssetsSource.includes('"scanner.js"') || serviceWorkerSource.includes('./scanner.js') || androidWorkflowSource.includes('scanner.js') || androidSetup.includes('const documentScannerPlugin =') || androidSetup.includes('@CapacitorPlugin(name = "DocumentScanner")') || androidSetup.includes('implementation "com.google.android.gms:play-services-mlkit-document-scanner')) throw new Error('Document scanning must be fully excluded from the app bundle, Android plugins, dependencies, and service-worker cache');
 if (androidSetup.includes('saveScannedPdf') || androidSetup.includes('scannedPdfStoragePermissionCallback')) throw new Error('Unused scanner PDF export code must not remain in the native file plugin');
@@ -264,7 +301,7 @@ if (html.includes('src="scanner.js"') || html.includes('data-page="scanner"') ||
 if (!androidSetup.includes('["android:allowBackup", "false"]') || !androidSetup.includes('["android:usesCleartextTraffic", "false"]')) throw new Error('Android backup/network hardening is missing');
 const iconBuilder = fs.readFileSync(path.join(root,'prepare-android-icons.js'),'utf8');
 if (!iconBuilder.includes('ic_launcher_foreground.png') || !iconBuilder.includes('icon-512.png')) throw new Error('DEEB Play Store and adaptive launcher icon generation is missing');
-if (cap.appName !== 'DEEB19 تجربة 2') throw new Error('Bike report test Android display name must be DEEB19 تجربة 2');
+if (cap.appName !== 'DEEB19 تجربة 3') throw new Error('Bike report test Android display name must be DEEB19 تجربة 3');
 if (pkg.name !== 'deeb-field-operations') throw new Error('Project package name must be deebo-field-operations');
 if (cap.webDir !== 'www') throw new Error('Capacitor webDir must be the staged www directory');
 if (!app.includes('const rowHeight=(row,ri)=>') || !app.includes('Math.min(409.5') || !app.includes('rowHeight(row,ri)')) throw new Error('Excel rows must expand to fit wrapped multi-line report content instead of clipping at a fixed height');
@@ -303,7 +340,7 @@ for (const marker of [
   'document.querySelectorAll("[data-report-type]")'
 ]) if (!app.includes(marker)) throw new Error('Interactive button action binding is missing: '+marker);
 
-if (!app.includes('const backBike=bikePages.includes(currentPage)?') || !app.includes('data-back-bikes>رجوع لقسم الدراجات') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")')) throw new Error("Bike pages must show separate home and bike-section navigation buttons");
+if (!app.includes('const pageParents=') || !app.includes('data-back-section=') || !app.includes('data-back-home>رجوع للقائمة الرئيسية') || !app.includes('render(parentButton.dataset.backSection)')) throw new Error("Pages must show contextual parent and main navigation buttons");
 
 const buttonBindingChecks = [
   ['$("#recordForm")?.addEventListener("submit"', 'Save-record form submission is not wired'],
@@ -438,7 +475,7 @@ if (/(?<!\$)\$\([^)]*\)\.forEach/.test(app)) throw new Error('A single-element q
 if (!app.includes('const normalize=v=>String(v||"").trim().toLocaleLowerCase("ar")') || !app.includes('normalize(row.name).includes(normalize(searchTerm))')) throw new Error('Global Arabic search normalization for branch patrol grid is missing');
 if (!app.includes('function render(p){\n currentPage=p;currentType=null;')) throw new Error('Navigation must clear stale entity context before rendering another page');
 if (!app.includes('id="saveStatus"') || !app.includes('const persisted=await DebooDB.getRecord(saved.id)') || !app.includes('type==="branches"&&!payload.name')) throw new Error('Branch save validation, visible feedback, or primary-key persistence verification is missing');
-if (!app.includes("$('[data-download-attachment]').forEach") || !app.includes('await DebooDB.downloadBlob(new Blob([JSON.stringify(b,null,2)],{type:"application/json"})') || !app.includes('await DebooDB.downloadBlob(new Blob([bytes],{type:"image/png"})')) throw new Error('Android attachment, backup, or QR download action is not wired');
+if (!app.includes("$('[data-download-attachment]').forEach") || !app.includes('DebooDB.exportBackupToFile("DEEB-backup-"') || !app.includes('await DebooDB.downloadBlob(new Blob([bytes],{type:"image/png"})')) throw new Error('Android attachment, streaming backup, or QR download action is not wired');
 const employeeChecks = [
   ['employees:"سجل الموظفين"', 'Employee registry label is missing'],
   ['employees:[["name","اسم الموظف","text",1]', 'Employee name field is missing'],
@@ -646,7 +683,7 @@ const dataPageSource = dataPageStart >= 0 && dataPageEnd > dataPageStart ? appSo
 if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || dataPageSource.includes('id="backSystem"')) {
   throw new Error('Master-data page must use the shared page header without a duplicate home button.');
 }
-if (!appSource.includes('const backBike=bikePages.includes(currentPage)?') || !appSource.includes('data-back-bikes>رجوع لقسم الدراجات') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('if(e.target.closest("[data-back-bikes]")){render("bikesGroup")') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
+if (!appSource.includes('const pageParents=') || !appSource.includes('data-back-section=') || !appSource.includes('data-back-home>رجوع للقائمة الرئيسية') || !appSource.includes('render(parentButton.dataset.backSection)') || !appSource.includes('if(e.target.closest("[data-back-home]"))render("landing")')) {
   throw new Error('Bike pages must provide working navigation to both the bike section and the main menu.');
 }
 if (new Set([...pageGroupsDataTypes()]).size !== pageGroupsDataTypes().length) {
@@ -656,8 +693,8 @@ const dataTypes = pageGroupsDataTypes();
 if (dataTypes.includes('employees') || dataTypes.includes('emergency_people')) {
   throw new Error('Employee registry and emergency responders must not be duplicated in master-data navigation.');
 }
-if (!menuSource.includes('["employees","بيانات الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
-  throw new Error('Employee registry must remain under Master Data and emergency responders must remain under Emergency.');
+if (!menuSource.includes('security:{title:"إدارة الأمن",items:[["employees","سجل الموظفين"]') || !groupsSource.includes('emergency:["emergencies","emergency_people"]')) {
+  throw new Error('Employee registry must remain under Security Management and emergency responders must remain under Emergency.');
 }
 const allGroupedTypes = [...groupsSource.matchAll(/(?:follow|data|emergency):\[([^\]]*)\]/g)]
   .flatMap(match => [...match[1].matchAll(/"([^"]+)"/g)].map(item => item[1]));
@@ -718,7 +755,7 @@ if ((hourSelectorMarkup.match(/Array\.from\(\{length:25\}/g)||[]).length!==2 ||
   throw new Error('Both user-controlled hour selectors must offer every choice from 00:00 through 24:00.');
 }
 const shiftHoursStart=customHoursSource.indexOf('const shiftHours=[];');
-const shiftHoursEnd=customHoursSource.indexOf('const dayIndexes=',shiftHoursStart);
+const shiftHoursEnd=customHoursSource.indexOf('const dateIndexesInPeriod=',shiftHoursStart);
 if(shiftHoursStart<0||shiftHoursEnd<=shiftHoursStart) throw new Error('Requested heatmap hour selection logic is missing.');
 const shiftHoursLogic='const startHour=fromHour===24?0:fromHour,endHour=toHour===24?0:toHour;'+customHoursSource.slice(shiftHoursStart,shiftHoursEnd)+'return shiftHours;';
 const requestedHourCases=[
@@ -752,11 +789,11 @@ for(const testCase of rangeFilterCases){
   if(JSON.stringify(actual)!==JSON.stringify(testCase.expected)) throw new Error('Selected hour filter boundary failed: '+JSON.stringify(testCase));
 }
 if(customHoursSource.includes('shiftHours.length=Math.min') ||
-   !customHoursSource.includes('rows=shiftHours.map(h=>[String(h).padStart(2,"0")') ||
-   !customHoursSource.includes('const printedHeatValues=dayIndexes.flatMap(day=>shiftHours.map(h=>selectedHeat[day][h]))') ||
-   !customHoursSource.includes('summary=[["الساعات المطبوعة",shiftHours.length]') ||
-   customHoursSource.indexOf('const dayIndexes=')>customHoursSource.indexOf('rows=shiftHours.map')) {
-  throw new Error('Heatmap rows, totals, and color intensity must be calculated from the complete selected hour range after dayIndexes is initialized.');
+   !customHoursSource.includes('const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0))') ||
+   !customHoursSource.includes('const hourTotals=shiftHours.map(h=>({hour:h,count:dateIndexesInPeriod.reduce((sum,index)=>sum+selectedHeat[index][h],0)}))') ||
+   !customHoursSource.includes('const maxSelectedHeat=Math.max(1,...selectedHeat.flatMap(day=>shiftHours.map(h=>day[h])))') ||
+   !customHoursSource.includes('shiftHours.map(h=>{const count=selectedHeat[index][h]')) {
+  throw new Error('Heatmap daily totals, hourly totals, and intensity must use every selected date and hour.');
 }
 const imageHandlerStart=app.indexOf('$("#imageBikeCustomReport").onclick=');
 const imageHandlerEnd=app.indexOf('$("#archiveBikeCustomReport").onclick=',imageHandlerStart);
@@ -770,18 +807,22 @@ const heatmapSourceEnd=customHoursSource.indexOf('const table=',heatmapSourceSta
 const heatmapSource=heatmapSourceStart>=0&&heatmapSourceEnd>heatmapSourceStart?customHoursSource.slice(heatmapSourceStart,heatmapSourceEnd):'';
 if (!heatmapSource.includes('if(type==="hours"){') ||
     !heatmapSource.includes('if(type==="heat"){') ||
-    !customHoursSource.includes('const selectedHeat=Array.from({length:7},()=>Array(24).fill(0))') ||
-    !customHoursSource.includes('const weekDays=new Map()') ||
+    !customHoursSource.includes('const periodDates=[]') ||
+    !customHoursSource.includes('const dateIndexes=new Map(periodDates.map((item,index)=>[item.date,index]))') ||
+    !customHoursSource.includes('const selectedHeat=Array.from({length:periodDates.length},()=>Array(24).fill(0))') ||
     !customHoursSource.includes('const cursor=new Date(from+"T12:00:00"),lastDay=new Date(to+"T12:00:00")') ||
-    !customHoursSource.includes('const shiftHours=[]') ||
-    !customHoursSource.includes('if(startHour===endHour){for(let offset=0;offset<24;offset++)shiftHours.push((startHour+offset)%24);}else if(startHour<endHour){for(let h=startHour;h<endHour;h++)shiftHours.push(h);}else{for(let h=startHour;h<24;h++)shiftHours.push(h);for(let h=0;h<endHour;h++)shiftHours.push(h);}') ||
-    !customHoursSource.includes('const dayIndexes=[...new Set([...weekDays.values()])].sort') ||
-    !customHoursSource.includes('shiftHours.map(h=>') ||
-    !customHoursSource.includes("'+count+'</td>'") ||
+    !customHoursSource.includes('label:dayNames[day]+" "+String(Number(dayOfMonth))') ||
+    !customHoursSource.includes('const dayTotals=selectedHeat.map(day=>shiftHours.reduce((sum,h)=>sum+day[h],0))') ||
+    !customHoursSource.includes('إجمالي اليوم') ||
+    !customHoursSource.includes('const heatGrandTotal=') ||
+    !customHoursSource.includes('if(heatGrandTotal+excludedHeatRecords!==selected.length)') ||
     !customHoursSource.includes('const hourTotals=shiftHours.map')) {
-  throw new Error('The printed peak-hour heatmap must show every selected day/hour, visit counts, and heat intensity for the full selected period.');
+  throw new Error('The peak-hour heatmap must show one dated row per calendar date, daily totals, hourly counts, and reconcile every selected saved record.');
 }
-
+if (!customHoursSource.includes('if(!isValidPatrolDate(date)||!t||index===undefined||!inHours(t)){excludedHeatRecords++;return;}') ||
+    !customHoursSource.includes('selectedHeat[index][t.hour]++')) {
+  throw new Error('Heatmap counts must use only saved visits with valid calendar dates and valid times in the selected period and hour range.');
+}
 
 // Patrol gaps must use exact elapsed hours/minutes and include per-bike plus fleet-wide intervals.
 if (!app.includes('const fmt=m=>{if(m===null||m===undefined||!Number.isFinite(Number(m)))return "—";') ||
