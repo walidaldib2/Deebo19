@@ -1,6 +1,6 @@
 {
-  "appId": "com.deebo19.fieldops.bikereporttest2",
-  "appName": "DEEB19 تجربة 3",
+  "appId": "com.deeb19.fieldops.fresh",
+  "appName": "DEEB19 جديد",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
