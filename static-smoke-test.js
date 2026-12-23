@@ -608,7 +608,7 @@ const androidAssets = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8
 if (androidAssets.includes('"scanner.js"') || html.includes('src="scanner.js"') || sw.includes('./scanner.js')) throw new Error('Document scanner assets must not be staged or cached');
 
 const readableRules = [
-  'const readableReportHtml=html=>html.replaceAll("DEEB","ELARABY").replace("</style>"',
+  'const readableReportHtml=html=>elarabyReportTemplate(html.replaceAll("DEEB","ELARABY").replace("</style>"',
   '.report-body{color:#000!important;font-size:20px!important;font-weight:800!important',
   '.report-table td,.branch-table td,.bike-table td{color:#000!important',
   '.report-table td,.branch-table td,.bike-table td{color:#000!important;-webkit-text-fill-color:#000!important;font-size:19px!important;font-weight:800!important',
