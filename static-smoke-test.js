@@ -9,7 +9,7 @@ const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
 // Branch follow-up report must fit its ten body rows and footer inside a single named A4 page.
 const branchFitStart=app.indexOf('Final branch-follow-up layout: reserve footer space and fit ten body rows inside its named A4 page.');
-const branchFitEnd=app.indexOf('`+"</style>");',branchFitStart);
+const branchFitEnd=app.indexOf('`+"</style>"));',branchFitStart);
 const branchFit=branchFitStart>=0&&branchFitEnd>branchFitStart?app.slice(branchFitStart,branchFitEnd):'';
 if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!important}') ||
    !branchFit.includes('height:295mm!important') ||
