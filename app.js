@@ -8,7 +8,7 @@ const labels={branches:"الفروع",patrol_people:"أفراد الدوريات
 /* Official ELARABY report stationery shared by all report families. */
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
- const header='<header class="elaraby-official-header"><div class="elaraby-wordmark">ELARABY</div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
+ const header='<header class="elaraby-official-header"><div class="elaraby-wordmark"><img src="./elaraby-logo.svg" alt="ELARABY"></div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
  if(!html.includes("elaraby-official-header")) html=html.replace(/<body([^>]*)>/i,(_,attrs)=>'<body'+attrs+'>'+header);
  const css=`
  /* ELARABY stationery only: keep every existing report layout and component style intact. */
@@ -16,7 +16,7 @@ const elarabyReportTemplate=source=>{
  .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section,main.sheet{background:#fff!important}
  .brand{display:none!important}
  .elaraby-official-header{direction:ltr!important;display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:18px!important;width:100%!important;min-height:34mm!important;box-sizing:border-box!important;padding:4mm 5mm 5mm!important;margin:0 0 8mm!important;background:#fff!important;border:0!important;box-shadow:none!important}
- .elaraby-wordmark{flex:0 0 auto!important;white-space:nowrap!important;color:#0863a8!important;font-family:Arial Black,Arial,sans-serif!important;font-size:39pt!important;font-weight:1000!important;letter-spacing:-2.5px!important;line-height:1.05!important;text-align:left!important;text-shadow:none!important}
+ .elaraby-wordmark{flex:0 0 auto!important;width:108mm!important;height:21mm!important;margin:0!important;padding:0!important;line-height:0!important;text-align:left!important}.elaraby-wordmark img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:left top!important}
  .elaraby-company{flex:0 0 48%!important;max-width:48%!important;direction:rtl!important;text-align:right!important;color:#555!important;font-family:Tahoma,Arial,sans-serif!important;font-weight:700!important;line-height:1.35!important;padding-top:0!important}
  .elaraby-company-ar{font-size:13pt!important;color:#555!important;font-weight:800!important;white-space:nowrap!important}
  .elaraby-company-en{font-size:10.5pt!important;color:#555!important;font-weight:700!important;border-bottom:1px solid #888!important;padding-bottom:2mm!important;margin-bottom:2mm!important;direction:ltr!important;text-align:left!important}
