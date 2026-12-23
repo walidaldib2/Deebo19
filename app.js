@@ -1283,7 +1283,26 @@ async function reports(){
 
  // Improve contrast and legibility consistently across every standalone report
  // (screen preview, Android PNG export, and print/PDF) without changing layout.
- const readableReportHtml=html=>html.replace("</style>",`
+ const readableReportHtml=html=>html.replaceAll("DEEB","ELARABY").replace("</style>",`
+  /* ELARABY report identity: reversed DEEB19 palette, applied to preview, print, PDF and image exports. */
+  html,body{background:#D6A743!important;color:#14243D!important}
+  body{background:#D6A743!important}
+  .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section{background:#E9C778!important;color:#14243D!important}
+  .brand{border-bottom:3px solid #14243D!important}
+  .brand-name,.brand-tag,.official-tag{color:#14243D!important;text-shadow:none!important}
+  .brand-name:after{background:linear-gradient(90deg,#14243D,#263852,#14243D)!important}
+  h1,.report-print-title,.bike-report-heading h1{background:linear-gradient(110deg,#14243D,#263852 52%,#14243D)!important;color:#F7F3E9!important;border:2px solid #14243D!important;box-shadow:none!important}
+  h2,.section-title,.bike-section-title{background:#14243D!important;color:#F7F3E9!important;border-right:5px solid #14243D!important}
+  .meta>div,.overview-item,.metric,.bike-meta>div,.period{background:#F0D18D!important;border:1.5px solid #14243D!important;color:#14243D!important}
+  .meta b,.overview-item span,.metric span,.bike-meta span,.meta span,.overview-item b,.metric b,.bike-meta b{color:#14243D!important}
+  .report-table th,.branch-table th,.bike-table th{background:#14243D!important;color:#F7F3E9!important;border:1.5px solid #14243D!important}
+  .report-table td,.branch-table td,.bike-table td{color:#14243D!important;border:1.5px solid #14243D!important}
+  .report-table tbody tr:nth-child(even),.branch-table tbody tr:nth-child(even),.bike-table tbody tr:nth-child(even){background:#E2BD70!important}
+  .report-body{background:#F7E5B8!important;color:#14243D!important;border:2px solid #14243D!important}
+  .foot,.footer,.report-foot,.report-page-note{border-color:#14243D!important;color:#14243D!important}
+  .bike-report-kicker,.period,.subtitle{color:#14243D!important}
+  @media print{html,body{background:#D6A743!important;color:#14243D!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.sheet,.written-page,.bike-sheet-section,.branch-sheet-section{background:#E9C778!important}}
+  </style>`);
  /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
  @page{size:A4 portrait;margin:0}
  @media print{
