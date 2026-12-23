@@ -9,28 +9,19 @@ const labels={branches:"الفروع",patrol_people:"أفراد الدوريات
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
  const header='<header class="elaraby-official-header"><div class="elaraby-wordmark">ELARABY</div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
- const legacy='<div class="brand"><div class="brand-left"><div class="brand-name">ELARABY</div><div class="official-tag">تقارير رسمي</div></div><div class="brand-tag">نظام متابعة التشغيل والدوريات</div></div>';
- if(html.includes(legacy)) html=html.replaceAll(legacy,header);
- else if(!html.includes("elaraby-official-header")) html=html.replace(/<body([^>]*)>/i,(_,a)=>'<body'+a+'>'+header);
+ if(!html.includes("elaraby-official-header")) html=html.replace(/<body([^>]*)>/i,(_,attrs)=>'<body'+attrs+'>'+header);
  const css=`
- @page{size:A4 portrait;margin:10mm 8mm 10mm}
- html,body{background:#fff!important;color:#202020!important}
- body{margin:0!important;padding:0!important;font-family:Tahoma,Arial,sans-serif!important}
+ /* ELARABY stationery only: keep every existing report layout and component style intact. */
+ html,body{background:#fff!important}
+ .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section,main.sheet{background:#fff!important}
+ .brand{display:none!important}
  .elaraby-official-header{direction:ltr!important;display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:18px!important;width:100%!important;min-height:34mm!important;box-sizing:border-box!important;padding:4mm 5mm 5mm!important;margin:0 0 8mm!important;background:#fff!important;border:0!important;box-shadow:none!important}
- .elaraby-wordmark{flex:0 0 auto!important;white-space:nowrap!important;color:#0863a8!important;font-family:Arial Black,Arial,sans-serif!important;font-size:39pt!important;font-weight:1000!important;letter-spacing:-2.5px!important;line-height:1.05!important;text-align:left!important}
- .elaraby-company{flex:0 0 48%!important;max-width:48%!important;direction:rtl!important;text-align:right!important;color:#555!important;font-family:Tahoma,Arial,sans-serif!important;font-weight:700!important;line-height:1.35!important}
+ .elaraby-wordmark{flex:0 0 auto!important;white-space:nowrap!important;color:#0863a8!important;font-family:Arial Black,Arial,sans-serif!important;font-size:39pt!important;font-weight:1000!important;letter-spacing:-2.5px!important;line-height:1.05!important;text-align:left!important;text-shadow:none!important}
+ .elaraby-company{flex:0 0 48%!important;max-width:48%!important;direction:rtl!important;text-align:right!important;color:#555!important;font-family:Tahoma,Arial,sans-serif!important;font-weight:700!important;line-height:1.35!important;padding-top:0!important}
  .elaraby-company-ar{font-size:13pt!important;color:#555!important;font-weight:800!important;white-space:nowrap!important}
  .elaraby-company-en{font-size:10.5pt!important;color:#555!important;font-weight:700!important;border-bottom:1px solid #888!important;padding-bottom:2mm!important;margin-bottom:2mm!important;direction:ltr!important;text-align:left!important}
  .elaraby-division{font-size:12pt!important;color:#96915a!important;font-weight:900!important}
  .elaraby-division-detail{font-size:11pt!important;color:#96915a!important;font-weight:800!important}
- .brand{display:none!important}
- .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section,main.sheet{background:#fff!important;color:#202020!important;box-shadow:none!important}
- h1,.report-print-title,.bike-report-heading h1{background:transparent!important;color:#202020!important;border:0!important;box-shadow:none!important}
- h2,.section-title,.bike-section-title{background:#fff!important;color:#202020!important;border:0!important}
- .meta>div,.overview-item,.metric,.bike-meta>div,.period,.report-body{background:#fff!important;color:#202020!important;box-shadow:none!important}
- .report-table th,.branch-table th,.bike-table th{background:#f1f1f1!important;color:#202020!important;border:1px solid #777!important}
- .report-table td,.branch-table td,.bike-table td{background:#fff!important;color:#202020!important;border:1px solid #999!important}
- .foot,.footer,.report-foot,.report-page-note{border-color:#999!important;color:#444!important}
  @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}}
  `;
  if(/<\\/style>/i.test(html)) html=html.replace(/<\\/style>/i,css+'</style>');
@@ -1318,25 +1309,12 @@ async function reports(){
  // Improve contrast and legibility consistently across every standalone report
  // (screen preview, Android PNG export, and print/PDF) without changing layout.
  const readableReportHtml=html=>elarabyReportTemplate(html.replaceAll("DEEB","ELARABY").replace("</style>",`
-  /* ELARABY report identity: reversed DEEB19 palette, applied to preview, print, PDF and image exports. */
-  html,body{background:#D6A743!important;color:#14243D!important}
-  body{background:#D6A743!important}
-  .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section{background:#E9C778!important;color:#14243D!important}
-  .brand{border-bottom:3px solid #14243D!important}
-  .brand-name,.brand-tag,.official-tag{color:#14243D!important;text-shadow:none!important}
-  .brand-name:after{background:linear-gradient(90deg,#14243D,#263852,#14243D)!important}
-  h1,.report-print-title,.bike-report-heading h1{background:linear-gradient(110deg,#14243D,#263852 52%,#14243D)!important;color:#F7F3E9!important;border:2px solid #14243D!important;box-shadow:none!important}
-  h2,.section-title,.bike-section-title{background:#14243D!important;color:#F7F3E9!important;border-right:5px solid #14243D!important}
-  .meta>div,.overview-item,.metric,.bike-meta>div,.period{background:#F0D18D!important;border:1.5px solid #14243D!important;color:#14243D!important}
-  .meta b,.overview-item span,.metric span,.bike-meta span,.meta span,.overview-item b,.metric b,.bike-meta b{color:#14243D!important}
-  .report-table th,.branch-table th,.bike-table th{background:#14243D!important;color:#F7F3E9!important;border:1.5px solid #14243D!important}
-  .report-table td,.branch-table td,.bike-table td{color:#14243D!important;border:1.5px solid #14243D!important}
-  .report-table tbody tr:nth-child(even),.branch-table tbody tr:nth-child(even),.bike-table tbody tr:nth-child(even){background:#E2BD70!important}
-  .report-body{background:#F7E5B8!important;color:#14243D!important;border:2px solid #14243D!important}
-  .foot,.footer,.report-foot,.report-page-note{border-color:#14243D!important;color:#14243D!important}
-  .bike-report-kicker,.period,.subtitle{color:#14243D!important}
-  @media print{html,body{background:#D6A743!important;color:#14243D!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.sheet,.written-page,.bike-sheet-section,.branch-sheet-section{background:#E9C778!important}}
-  /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
+  /* White paper only; preserve the original report colors, typography, tables and spacing. */
+  html,body,.sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section{background:#fff!important}
+  @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
+  </style>`));
+ 
+ /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
  @page{size:A4 portrait;margin:0}
  @media print{
   .branch-sheet-section{position:relative!important;left:0!important;right:auto!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:208mm!important;min-width:208mm!important;max-width:208mm!important;height:auto!important;min-height:297mm!important;max-height:none!important;margin-left:auto!important;margin-right:auto!important;margin-top:0!important;margin-bottom:0!important;padding:0!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
