@@ -61,7 +61,7 @@
 <button id="globalHomeBack" class="secondary hidden" type="button" style="position:fixed;top:12px;left:12px;z-index:10000;box-shadow:0 2px 10px rgba(0,0,0,.22)">رجوع للقائمة الرئيسية</button>
 </div>
 </main>
-<footer class="footer"><span>DEEB</span> • FIELD OPERATIONS MANAGEMENT</footer>
+<footer class="footer"><span>ELARABY</span> • FIELD OPERATIONS MANAGEMENT</footer>
 </div>
 <div id="toast" class="toast"></div>
 <script>
@@ -77,7 +77,7 @@
     if (root) root.classList.add("hidden");
     if (panel) {
       panel.classList.remove("hidden");
-      panel.innerHTML = '<div class="auth-brand"><div><b>DEEB</b><small>تعذر تشغيل التطبيق</small></div></div><p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button class="primary" type="button" id="startupRetry">إعادة المحاولة</button>';
+      panel.innerHTML = '<div class="auth-brand"><div><b>ELARABY</b><small>تعذر تشغيل التطبيق</small></div></div><p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button class="primary" type="button" id="startupRetry">إعادة المحاولة</button>';
       panel.querySelector("p").textContent = message;
       panel.querySelector("#startupRetry").addEventListener("click", () => location.reload());
     }
