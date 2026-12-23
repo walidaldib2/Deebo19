@@ -4,6 +4,39 @@ const localISODate = (date=new Date()) => [date.getFullYear(),String(date.getMon
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const area=$("#contentArea");
 const labels={branches:"الفروع",patrol_people:"أفراد الدوريات",emergency_people:"أفراد الطوارئ",bikes:"الدراجات",managers:"مديرو الأقسام",branch_patrols:"متابعة الفروع",bike_patrols:"مرور الدراجات",manager_rounds:"مرور مديري الأقسام",incidents:"البلاغات والحوادث",tasks:"المهام اليومية",handovers:"تسليم واستلام الشفت",absences:"غياب المسؤولين",emergencies:"حالات الطوارئ",documents:"خزنة المستندات",patrol_sites:"المخازن والمعارض ومراكز الخدمة",employees:"سجل الموظفين",custom_data:"بيانات إضافية",written_reports:"التقرير اليومي",memos:"مذكرة",daily_rosters:"تشكيل الشفت اليومي",bike_shift_assignments:"توزيع شفت مرور الدراجات"};
+
+/* Official ELARABY report stationery shared by all report families. */
+const elarabyReportTemplate=source=>{
+ let html=String(source||"").replaceAll("DEEB","ELARABY");
+ const header='<header class="elaraby-official-header"><div class="elaraby-wordmark">ELARABY</div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
+ const legacy=/<div class="brand">[\\s\\S]*?<\\/div>(?=<div class="bike-report-heading">|<h1|<div class="meta">|<div class="period">)/g;
+ if(legacy.test(html)) html=html.replace(legacy,header);
+ else if(!html.includes("elaraby-official-header")) html=html.replace(/<body([^>]*)>/i,(_,a)=>'<body'+a+'>'+header);
+ const css=`
+ @page{size:A4 portrait;margin:10mm 8mm 10mm}
+ html,body{background:#fff!important;color:#202020!important}
+ body{margin:0!important;padding:0!important;font-family:Tahoma,Arial,sans-serif!important}
+ .elaraby-official-header{direction:ltr!important;display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:18px!important;width:100%!important;min-height:34mm!important;box-sizing:border-box!important;padding:4mm 5mm 5mm!important;margin:0 0 8mm!important;background:#fff!important;border:0!important;box-shadow:none!important}
+ .elaraby-wordmark{flex:0 0 auto!important;white-space:nowrap!important;color:#0863a8!important;font-family:Arial Black,Arial,sans-serif!important;font-size:39pt!important;font-weight:1000!important;letter-spacing:-2.5px!important;line-height:1.05!important;text-align:left!important}
+ .elaraby-company{flex:0 0 48%!important;max-width:48%!important;direction:rtl!important;text-align:right!important;color:#555!important;font-family:Tahoma,Arial,sans-serif!important;font-weight:700!important;line-height:1.35!important}
+ .elaraby-company-ar{font-size:13pt!important;color:#555!important;font-weight:800!important;white-space:nowrap!important}
+ .elaraby-company-en{font-size:10.5pt!important;color:#555!important;font-weight:700!important;border-bottom:1px solid #888!important;padding-bottom:2mm!important;margin-bottom:2mm!important;direction:ltr!important;text-align:left!important}
+ .elaraby-division{font-size:12pt!important;color:#96915a!important;font-weight:900!important}
+ .elaraby-division-detail{font-size:11pt!important;color:#96915a!important;font-weight:800!important}
+ .brand{display:none!important}
+ .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section,main.sheet{background:#fff!important;color:#202020!important;box-shadow:none!important}
+ h1,.report-print-title,.bike-report-heading h1{background:transparent!important;color:#202020!important;border:0!important;box-shadow:none!important}
+ h2,.section-title,.bike-section-title{background:#fff!important;color:#202020!important;border:0!important}
+ .meta>div,.overview-item,.metric,.bike-meta>div,.period,.report-body{background:#fff!important;color:#202020!important;box-shadow:none!important}
+ .report-table th,.branch-table th,.bike-table th{background:#f1f1f1!important;color:#202020!important;border:1px solid #777!important}
+ .report-table td,.branch-table td,.bike-table td{background:#fff!important;color:#202020!important;border:1px solid #999!important}
+ .foot,.footer,.report-foot,.report-page-note{border-color:#999!important;color:#444!important}
+ @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}}
+ `;
+ if(/<\\/style>/i.test(html)) html=html.replace(/<\\/style>/i,css+'</style>');
+ else html=html.replace(/<\\/head>/i,'<style>'+css+'</style></head>');
+ return html;
+};
 const fields={
 branches:[["name","اسم الفرع","text",1],["code","كود الفرع","text"],["address","العنوان","text"],["manager","المسؤول","text"],["phone","رقم التواصل","tel"],["lat","خط العرض","number"],["lng","خط الطول","number"],["status","الحالة","select","نشط|متوقف"]],
 patrol_people:[["name","اسم فرد الدورية","text",1],["employee_no","الرقم الوظيفي","text"],["phone","رقم الهاتف","tel"],["branch","الفرع","text"],["job","الوظيفة","text"],["status","الحالة","select","متاح|إجازة|موقوف"]],
@@ -1283,7 +1316,7 @@ async function reports(){
 
  // Improve contrast and legibility consistently across every standalone report
  // (screen preview, Android PNG export, and print/PDF) without changing layout.
- const readableReportHtml=html=>html.replaceAll("DEEB","ELARABY").replace("</style>",`
+ const readableReportHtml=html=>elarabyReportTemplate(html.replaceAll("DEEB","ELARABY").replace("</style>",`
   /* ELARABY report identity: reversed DEEB19 palette, applied to preview, print, PDF and image exports. */
   html,body{background:#D6A743!important;color:#14243D!important}
   body{background:#D6A743!important}
@@ -1401,7 +1434,7 @@ async function reports(){
   .written-inner{box-sizing:border-box!important;width:100%!important;min-height:297mm!important;padding:0!important;margin:0!important}
   .branch-sheet-section{page:branch-followup!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;height:295mm!important;min-height:295mm!important;max-height:295mm!important;margin-left:3mm!important;margin-right:3mm!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important}
  }
-`+"</style>");
+`+"</style>"));
 
  $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
  let archivedReportKey="",archivedReportPromise=null;
