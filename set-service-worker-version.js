@@ -10,15 +10,16 @@ if (!/^\d+$/.test(buildNumber)) {
 
 const file = path.join(__dirname, "sw.js");
 const source = fs.readFileSync(file, "utf8");
-const pattern = /^const CACHE = "deebo-local-v10-[^"]+";$/m;
+const pattern = /^const CACHE = "([^"]+-)[^"]+";$/m;
 if (!pattern.test(source)) {
   throw new Error("Could not find the expected DEEB19 service-worker cache declaration.");
 }
 
-const updated = source.replace(pattern, `const CACHE = "deebo-local-v10-${buildNumber}";`);
+const cachePrefix = source.match(pattern)?.[1];
+const updated = source.replace(pattern, `const CACHE = "${cachePrefix}${buildNumber}";`);
 if (updated === source) {
   console.log("Service-worker cache already matches this build number.");
 } else {
   fs.writeFileSync(file, updated, "utf8");
-  console.log(`Service-worker cache version set to deebo-local-v10-${buildNumber}.`);
+  console.log(`Service-worker cache version set to ${cachePrefix}${buildNumber}.`);
 }
