@@ -1,1 +1,30 @@
-{"name":"DEEB19","short_name":"DEEB19","description":"DEEB19 نظام المتابعة والإدارة الميدانية","start_url":"./","scope":"./","display":"standalone","background_color":"#071326","theme_color":"#071326","lang":"ar","dir":"rtl","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}],"share_target":{"action":"./?share=location","method":"GET","enctype":"application/x-www-form-urlencoded","params":{"title":"title","text":"text","url":"url"}}}
+{
+  "name": "ELARABY",
+  "short_name": "ELARABY",
+  "description": "ELARABY نظام المتابعة والإدارة الميدانية",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#D6A743",
+  "theme_color": "#D6A743",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./?share=location",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}
