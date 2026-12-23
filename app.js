@@ -35,6 +35,18 @@ const elarabyReportTemplate=source=>{
  .bike-table tbody tr:nth-child(even) td,.branch-table tbody tr:nth-child(even) td,.report-table tbody tr:nth-child(even) td{background:#F5F3EA!important}
  .bike-sheet-section,.branch-sheet-section,.written-page,.written-inner,.sheet{border-color:#A99A62!important}
  .bike-report-heading h1:before,.bike-report-heading h1:after,h1:before,h1:after{background:repeating-linear-gradient(180deg,#E9D69A 0 4px,#A99A62 5px 8px,#E9D69A 9px 11px)!important}
+ /* Final shared rules: cover every report generator, including analytics and custom reports. */
+ table{border-color:#A99A62!important}
+ table thead th,table th{background:#17445B!important;color:#fff!important;border-color:#A99A62!important}
+ table td{border-color:#A99A62!important}
+ table tbody tr:nth-child(odd) td{background:#fff!important}
+ table tbody tr:nth-child(even) td{background:#F5F3EA!important}
+ [style*="#073b28"],[style*="#073B28"],[style*="#003b2b"],[style*="#003B2B"]{background:#17445B!important;color:#fff!important}
+ [style*="#c99a32"],[style*="#C99A32"]{border-color:#A99A62!important}
+ [style*="#fffdf8"],[style*="#FFFDF8"],[style*="#fffaf0"],[style*="#FFFAF0"]{background:#F5F3EA!important}
+ .report-preview-title,.bike-report-heading h1{background:#0863A8!important;color:#fff!important}
+ .bike-section-title,.section-title,.report-section-title,.heatmap-print h2,.analysis-section h2{background:#17445B!important;color:#fff!important;border-color:#A99A62!important}
+ .report-footer,.report-foot,.foot,.footer{border-color:#A99A62!important;color:#17445B!important}
  @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}}
  `;
  if(/<\\/style>/i.test(html)) html=html.replace(/<\\/style>/i,css+'</style>');
