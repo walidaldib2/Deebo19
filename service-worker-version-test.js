@@ -11,6 +11,9 @@ try {
   for (const name of ["sw.js", "set-service-worker-version.js"]) {
     fs.copyFileSync(path.join(__dirname, name), path.join(root, name));
   }
+  const initial = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const cachePrefix = initial.match(/^const CACHE = "([^"]+-)[^"]+";$/m)?.[1];
+  assert.ok(cachePrefix, "Service worker must declare a versioned cache name.");
   for (const build of ["3456", "3457"]) {
     const result = spawnSync(process.execPath, ["set-service-worker-version.js", build], {
       cwd: root,
@@ -19,7 +22,7 @@ try {
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const source = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-    assert.ok(source.includes(`const CACHE = "deebo-local-v10-${build}";`),
+    assert.ok(source.includes(`const CACHE = "${cachePrefix}${build}";`),
       "Each Android build must receive a distinct service-worker cache name.");
   }
   console.log("PASS: service-worker cache version changes deterministically for every build.");
