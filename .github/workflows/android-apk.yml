@@ -24,6 +24,7 @@ on:
       - fatima/local-data-migration
       - fatima/reorganization-phase1
       - fix/peak-hours-a4-layout
+      - elaraby/independent-gold-navy-inverted
 
 concurrency:
   group: deeb-android-apk-${{ github.ref }}
