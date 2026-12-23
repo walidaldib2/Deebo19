@@ -1337,7 +1337,6 @@ async function reports(){
   /* White paper only; preserve the original report colors, typography, tables and spacing. */
   html,body,.sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section{background:#fff!important}
   @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
-  </style>`));
  
  /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
  @page{size:A4 portrait;margin:0}
