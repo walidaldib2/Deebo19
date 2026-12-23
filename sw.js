@@ -1,9 +1,10 @@
-const CACHE = "deebo-local-v10-30";
+const CACHE = "elaraby-local-v1-0";
 
 const CORE = [
   "./",
   "./index.html",
   "./style.css",
+  "./elaraby-theme.css",
   "./app.js",
   "./db.js",
   "./team-sync.js",
