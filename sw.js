@@ -5,6 +5,7 @@ const CORE = [
   "./index.html",
   "./style.css",
   "./elaraby-theme.css",
+  "./elaraby-logo.svg",
   "./app.js",
   "./db.js",
   "./team-sync.js",
