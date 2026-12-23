@@ -8,7 +8,7 @@ const labels={branches:"الفروع",patrol_people:"أفراد الدوريات
 /* Official ELARABY report stationery shared by all report families. */
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
- const header='<header class="elaraby-official-header"><div class="elaraby-wordmark"><img src="./elaraby-logo.svg" alt="ELARABY"></div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
+ const header='<header class="elaraby-official-header"><div class="elaraby-wordmark"><img src="./elaraby-logo.jpg" alt="ELARABY"></div><div class="elaraby-company"><div class="elaraby-company-ar">مجموعة شركات ومصانع العربي</div><div class="elaraby-company-en">Elaraby Group Of Companies &amp; Factories</div><div class="elaraby-division">مجموعة الأنشطة الرقابية</div><div class="elaraby-division-detail">نشاط الأمن بالقاهرة والجيزة<br>والإسكندرية ومدن القناة</div></div></header>';
  if(!html.includes("elaraby-official-header")) html=html.replace(/<body([^>]*)>/i,(_,attrs)=>'<body'+attrs+'>'+header);
  const css=`
  /* ELARABY stationery only: keep every existing report layout and component style intact. */
