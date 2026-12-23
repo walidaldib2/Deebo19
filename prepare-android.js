@@ -22,7 +22,8 @@ const assets = [
   "preferences.js",
   "sw.js",
   "manifest.json",
-  "icon.svg"
+  "icon.svg",
+  "elaraby-logo.jpg"
 ];
 
 fs.rmSync(output, { recursive: true, force: true });
