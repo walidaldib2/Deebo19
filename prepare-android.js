@@ -17,6 +17,7 @@ const assets = [
   "biometric.bundle.js",
   "native-plugins.bundle.js",
   "style.css",
+  "elaraby-theme.css",
   "preferences.css",
   "preferences.js",
   "sw.js",
