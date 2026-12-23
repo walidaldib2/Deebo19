@@ -22,6 +22,19 @@ const elarabyReportTemplate=source=>{
  .elaraby-company-en{font-size:10.5pt!important;color:#555!important;font-weight:700!important;border-bottom:1px solid #888!important;padding-bottom:2mm!important;margin-bottom:2mm!important;direction:ltr!important;text-align:left!important}
  .elaraby-division{font-size:12pt!important;color:#96915a!important;font-weight:900!important}
  .elaraby-division-detail{font-size:11pt!important;color:#96915a!important;font-weight:800!important}
+ /* Approved ELARABY corporate palette — recolor components without changing layout. */
+ .elaraby-company-ar,.elaraby-company-en{color:#17445b!important}
+ .bike-report-heading,.report-heading,.report-title-wrap{border-color:#A99A62!important;background:#F5F3EA!important}
+ .bike-report-heading h1,.report-print-title,.report-preview-title,h1{background:#0863A8!important;background-image:linear-gradient(90deg,#07518f,#0863A8 50%,#07518f)!important;color:#fff!important;border-color:#A99A62!important;box-shadow:0 2px 0 #A99A62!important}
+ .bike-section-title,.section-title,.report-section-title,h2,.branch-table th,.bike-table th,.report-table th{background:#17445B!important;color:#fff!important;border-color:#A99A62!important}
+ .bike-meta>div,.meta>div,.overview-item,.metric,.period,.deeb-map-details,.deeb-map-details-page{background:#F5F3EA!important;border-color:#A99A62!important}
+ .bike-meta span,.meta b,.meta span,.overview-item span,.overview-item b,.metric span,.metric b{color:#17445B!important}
+ .bike-table,.branch-table,.report-table{border-color:#A99A62!important}
+ .bike-table td,.branch-table td,.report-table td{border-color:#A99A62!important}
+ .bike-table tbody tr:nth-child(odd) td,.branch-table tbody tr:nth-child(odd) td,.report-table tbody tr:nth-child(odd) td{background:#fff!important}
+ .bike-table tbody tr:nth-child(even) td,.branch-table tbody tr:nth-child(even) td,.report-table tbody tr:nth-child(even) td{background:#F5F3EA!important}
+ .bike-sheet-section,.branch-sheet-section,.written-page,.written-inner,.sheet{border-color:#A99A62!important}
+ .bike-report-heading h1:before,.bike-report-heading h1:after,h1:before,h1:after{background:repeating-linear-gradient(180deg,#E9D69A 0 4px,#A99A62 5px 8px,#E9D69A 9px 11px)!important}
  @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}}
  `;
  if(/<\\/style>/i.test(html)) html=html.replace(/<\\/style>/i,css+'</style>');
