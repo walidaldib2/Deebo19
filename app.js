@@ -49,8 +49,8 @@ const elarabyReportTemplate=source=>{
  .report-footer,.report-foot,.foot,.footer{border-color:#A99A62!important;color:#17445B!important}
  @media print{html,body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}}
  `;
- if(/<\\/style>/i.test(html)) html=html.replace(/<\\/style>/i,css+'</style>');
- else html=html.replace(/<\\/head>/i,'<style>'+css+'</style></head>');
+ if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
+ else html=html.replace(/<\/head>/i,'<style>'+css+'</style></head>');
  return html;
 };
 const fields={
