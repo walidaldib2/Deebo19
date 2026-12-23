@@ -947,6 +947,7 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
   esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
   toast:()=>{},
   stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  elarabyReportTemplate:html=>html,
   console,
   Date,Map,Set,Array,Math,String,Number,Promise
  };
