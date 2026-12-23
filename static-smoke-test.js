@@ -973,6 +973,7 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
   normalize:value=>String(value||'').trim().toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي'),
   esc:value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
   toast:()=>{},stats:items=>'<div>'+items.map(item=>item.join(':')).join('|')+'</div>',
+  elarabyReportTemplate:html=>html,
   console,Date,Map,Set,Array,Math,String,Number,Promise
  };
  const buildAnalytics=vm.runInNewContext('('+analyticsFunction+')',context,{timeout:5000});
