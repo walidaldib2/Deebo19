@@ -1302,8 +1302,7 @@ async function reports(){
   .foot,.footer,.report-foot,.report-page-note{border-color:#14243D!important;color:#14243D!important}
   .bike-report-kicker,.period,.subtitle{color:#14243D!important}
   @media print{html,body{background:#D6A743!important;color:#14243D!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.sheet,.written-page,.bike-sheet-section,.branch-sheet-section{background:#E9C778!important}}
-  </style>`);
- /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
+  /* Branch follow-up: remove CSS page margins, compensate left offset, and enlarge the 10 follow-up rows. */
  @page{size:A4 portrait;margin:0}
  @media print{
   .branch-sheet-section{position:relative!important;left:0!important;right:auto!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:208mm!important;min-width:208mm!important;max-width:208mm!important;height:auto!important;min-height:297mm!important;max-height:none!important;margin-left:auto!important;margin-right:auto!important;margin-top:0!important;margin-bottom:0!important;padding:0!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
