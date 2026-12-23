@@ -157,10 +157,10 @@ const sw = fs.readFileSync(path.join(root,'sw.js'),'utf8');
 for (const f of ['index.html','style.css','app.js','db.js','team-sync.js','qrcode.js','manifest.json','icon.svg']) if (!sw.includes(`./${f}`)) throw new Error('Service worker core cache missing '+f);
 const pkg = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const cap = JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
-if (cap.appId !== 'com.deebo19.fieldops.bikereporttest2' || cap.appName !== 'DEEB19 تجربة 3') throw new Error('The bike report test build must have its own Android package ID and label so it installs beside the approved Malek app');
+if (cap.appId !== 'com.deebo19.fieldops.elaraby' || cap.appName !== 'ELARABY') throw new Error('The bike report test build must have its own Android package ID and label so it installs beside the approved Malek app');
 const androidPrep = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8');
 if (!androidPrep.includes('"team-sync.js"')) throw new Error('Android preparation must package the DEEB19 team sync engine');
-if (!html.includes('<title>DEEB19') || !html.includes('class="wordmark">DEEB19')) throw new Error('DEEB19 app shell branding is missing');
+if (!html.includes('<title>ELARABY |') || !html.includes('class="wordmark">ELARABY')) throw new Error('DEEB19 app shell branding is missing');
 if (!pkg.dependencies?.['@capacitor/android'] || !pkg.dependencies?.['@capacitor/core']) throw new Error('Capacitor dependencies missing');
 if (!pkg.dependencies?.['pdfjs-dist'] || !pkg.dependencies?.['tesseract.js'] || !pkg.dependencies?.['@tesseract.js-data/ara'] || !pkg.scripts?.['build:pdf-tools'] || !pkg.scripts?.['build:ocr-tools']) throw new Error('Local PDF parsing and Arabic OCR dependencies/build scripts are required');
 for (const asset of ['./pdfjs.bundle.js','./pdf.worker.bundle.mjs','./pdf-roster-import.js','./ocr.bundle.js','./ocr/worker.min.js','./ocr/lang/ara.traineddata']) if (!sw.includes(asset)) throw new Error('Offline document-intelligence asset missing from service worker cache: '+asset);
@@ -315,7 +315,7 @@ if (html.includes('src="scanner.js"') || html.includes('data-page="scanner"') ||
 if (!androidSetup.includes('["android:allowBackup", "false"]') || !androidSetup.includes('["android:usesCleartextTraffic", "false"]')) throw new Error('Android backup/network hardening is missing');
 const iconBuilder = fs.readFileSync(path.join(root,'prepare-android-icons.js'),'utf8');
 if (!iconBuilder.includes('ic_launcher_foreground.png') || !iconBuilder.includes('icon-512.png')) throw new Error('DEEB Play Store and adaptive launcher icon generation is missing');
-if (cap.appName !== 'DEEB19 تجربة 3') throw new Error('Bike report test Android display name must be DEEB19 تجربة 3');
+if (cap.appName !== 'ELARABY') throw new Error('Bike report test Android display name must be DEEB19 تجربة 3');
 if (pkg.name !== 'deeb-field-operations') throw new Error('Project package name must be deebo-field-operations');
 if (cap.webDir !== 'www') throw new Error('Capacitor webDir must be the staged www directory');
 if (!app.includes('const rowHeight=(row,ri)=>') || !app.includes('Math.min(409.5') || !app.includes('rowHeight(row,ri)')) throw new Error('Excel rows must expand to fit wrapped multi-line report content instead of clipping at a fixed height');
@@ -323,7 +323,7 @@ if (!app.includes('$(\"#enableBiometric\").onclick=async()=>') || !app.includes(
 if (!app.includes('localStorage.removeItem(BIOMETRIC_KEY)') || !app.includes('سيفتح التطبيق مباشرة دون PIN أو بصمة')) throw new Error('Direct unlock / biometric reset flow is missing');
 if (!app.includes('يمكنك الدخول باستخدام PIN')) throw new Error('Biometric PIN fallback message is missing');
 if (!app.includes('function lockApplication()') || !app.includes('document.visibilityState==="hidden"') || !app.includes('window.addEventListener("pagehide",lockApplication)')) throw new Error('Automatic PIN lock hooks are missing');
-if (!sw.includes('deebo-local-v10-30') || sw.includes('deebo-local-v10-29')) throw new Error('Service worker cache version must advance to v10-30 so devices download the latest fixes');
+if (!sw.includes('elaraby-local-v1-0') || !sw.includes('./elaraby-theme.css')) throw new Error('Service worker cache version must advance to v10-30 so devices download the latest fixes');
 if (!db.includes('function localDateISO(date=new Date())') || !db.includes('function recordWorkDate(row)') || !db.includes('function shiftIdentity(payload={})') || !db.includes('const reopenArchivedBikePatrol=type==="bike_patrols"&&!!old?.is_archived') || !db.includes('is_archived:reopenArchivedBikePatrol?false:!!old?.is_archived') || !db.includes('shift_key')) throw new Error('Date/shift identity and archived-record edit preservation are required');
 if (!app.includes('(!r.is_archived||type==="bike_patrols")&&!r.is_deleted') || !app.includes('type==="bike_patrols"?list.slice().sort') || !app.includes('const cols=type==="bike_patrols"?fs.slice(0,6):fs.slice(0,5),showDate=type!=="bike_patrols";') || !app.includes('data-edit="${r.id}" data-type="${type}"') || !app.includes('data-soft-delete="${r.id}"') || !app.includes('["bike_patrols","branch_patrols","manager_rounds"].includes(type)&&!isEditing&&f[0]==="patrol_date"')) throw new Error("Historical bike patrol records must remain visible and editable without changing the protected report date layout");
 if (!db.includes(String.raw`/^\d{4}-\d{2}-\d{2}$/`) || db.includes(String.raw`/^\\d{4}-\\d{2}-\\d{2}$/`)) throw new Error('Work-date validation must match real ISO calendar dates, not literal backslash characters');
@@ -461,8 +461,8 @@ if (!dbSource.includes('const DB_VERSION = 5') || !dbSource.includes('createAuto
 
 if (!app.includes('patrol_date') || !app.includes('location_url') || !app.includes('extractSharedCoordinates')) throw new Error('WhatsApp fixed-location patrol flow is incomplete');
 const manifest = JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
-if (manifest.name !== 'DEEB19' || manifest.short_name !== 'DEEB19') throw new Error('PWA display name must be DEEB19');
-if (!html.includes('<title>DEEB19 |') || !html.includes('class="wordmark">DEEB19</div>') || html.includes('wolf-mark') || html.includes('شعار الذئب')) throw new Error('Visible DEEB19 wordmark-only branding is missing or a wolf icon remains');
+if (manifest.name !== 'ELARABY' || manifest.short_name !== 'ELARABY') throw new Error('PWA display name must be DEEB19');
+if (!html.includes('<title>ELARABY |') || !html.includes('class="wordmark">ELARABY</div>') || html.includes('wolf-mark') || html.includes('شعار الذئب')) throw new Error('Visible DEEB19 wordmark-only branding is missing or a wolf icon remains');
 if (!manifest.share_target || manifest.share_target.action !== './?share=location') throw new Error('PWA WhatsApp share target is missing');
 if (!fs.existsSync(path.join(root,"native-plugins.bundle.js")) || !html.includes('<script src="native-plugins.bundle.js"></script>')) throw new Error("Browser fallback for optional native plugins is missing");
 const swSource = fs.readFileSync(path.join(root,"sw.js"),"utf8");
@@ -608,7 +608,7 @@ const androidAssets = fs.readFileSync(path.join(root,'prepare-android.js'),'utf8
 if (androidAssets.includes('"scanner.js"') || html.includes('src="scanner.js"') || sw.includes('./scanner.js')) throw new Error('Document scanner assets must not be staged or cached');
 
 const readableRules = [
-  'const readableReportHtml=html=>html.replace("</style>"',
+  'const readableReportHtml=html=>html.replaceAll("DEEB","ELARABY").replace("</style>"',
   '.report-body{color:#000!important;font-size:20px!important;font-weight:800!important',
   '.report-table td,.branch-table td,.bike-table td{color:#000!important',
   '.report-table td,.branch-table td,.bike-table td{color:#000!important;-webkit-text-fill-color:#000!important;font-size:19px!important;font-weight:800!important',
