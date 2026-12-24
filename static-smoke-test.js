@@ -982,3 +982,11 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
  if(!rendered.includes('<main')||!rendered.includes('المؤشرات الإحصائية التفصيلية')) throw new Error('Detailed bike report did not recover from local DB read failure.');
 }
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+
+/* ELARABY shared stationery must be applied to every report HTML entry point. */
+const stationeryStart=app.indexOf('const elarabyReportTemplate=');
+const stationeryEnd=app.indexOf('const fields=',stationeryStart);
+const stationery=stationeryStart>=0&&stationeryEnd>stationeryStart?app.slice(stationeryStart,stationeryEnd):'';
+for(const marker of ['elaraby-official-header','تم الانتهاء بالتقرير بواسطة ELARABY','اعتماد المسؤول','@page{size:A4 portrait!important;margin:0!important}','table thead{display:table-header-group!important}','border:0!important','break-inside:avoid!important']) if(!stationery.includes(marker)) throw new Error('Shared ELARABY A4 stationery is missing: '+marker);
+if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-section|report-page)')) throw new Error('ELARABY masthead must be inserted inside each report page container, not detached before pagination.');
