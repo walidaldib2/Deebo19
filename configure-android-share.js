@@ -327,52 +327,36 @@ public class FileExportPlugin extends Plugin {
         }
         private void writeWebViewToPdf(WebView v){
           if(finished.get()||!pdfCaptureStarted.compareAndSet(false,true))return;
-          android.graphics.pdf.PdfDocument document=null;
           try{
-            final int width=webWidth;
-            final int height=(int)Math.ceil(cssPageHeight*density);
-            v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            int contentHeight=(int)Math.ceil(v.getContentHeight()*v.getScale());
-            if(contentHeight<1)throw new Exception("تعذر تحديد ارتفاع محتوى التقرير.");
-            // Lay out the entire document, not a viewport-sized WebView. Drawing a
-            // scrolled viewport can repeat the first page on some Android WebView builds.
-            v.setLayoutParams(new FrameLayout.LayoutParams(width,contentHeight));
-            v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(contentHeight,View.MeasureSpec.EXACTLY));
-            v.layout(0,0,width,contentHeight);
-            int laidOutHeight=(int)Math.ceil(v.getContentHeight()*v.getScale());
-            if(laidOutHeight>contentHeight){
-              contentHeight=laidOutHeight;
-              v.setLayoutParams(new FrameLayout.LayoutParams(width,contentHeight));
-              v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(contentHeight,View.MeasureSpec.EXACTLY));
-              v.layout(0,0,width,contentHeight);
-            }
-            int pageCount=Math.max(1,(int)Math.ceil(contentHeight/(double)height));
-            if(pageCount>100)throw new Exception("عدد صفحات التقرير يتجاوز الحد الآمن ("+pageCount+").");
-            document=new android.graphics.pdf.PdfDocument();
-            for(int index=0;index<pageCount;index++){
-              if(finished.get())return;
-              android.graphics.pdf.PdfDocument.PageInfo info=
-                new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create();
-              android.graphics.pdf.PdfDocument.Page page=document.startPage(info);
-              Canvas canvas=page.getCanvas();
-              canvas.drawColor(Color.WHITE);
-              canvas.save();
-              canvas.translate(0f,-(float)(index*height));
-              v.draw(canvas);
-              canvas.restore();
-              document.finishPage(page);
-            }
-            try(FileOutputStream output=new FileOutputStream(tempPdf,false)){
-              document.writeTo(output);
-              output.flush();
-            }
-            document.close();
-            document=null;
-            new Thread(()->renderPdfPages()).start();
-          }catch(Exception error){
-            if(document!=null){try{document.close();}catch(Exception ignored){}}
-            fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error.getMessage());
-          }
+            final boolean pageLandscape=landscape;
+            final PrintAttributes.MediaSize media=pageLandscape?PrintAttributes.MediaSize.ISO_A4.asLandscape():PrintAttributes.MediaSize.ISO_A4.asPortrait();
+            final PrintAttributes attrs=new PrintAttributes.Builder()
+              .setMediaSize(media)
+              .setResolution(new PrintAttributes.Resolution("deeb","DEEB",300,300))
+              .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+              .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+              .build();
+            final PrintDocumentAdapter adapter=v.createPrintDocumentAdapter(baseName);
+            final CancellationSignal cancellation=new CancellationSignal();
+            adapter.onLayout(null,attrs,cancellation,new PrintDocumentAdapter.LayoutResultCallback(){
+              @Override public void onLayoutFinished(PrintDocumentInfo info,boolean changed){
+                try{
+                  ParcelFileDescriptor descriptor=ParcelFileDescriptor.open(tempPdf,ParcelFileDescriptor.MODE_READ_WRITE|ParcelFileDescriptor.MODE_TRUNCATE);
+                  adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation,new PrintDocumentAdapter.WriteResultCallback(){
+                    @Override public void onWriteFinished(android.print.PageRange[] pages){
+                      try{descriptor.close();}catch(Exception ignored){}
+                      if(!tempPdf.exists()||tempPdf.length()<500){fail.reject("ملف PDF الوسيط فارغ؛ لم يتم إنشاء صور.");return;}
+                      new Thread(()->renderPdfPages()).start();
+                    }
+                    @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error);}
+                    @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}fail.reject("تم إلغاء تحويل التقرير إلى صور.");}
+                  });
+                }catch(Exception error){fail.reject("تعذر بدء تجهيز PDF للصور: "+error.getMessage());}
+              }
+              @Override public void onLayoutFailed(CharSequence error){fail.reject("تعذر تحديد أبعاد صفحات الصور: "+error);}
+              @Override public void onLayoutCancelled(){fail.reject("تم إلغاء تخطيط صفحات الصور.");}
+            },new android.os.Bundle());
+          }catch(Exception error){fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error.getMessage());}
         }
         private void renderPdfPages(){
           android.os.ParcelFileDescriptor input=null;
@@ -438,7 +422,7 @@ public class FileExportPlugin extends Plugin {
           finally{try{if(renderer!=null)renderer.close();}catch(Exception ignored){}try{if(input!=null)input.close();}catch(Exception ignored){}}
         }
       });
-      String imageHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no").replace("@media print","@media all")+"<style>.report-page-number{display:none!important}</style>";
+      String imageHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no")+"<style>.report-page-number{display:none!important}</style>";
       view.loadDataWithBaseURL("https://localhost/",imageHtml,"text/html","UTF-8",null);
       handler.postDelayed(()->{if(!finished.get())fail.reject("انتهت مهلة تجهيز صور التقرير بعد 120 ثانية. حاول مرة أخرى.");},120000);
     });
