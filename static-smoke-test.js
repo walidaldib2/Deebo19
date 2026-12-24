@@ -146,7 +146,7 @@ if (!app.includes('id="archiveReportFilterSlot"') || !app.includes("archiveFilte
 const nativeExportSource = fs.readFileSync(path.join(root,"configure-android-share.js"),"utf8");
 if (!nativeExportSource.includes('landscape?PrintAttributes.MediaSize.ISO_A4.asLandscape():PrintAttributes.MediaSize.ISO_A4.asPortrait()') ||
     !nativeExportSource.includes('landscape?1123:794') ||
-    !nativeExportSource.includes('landscape?2246:1588') ||
+    !nativeExportSource.includes('landscape?3508:2480') ||
     !nativeExportSource.includes('result.put("orientation",landscape?"landscape":"portrait")')) {
   throw new Error("Bike heatmap PDF, PNG and native print export must use landscape A4 dimensions while all other reports remain portrait.");
 }
@@ -658,18 +658,18 @@ if (!exporter.includes('PrintAttributes.MediaSize.ISO_A4.asPortrait()') ||
   throw new Error('Android print export must wait for report resources and use portrait A4 at 300 dpi.');
 }
 if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
-    !exporter.includes('adapter.onStart()') ||
-    !exporter.includes('adapter.onLayout(null,attrs,cancellation') ||
-    !exporter.includes('adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation') ||
-    !exporter.includes('adapter.onFinish()') ||
+if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
     !exporter.includes('renderer.openPage(index)') ||
     !exporter.includes('page.close()') ||
+    !exporter.includes('renderer.close()') ||
+    !exporter.includes('input.close()') ||
     !exporter.includes('if(nonWhite==0)continue;') ||
     !exporter.includes('result.put("count",savedCount)') ||
     !exporter.includes('removePartialImages.run()')) {
-  throw new Error('Report image export must follow the Android print-adapter lifecycle, render print-quality PDF pages, skip blank pages, and remove partial images on failure.');
+  throw new Error('Report image export must render each nonblank A4 PDF page at print quality, release resources, and remove partial images on failure.');
 }
-if (!exporter.includes('final int width=landscape?2246:1588,height=landscape?1588:2246') ||
+}
+if (!exporter.includes('final int width=landscape?3508:2480,height=landscape?2480:3508') ||
     !exporter.includes('Environment.DIRECTORY_PICTURES+"/DEEB"') ||
     !exporter.includes('baseName+"-"+exportId+"-"+String.format(java.util.Locale.US,"%02d",savedCount+1)+".png"') ||
     !exporter.includes('MediaStore.Images.Media.IS_PENDING,1') ||
