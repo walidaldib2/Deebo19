@@ -55,14 +55,14 @@ const elarabyReportTemplate=source=>{
  @media print{
   html,body{box-sizing:border-box!important;width:200mm!important;min-width:200mm!important;max-width:200mm!important;margin:0 auto!important;padding:0!important;overflow:visible!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   .elaraby-official-header{break-inside:avoid!important;page-break-inside:avoid!important}
-  .bike-sheet-section{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:200mm!important;min-width:200mm!important;max-width:200mm!important;height:auto!important;min-height:287mm!important;max-height:none!important;margin:0 auto!important;padding:2mm!important;overflow:visible!important;background:#fff!important;border:1.5px solid #A99A62!important;break-inside:avoid!important;page-break-inside:avoid!important;break-after:page!important;page-break-after:always!important}
+  .bike-sheet-section{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:200mm!important;min-width:200mm!important;max-width:200mm!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0 auto!important;padding:2mm!important;overflow:visible!important;background:#fff!important;border:1.5px solid #A99A62!important;break-inside:auto!important;page-break-inside:auto!important;break-after:page!important;page-break-after:always!important}
   .bike-sheet-section:last-child{break-after:auto!important;page-break-after:auto!important}
   .bike-sheet-section .elaraby-official-header{flex:0 0 auto!important;width:100%!important;margin:0 0 5mm!important;padding:2mm 3mm 3mm!important}
   .bike-sheet-section .bike-report-heading,.bike-sheet-section .bike-meta,.bike-sheet-section .bike-table,.bike-sheet-section .report-foot{flex:0 0 auto!important}
   .bike-sheet-section .bike-table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
   .bike-sheet-section .bike-table thead{display:table-header-group!important}
   .bike-sheet-section .bike-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
-  .bike-sheet-section .report-foot{margin-top:auto!important;padding-top:3mm!important}
+  .bike-sheet-section .report-foot{margin-top:3mm!important;padding-top:3mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
  }
  `;
  if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
