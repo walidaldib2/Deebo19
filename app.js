@@ -67,7 +67,7 @@ const elarabyReportTemplate=source=>{
  .sheet,.written-page,.written-inner,.bike-sheet-section,.branch-sheet-section,main.sheet{background:#fff!important}
  .brand{display:none!important}
  /* If a printable page contains a nested printable page, keep the masthead only on the inner page. */
- :is(.sheet,.written-page,.branch-sheet-section,.bike-sheet-section,.report-page):has(>.sheet,>.written-page,>.branch-sheet-section,>.bike-sheet-section,>.report-page)>.elaraby-official-header{display:none!important}
+ :is(.sheet,.written-page,.branch-sheet-section,.bike-sheet-section,.report-page):has(.sheet,.written-page,.branch-sheet-section,.bike-sheet-section,.report-page)>.elaraby-official-header{display:none!important}
  .elaraby-official-header{direction:ltr!important;display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:18px!important;width:100%!important;min-height:34mm!important;box-sizing:border-box!important;padding:4mm 5mm 5mm!important;margin:0 0 8mm!important;background:#fff!important;border:0!important;box-shadow:none!important}
  .elaraby-wordmark{flex:0 0 auto!important;width:108mm!important;height:21mm!important;margin:0!important;padding:0!important;line-height:0!important;text-align:left!important}.elaraby-wordmark img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:left top!important}
  .elaraby-company{flex:0 0 48%!important;max-width:48%!important;direction:rtl!important;text-align:right!important;color:#555!important;font-family:Tahoma,Arial,sans-serif!important;font-weight:700!important;line-height:1.35!important;padding-top:0!important}
