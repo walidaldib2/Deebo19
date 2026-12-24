@@ -37,7 +37,7 @@ const required = [
   "new android.graphics.pdf.PdfRenderer(input)",
   "renderer.getPageCount()",
   "page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)",
-  "final int width=landscape?2246:1588,height=landscape?1588:2246",
+  "final int width=landscape?3508:2480,height=landscape?2480:3508",
   "bitmap.compress(Bitmap.CompressFormat.PNG,100,out)",
   "if(nonWhite==0)continue;",
   "result.put(\"count\",savedCount)",
