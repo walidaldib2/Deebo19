@@ -338,6 +338,9 @@ public class FileExportPlugin extends Plugin {
               .build();
             final PrintDocumentAdapter adapter=v.createPrintDocumentAdapter(baseName);
             final CancellationSignal cancellation=new CancellationSignal();
+            final java.util.concurrent.atomic.AtomicBoolean adapterFinished=new java.util.concurrent.atomic.AtomicBoolean(false);
+            final Runnable finishAdapter=()->{if(adapterFinished.compareAndSet(false,true)){if(Looper.myLooper()==Looper.getMainLooper())adapter.onFinish();else handler.post(()->adapter.onFinish());}};
+            adapter.onStart();
             adapter.onLayout(null,attrs,cancellation,new PrintDocumentAdapter.LayoutResultCallback(){
               @Override public void onLayoutFinished(PrintDocumentInfo info,boolean changed){
                 try{
@@ -345,16 +348,17 @@ public class FileExportPlugin extends Plugin {
                   adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation,new PrintDocumentAdapter.WriteResultCallback(){
                     @Override public void onWriteFinished(android.print.PageRange[] pages){
                       try{descriptor.close();}catch(Exception ignored){}
+                      finishAdapter.run();
                       if(!tempPdf.exists()||tempPdf.length()<500){fail.reject("ملف PDF الوسيط فارغ؛ لم يتم إنشاء صور.");return;}
                       new Thread(()->renderPdfPages()).start();
                     }
-                    @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error);}
-                    @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}fail.reject("تم إلغاء تحويل التقرير إلى صور.");}
+                    @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}finishAdapter.run();fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error);}
+                    @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}finishAdapter.run();fail.reject("تم إلغاء تحويل التقرير إلى صور.");}
                   });
-                }catch(Exception error){fail.reject("تعذر بدء تجهيز PDF للصور: "+error.getMessage());}
+                }catch(Exception error){finishAdapter.run();fail.reject("تعذر بدء تجهيز PDF للصور: "+error.getMessage());}
               }
-              @Override public void onLayoutFailed(CharSequence error){fail.reject("تعذر تحديد أبعاد صفحات الصور: "+error);}
-              @Override public void onLayoutCancelled(){fail.reject("تم إلغاء تخطيط صفحات الصور.");}
+              @Override public void onLayoutFailed(CharSequence error){finishAdapter.run();fail.reject("تعذر تحديد أبعاد صفحات الصور: "+error);}
+              @Override public void onLayoutCancelled(){finishAdapter.run();fail.reject("تم إلغاء تخطيط صفحات الصور.");}
             },new android.os.Bundle());
           }catch(Exception error){fail.reject("تعذر تجهيز صفحات التقرير قبل تحويلها إلى صور: "+error.getMessage());}
         }
@@ -415,14 +419,14 @@ public class FileExportPlugin extends Plugin {
             if(savedCount<1)throw new Exception("لم يحتوِ التقرير على صفحات قابلة للحفظ كصور.");
             if(finished.compareAndSet(false,true)){
               cleanup.run();
-              JSObject result=new JSObject();result.put("count",savedCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PdfDocument + PdfRenderer");
+              JSObject result=new JSObject();result.put("count",savedCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PrintDocumentAdapter + PdfRenderer");
               call.resolve(result);
             }
           }catch(Exception e){fail.reject("تعذر تحويل صفحات التقرير إلى صور: "+e.getMessage());}
           finally{try{if(renderer!=null)renderer.close();}catch(Exception ignored){}try{if(input!=null)input.close();}catch(Exception ignored){}}
         }
       });
-      String imageHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no")+"<style>.report-page-number{display:none!important}</style>";
+      String imageHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no").replace("@media print","@media all")+"<style>.report-page-number{display:none!important}</style>";
       view.loadDataWithBaseURL("https://localhost/",imageHtml,"text/html","UTF-8",null);
       handler.postDelayed(()->{if(!finished.get())fail.reject("انتهت مهلة تجهيز صور التقرير بعد 120 ثانية. حاول مرة أخرى.");},120000);
     });
@@ -435,6 +439,10 @@ public class FileExportPlugin extends Plugin {
     if(html.trim().isEmpty()){call.reject("لا توجد بيانات لتحويلها إلى PDF");return;}
     getActivity().runOnUiThread(()->{
       final Handler handler=new Handler(Looper.getMainLooper());
+      final boolean pdfLandscape=html.contains("data-print-orientation=\"landscape\"")||html.contains("class=\"landscape-print\"");
+      final float density=getContext().getResources().getDisplayMetrics().density;
+      final int cssPageWidth=pdfLandscape?1123:794,cssPageHeight=pdfLandscape?794:1123;
+      final int webWidth=(int)Math.ceil(cssPageWidth*density),webHeight=(int)Math.ceil(cssPageHeight*density);
       final FrameLayout root=(FrameLayout)getActivity().getWindow().getDecorView().findViewById(android.R.id.content);
       if(root==null){call.reject("تعذر تجهيز صفحة التقرير");return;}
       final WebView view=new WebView(getContext());
@@ -459,7 +467,7 @@ public class FileExportPlugin extends Plugin {
       view.setVerticalScrollBarEnabled(false);view.setHorizontalScrollBarEnabled(false);
       view.getSettings().setJavaScriptEnabled(true);view.getSettings().setDomStorageEnabled(true);
       view.getSettings().setUseWideViewPort(true);view.getSettings().setLoadWithOverviewMode(false);
-      root.addView(view,new FrameLayout.LayoutParams(1,1));
+      root.addView(view,new FrameLayout.LayoutParams(webWidth,webHeight));
       view.setWebViewClient(new WebViewClient(){
         @Override public void onPageFinished(WebView v,String url){
           waitForReportResources(v,handler,30000,state->{
@@ -478,6 +486,9 @@ public class FileExportPlugin extends Plugin {
                 .build();
               final PrintDocumentAdapter adapter=v.createPrintDocumentAdapter(fileName);
               final CancellationSignal cancellation=new CancellationSignal();
+              final java.util.concurrent.atomic.AtomicBoolean adapterFinished=new java.util.concurrent.atomic.AtomicBoolean(false);
+              final Runnable finishAdapter=()->{if(adapterFinished.compareAndSet(false,true)){if(Looper.myLooper()==Looper.getMainLooper())adapter.onFinish();else handler.post(()->adapter.onFinish());}};
+              adapter.onStart();
               adapter.onLayout(null,attrs,cancellation,new PrintDocumentAdapter.LayoutResultCallback(){
                 @Override public void onLayoutFinished(PrintDocumentInfo info,boolean changed){
                   try{
@@ -485,6 +496,7 @@ public class FileExportPlugin extends Plugin {
                     adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation,new PrintDocumentAdapter.WriteResultCallback(){
                       @Override public void onWriteFinished(android.print.PageRange[] pages){
                         try{descriptor.close();}catch(Exception ignored){}
+                        finishAdapter.run();
                         try{
                           if(!temp.exists()||temp.length()<500)throw new Exception("ملف PDF الناتج فارغ أو غير مكتمل.");
                           ContentValues values=new ContentValues();
@@ -518,13 +530,13 @@ public class FileExportPlugin extends Plugin {
                           }
                         }catch(Exception error){fail.accept("تعذر حفظ ملف PDF: "+error.getMessage());}
                       }
-                      @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}fail.accept("تعذر إنشاء صفحات PDF: "+error);}
-                      @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}fail.accept("تم إلغاء إنشاء PDF قبل اكتماله.");}
+                      @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}finishAdapter.run();fail.accept("تعذر إنشاء صفحات PDF: "+error);}
+                      @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}finishAdapter.run();fail.accept("تم إلغاء إنشاء PDF قبل اكتماله.");}
                     });
-                  }catch(Exception error){fail.accept("تعذر بدء إنشاء PDF: "+error.getMessage());}
+                  }catch(Exception error){finishAdapter.run();fail.accept("تعذر بدء إنشاء PDF: "+error.getMessage());}
                 }
-                @Override public void onLayoutFailed(CharSequence error){fail.accept("تعذر تجهيز تخطيط صفحات PDF: "+error);}
-                @Override public void onLayoutCancelled(){fail.accept("تم إلغاء تجهيز PDF.");}
+                @Override public void onLayoutFailed(CharSequence error){finishAdapter.run();fail.accept("تعذر تجهيز تخطيط صفحات PDF: "+error);}
+                @Override public void onLayoutCancelled(){finishAdapter.run();fail.accept("تم إلغاء تجهيز PDF.");}
               },new android.os.Bundle());
             }catch(Exception error){fail.accept("تعذر تجهيز الطباعة إلى PDF: "+error.getMessage());}
           });
