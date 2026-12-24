@@ -991,6 +991,7 @@ const analyticsKinds=['bikeStatBike','bikeStatOverall','bikeStatCompare','bikeSt
 const stationeryStart=app.indexOf('const elarabyReportTemplate=');
 const stationeryEnd=app.indexOf('const fields=',stationeryStart);
 const stationery=stationeryStart>=0&&stationeryEnd>stationeryStart?app.slice(stationeryStart,stationeryEnd):'';
-for(const marker of ['elaraby-official-header','اعتماد المسؤول','@page{size:A4 portrait!important;margin:0!important}','table thead{display:table-header-group!important}','border:0!important','break-inside:avoid!important']) if(!stationery.includes(marker)) throw new Error('Shared ELARABY A4 stationery is missing: '+marker);
+for(const marker of ['elaraby-official-header','@page{size:A4 portrait!important;margin:0!important}','table thead{display:table-header-group!important}','border:0!important','break-inside:avoid!important']) if(!stationery.includes(marker)) throw new Error('Shared ELARABY A4 stationery is missing: '+marker);
+if(!app.includes('اعتماد المسؤول')) throw new Error('Report templates must include the responsible-manager approval signature.');
 if(!stationery.includes('replaceAll("DEEB","ELARABY")') || !app.includes('تم الانتهاء بالتقرير بواسطة DEEB')) throw new Error('Shared stationery must convert report footers and branding to ELARABY across all report types.');
 if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-section|report-page)')) throw new Error('ELARABY masthead must be inserted inside each report page container, not detached before pagination.');
