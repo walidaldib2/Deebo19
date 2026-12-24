@@ -5,22 +5,22 @@
   --gold-metal:linear-gradient(112deg,#A88E46 0%,#D0B66D 48%,#A88E46 100%);
   --elaraby-navy:#17465B; --elaraby-gold:#B69A50;
 }
-html,body{background:#FFFFFF!important;color:#1C2D43!important}
-body{background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 100%)!important}
+html,body{background:#07111f!important;color:#F5F3EF!important}
+body{background:radial-gradient(ellipse at 50% 0%,#172943 0%,#091626 48%,#050b14 100%)!important}
 .app-shell{background:transparent}
 .masthead{border-bottom:1px solid #CBB77C!important}
 .masthead:after{background:linear-gradient(90deg,transparent,#B69A50,#17465B,#B69A50,transparent)!important;box-shadow:none}
 .wordmark{background:none!important;color:#0862A6!important;text-shadow:none!important;-webkit-text-fill-color:#0862A6!important}
 .subtitle,.date-box,.page-head h1,.section-title h2,.footer span{color:#17465B!important}
 .search-panel,.card,.auth-panel,.story-card,.branch-directory-card,.weather-compact,.archive-category,.archive-report-card,.stat,.roster-import-card,.roster-manual,.roster-list-section{
- background:#FFFFFF!important;color:#1C2D43!important;border:1px solid #D7C58D!important;
- box-shadow:0 2px 9px #172B4510,inset 0 1px #FFFFFF!important;border-radius:18px!important
+ background:linear-gradient(145deg,#122239,#0A1729)!important;color:#F5F3EF!important;border:1px solid #8E713E!important;
+ box-shadow:0 8px 22px #0003,inset 0 1px #FFFFFF10!important;border-radius:18px!important
 }
 .search-panel label,.tile b,.story-card b,.card h2,.card h3,.archive-category strong,.archive-report-info strong,
 .branch-directory-card h3,.employee-name,.roster-overview h2,.roster-import-card h3,.roster-list-section h3,
 .roster-manual summary,.roster-shift-group>h3{color:#17465B!important}
 .search-panel input,.field input,.field select,.field textarea,.inline input,.inline select,.roster-date-fields input{
- background:#F7F8FA!important;color:#1C2D43!important;border:1px solid #D7DCE3!important;border-radius:12px!important
+ background:#050E1B!important;color:#FFFFFF!important;border:1px solid #59677E!important;border-radius:12px!important
 }
 .search-panel input::placeholder,.field input::placeholder,.field textarea::placeholder{color:#8993A1!important}
 .tile,.section-tile,.branch-directory-card,.employee-list-item{
