@@ -21,24 +21,30 @@ if (onCreateStart < 0 || earlyDrawInit < 0 || bridgeInit < 0 || earlyDrawInit > 
 }
 const required = [
   "saveHtmlAsImages",
+  "saveHtmlAsPdf",
   "printHtml",
   "writeWebViewToPdf",
-  "new android.graphics.pdf.PdfDocument()",
-  "new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,index+1).create()",
-  "v.layout(0,0,width,contentHeight)",
-  "canvas.translate(0f,-(float)(index*height))",
+  "createPrintDocumentAdapter(baseName)",
+  "createPrintDocumentAdapter(fileName)",
+  "adapter.onStart()",
+  "adapter.onLayout(null,attrs,cancellation",
+  "adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation",
+  "adapter.onFinish()",
+  "PrintAttributes.MediaSize.ISO_A4.asPortrait()",
+  "setMinMargins(PrintAttributes.Margins.NO_MARGINS)",
+  "PdfRenderer",
+  "new android.graphics.pdf.PdfRenderer(input)",
+  "renderer.getPageCount()",
+  "page.render(bitmap,new android.graphics.Rect(0,0,width,height),null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT)",
+  "final int width=landscape?2246:1588,height=landscape?1588:2246",
+  "bitmap.compress(Bitmap.CompressFormat.PNG,100,out)",
   "if(nonWhite==0)continue;",
   "result.put(\"count\",savedCount)",
-  "v.draw(canvas)",
-  "document.writeTo(output)",
-  "WebView.enableSlowWholeDocumentDraw()",
-  "PdfRenderer",
-  "page.render(bitmap",
-  "bitmap.compress(Bitmap.CompressFormat.PNG,100,out)",
-  "nonWhite==0",
   "removePartialImages.run()",
   "renderer.openPage(index)",
   "page.close()",
+  "renderer.close()",
+  "input.close()",
   "PrintJob job=pm.print(jobName,v.createPrintDocumentAdapter(jobName),attributes)"
 ];
 const missing = required.filter(marker => !source.includes(marker));
@@ -48,4 +54,4 @@ if (missing.length) {
 if (source.includes("nativeAdapter.onLayout(") || source.includes("nativeAdapter.onWrite(")) {
   throw new Error("Image export must not invoke hidden Android print callbacks directly.");
 }
-console.log("Verified whole-document page slicing, consecutive PNG export, blank-page skipping, and cleanup.");
+console.log("Verified native A4 print-adapter lifecycle, PDF pagination, per-page PNG rendering, blank-page skipping, and cleanup.");
