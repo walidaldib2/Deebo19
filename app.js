@@ -50,6 +50,20 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  html body .branch-sheet-section .branch-table{height:auto!important}
  html body .branch-sheet-section .branch-table tbody tr,html body .branch-sheet-section .branch-table tbody td{height:12.5mm!important;min-height:0!important}
  html body .overview-item b{font-size:12pt!important;white-space:nowrap!important}
+ /* Daily + branch follow-up: use the A4 page height instead of leaving unused space below the report. */
+ @page deeb-written-report{size:A4 portrait!important;margin:0!important}
+ @page branch-followup{size:A4 portrait!important;margin:0!important}
+ @media print{
+  html body .written-page{box-sizing:border-box!important;min-height:297mm!important;height:297mm!important;max-height:297mm!important;margin:0!important;padding:0!important;break-after:page!important;page-break-after:always!important}
+  html body .written-page:last-child{break-after:auto!important;page-break-after:auto!important}
+  html body .written-page .written-inner{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:100%!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:0 7mm 1mm!important}
+  html body .written-page .report-body{flex:1 0 auto!important;min-height:165mm!important;margin-bottom:0!important}
+  html body .written-page .foot{flex:0 0 auto!important;margin-top:auto!important;padding-bottom:0!important}
+  html body .branch-sheet-section{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;height:295mm!important;min-height:295mm!important;max-height:295mm!important;margin:0 auto!important;padding:1mm 7mm 1mm!important;overflow:hidden!important;page:branch-followup!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  html body .branch-sheet-section .branch-table-wrap{display:block!important;flex:1 1 auto!important;min-height:0!important;width:100%!important;margin-bottom:0!important;overflow:hidden!important}
+  html body .branch-sheet-section .branch-table{width:100%!important;height:100%!important}
+  html body .branch-sheet-section .foot{flex:0 0 auto!important;margin:1mm 0 0!important;padding:1mm 0 0!important}
+ }
 </style>`;
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
