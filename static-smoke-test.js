@@ -658,7 +658,6 @@ if (!exporter.includes('PrintAttributes.MediaSize.ISO_A4.asPortrait()') ||
   throw new Error('Android print export must wait for report resources and use portrait A4 at 300 dpi.');
 }
 if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
-if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
     !exporter.includes('renderer.openPage(index)') ||
     !exporter.includes('page.close()') ||
     !exporter.includes('renderer.close()') ||
@@ -667,7 +666,6 @@ if (!exporter.includes('PdfRenderer.Page.RENDER_MODE_FOR_PRINT') ||
     !exporter.includes('result.put("count",savedCount)') ||
     !exporter.includes('removePartialImages.run()')) {
   throw new Error('Report image export must render each nonblank A4 PDF page at print quality, release resources, and remove partial images on failure.');
-}
 }
 if (!exporter.includes('final int width=landscape?3508:2480,height=landscape?2480:3508') ||
     !exporter.includes('Environment.DIRECTORY_PICTURES+"/DEEB"') ||
