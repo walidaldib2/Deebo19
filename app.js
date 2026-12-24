@@ -67,6 +67,7 @@ const elarabyReportTemplate=source=>{
 
  /* FINAL A4 PRINT NORMALIZATION — applies after every legacy report rule. */
  @page{size:A4 portrait!important;margin:0!important}
+ @page bike-report{size:A4 portrait!important;margin:0!important}
  @page deeb-written-report{size:A4 portrait!important;margin:0!important}
  @page branch-followup{size:A4 portrait!important;margin:0!important}
  @media print{
