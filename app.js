@@ -37,6 +37,20 @@ const bikeSheetFinalCss=`<style id="bike-sheet-final">
  html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-division, html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-division-detail{text-align:center!important}
  html body .bike-sheet-section:not(.bike-analytics-report) .bike-table td{height:9mm!important;font-size:11.5pt!important}
  html body .bike-sheet-section:not(.bike-analytics-report) .bike-table:has(tbody tr:nth-child(19)) td{height:7.8mm!important}
+/* Side margins as narrow as the reference sheet (about 1.5mm). */
+ html body main.sheet{padding-left:0!important;padding-right:0!important}
+ html body .bike-sheet-section:not(.bike-analytics-report){padding-left:0!important;padding-right:0!important;max-width:100%!important}
+ html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-official-header{padding-left:12mm!important;padding-right:12mm!important}
+ html body .bike-fit-content{width:100%!important;max-width:100%!important}
+ /* Banner wings must not widen the page: Android and Chrome would shift the whole sheet sideways. */
+ html body .bike-sheet-section .bike-report-heading{overflow:hidden!important}
+ /* Logo starts where it does on the reference sheet: about 14mm from the left edge. */
+ html body .elaraby-official-header{padding-left:13mm!important}
+ html body .elaraby-official-header .elaraby-wordmark{justify-content:flex-start!important;direction:ltr!important;margin-left:0!important;padding-left:0!important}
+ html body .elaraby-official-header .elaraby-wordmark img{object-position:left center!important;margin-left:0!important}
+ /* 1.5mm side margin like the reference; clip the banner wings sideways only so its bottom border stays whole. */
+ html body main.sheet .bike-sheet-section{padding-left:1.5mm!important;padding-right:1.5mm!important}
+ html body .bike-sheet-section .bike-report-heading{overflow-x:clip!important;overflow-y:visible!important}
 </style>`;
 /* Same stationery for every other report: full A4 width, header on each section, nothing clipped. */
 const reportSheetFinalCss=`<style id="report-sheet-final">
@@ -44,7 +58,7 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  @page deeb-written-report{size:A4 portrait!important;margin:4mm 0!important}
  @page branch-followup{size:A4 portrait!important;margin:4mm 0!important}
  html,html body{box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important}
- html body :is(.sheet,main.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:210mm!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0 auto!important;padding:1mm 7mm!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+ html body :is(.sheet,main.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:210mm!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0 auto!important;padding:1mm 1.5mm!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
  html body .written-inner{width:100%!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important}
  html body .written-page .report-body{min-height:165mm!important}
  html body .elaraby-official-header{margin:0 0 4mm!important;padding:0!important;overflow:visible!important}
@@ -92,6 +106,17 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  html body .branch-sheet-section .branch-table tbody tr,html body .branch-sheet-section .branch-table tbody td{height:11mm!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important}
  html body .branch-sheet-section .foot{margin-top:2mm!important;break-before:avoid!important}
  html body.branch-pdf-mode main.sheet.branch-sheet-section div.branch-table-wrap table.branch-table tbody tr,html body.branch-pdf-mode main.sheet.branch-sheet-section div.branch-table-wrap table.branch-table tbody tr td{height:13mm!important;min-height:0!important;max-height:13mm!important}
+ html body .elaraby-official-header{padding-left:10mm!important;padding-right:10mm!important}
+ html body .bike-report-heading,html body .bike-report-heading:not(.bike-sheet-section .bike-report-heading){overflow:hidden!important;padding:0 6mm!important}
+ html body :is(.sheet,.written-page,.branch-sheet-section){overflow-x:clip!important}
+ /* Logo starts where it does on the reference sheet: about 14mm from the left edge. */
+ html body .elaraby-official-header{padding-left:13mm!important}
+ html body .elaraby-official-header .elaraby-wordmark{justify-content:flex-start!important;direction:ltr!important;margin-left:0!important;padding-left:0!important}
+ html body .elaraby-official-header .elaraby-wordmark img{object-position:left center!important;margin-left:0!important}
+ html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1{position:relative!important}
+ html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:before,html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:after{position:absolute!important;width:8mm!important;top:28%!important;height:44%!important;border:0!important;clip-path:none!important;transform:none!important}
+ html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:before{left:auto!important;right:100%!important}
+ html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:after{right:auto!important;left:100%!important}
 </style>`;
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
@@ -1456,7 +1481,7 @@ async function reports(){
       const patrol=esc(v.time||"—");
       const coordinates=esc(v.coordinates||"—").replace(/\n/g,"<br>");
       return '<tr><td>'+esc(v.site)+'</td><td class="bike-patrol-times">'+patrol+'</td><td class="bike-coordinates">'+coordinates+'</td></tr>';
-     }).join("")+Array.from({length:Math.max(0,18-pageRows.length)},()=>'<tr class="bike-empty-row"><td> </td><td> </td><td> </td></tr>').join("");
+     }).join("")+Array.from({length:Math.max(0,20-pageRows.length)},()=>'<tr class="bike-empty-row"><td> </td><td> </td><td> </td></tr>').join("");
      const continuation=pageIndex>0;
      const pageTitle=continuation?"باقي "+sectionTitle:sectionTitle;
      const meta=continuation?"":'<h2 class="bike-section-title">بيانات التقرير</h2><div class="bike-meta"><div class="bike-meta-date"><span>التاريخ</span><b>'+esc(g.date?g.date.replaceAll("-","/"):reportDate)+'</b></div><div><span>اسم القائم بالمرور</span><b>'+esc(g.person)+'</b></div><div class="bike-meta-total"><span>عدد مرات المرور</span><b>'+g.visits.length+' مرة</b></div><div><span>نوع الدراجة</span><b>'+esc(g.type)+'</b></div><div><span>رقم الدراجة</span><b>'+esc(g.bike)+'</b></div><div><span>كود الدراجة</span><b>'+esc(g.code)+'</b></div></div>';
