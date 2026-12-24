@@ -451,10 +451,6 @@ public class FileExportPlugin extends Plugin {
     if(html.trim().isEmpty()){call.reject("لا توجد بيانات لتحويلها إلى PDF");return;}
     getActivity().runOnUiThread(()->{
       final Handler handler=new Handler(Looper.getMainLooper());
-      final float density=getContext().getResources().getDisplayMetrics().density;
-      final boolean landscape=html.contains("data-print-orientation=\\"landscape\\"")||html.contains("class=\\"landscape-print\\"");
-      final int cssPageWidth=landscape?1123:794,cssPageHeight=landscape?794:1123;
-      final int width=(int)Math.ceil(cssPageWidth*density),height=(int)Math.ceil(cssPageHeight*density);
       final FrameLayout root=(FrameLayout)getActivity().getWindow().getDecorView().findViewById(android.R.id.content);
       if(root==null){call.reject("تعذر تجهيز صفحة التقرير");return;}
       final WebView view=new WebView(getContext());
@@ -462,54 +458,96 @@ public class FileExportPlugin extends Plugin {
       final File temp;
       try{temp=File.createTempFile("deeb-pdf-",".pdf",getContext().getCacheDir());}
       catch(Exception e){view.destroy();call.reject("تعذر إنشاء ملف PDF مؤقت: "+e.getMessage());return;}
-      final Runnable cleanup=()->handler.post(()->{try{if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);}catch(Exception ignored){}try{view.stopLoading();view.destroy();}catch(Exception ignored){}try{if(temp.exists())temp.delete();}catch(Exception ignored){}});
-      final Uri[] savedPdfUri=new Uri[1];
-      final java.util.function.Consumer<String> fail=message->{if(finished.compareAndSet(false,true)){if(savedPdfUri[0]!=null){try{getContext().getContentResolver().delete(savedPdfUri[0],null,null);}catch(Exception ignored){}}cleanup.run();call.reject(message);}};
-      view.setBackgroundColor(Color.WHITE);view.setLayerType(View.LAYER_TYPE_SOFTWARE,null);view.setVerticalScrollBarEnabled(false);view.setHorizontalScrollBarEnabled(false);
-      view.getSettings().setJavaScriptEnabled(true);view.getSettings().setDomStorageEnabled(true);view.getSettings().setUseWideViewPort(true);view.getSettings().setLoadWithOverviewMode(false);view.setInitialScale(100);
-      root.addView(view,new FrameLayout.LayoutParams(width,height));
+      final Runnable cleanup=()->handler.post(()->{
+        try{if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);}catch(Exception ignored){}
+        try{view.stopLoading();view.destroy();}catch(Exception ignored){}
+        try{if(temp.exists())temp.delete();}catch(Exception ignored){}
+      });
+      final Uri[] savedUri=new Uri[1];
+      final java.util.function.Consumer<String> fail=message->{
+        if(finished.compareAndSet(false,true)){
+          if(savedUri[0]!=null){try{getContext().getContentResolver().delete(savedUri[0],null,null);}catch(Exception ignored){}}
+          cleanup.run();call.reject(message);
+        }
+      };
+      view.setBackgroundColor(Color.WHITE);
+      view.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+      view.setVerticalScrollBarEnabled(false);view.setHorizontalScrollBarEnabled(false);
+      view.getSettings().setJavaScriptEnabled(true);view.getSettings().setDomStorageEnabled(true);
+      view.getSettings().setUseWideViewPort(true);view.getSettings().setLoadWithOverviewMode(false);
+      root.addView(view,new FrameLayout.LayoutParams(1,1));
       view.setWebViewClient(new WebViewClient(){
         @Override public void onPageFinished(WebView v,String url){
           waitForReportResources(v,handler,30000,state->{
             if(finished.get())return;
             if(state.startsWith("image-error:")){fail.accept("تعذر تحميل "+state.replaceAll("[^0-9]","")+" صورة؛ لم يتم حفظ PDF ناقص.");return;}
             if(!"ready".equals(state)){fail.accept("لم تكتمل تهيئة التقرير قبل إنشاء PDF ("+state+").");return;}
-            android.graphics.pdf.PdfDocument document=null;
             try{
-              v.setLayoutParams(new FrameLayout.LayoutParams(width,height));
-              v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
-              v.layout(0,0,width,height);
-              int contentHeight=(int)Math.ceil(v.getContentHeight()*v.getScale());
-              if(contentHeight<1)throw new Exception("تعذر تحديد ارتفاع التقرير.");
-              int pages=Math.max(1,(int)Math.ceil(contentHeight/(double)height));
-              if(pages>100)throw new Exception("عدد صفحات التقرير يتجاوز الحد الآمن.");
-              document=new android.graphics.pdf.PdfDocument();
-              for(int i=0;i<pages;i++){
-                if(finished.get())return;
-                v.scrollTo(0,Math.min(i*height,Math.max(0,contentHeight-height)));
-                android.graphics.pdf.PdfDocument.Page page=document.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(landscape?842:595,landscape?595:842,i+1).create());
-                page.getCanvas().drawColor(Color.WHITE);page.getCanvas().scale((landscape?842f:595f)/width,(landscape?595f:842f)/height);v.draw(page.getCanvas());document.finishPage(page);
-              }
-              try(FileOutputStream out=new FileOutputStream(temp,false)){document.writeTo(out);out.flush();}
-              document.close();document=null;
-              ContentValues values=new ContentValues();values.put(MediaStore.Downloads.DISPLAY_NAME,fileName);values.put(MediaStore.Downloads.MIME_TYPE,"application/pdf");
-              Uri uri=null;File legacy=null;
-              if(Build.VERSION.SDK_INT>=29){
-                values.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/DEEB");values.put(MediaStore.Downloads.IS_PENDING,1);
-                uri=getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);savedPdfUri[0]=uri;
-                if(uri==null)throw new Exception("تعذر إنشاء ملف PDF في مجلد التنزيلات.");
-                try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream out=getContext().getContentResolver().openOutputStream(uri)){if(out==null)throw new Exception("تعذر فتح ملف PDF للحفظ.");byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);out.flush();}
-                ContentValues ready=new ContentValues();ready.put(MediaStore.Downloads.IS_PENDING,0);getContext().getContentResolver().update(uri,ready,null,null);savedPdfUri[0]=null;
-              }else{
-                File dir=new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"DEEB");if(!dir.exists()&&!dir.mkdirs())throw new Exception("تعذر إنشاء مجلد التنزيلات.");
-                legacy=new File(dir,fileName);try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream out=new FileOutputStream(legacy)){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);out.flush();}
-              }
-              if(finished.compareAndSet(false,true)){cleanup.run();JSObject result=new JSObject();result.put("saved",true);result.put("format","PDF");result.put("fileName",fileName);result.put("location",Build.VERSION.SDK_INT>=29?"Downloads/DEEB":legacy.getAbsolutePath());if(uri!=null)result.put("uri",uri.toString());call.resolve(result);}
-            }catch(Exception error){if(document!=null){try{document.close();}catch(Exception ignored){}}fail.accept("تعذر حفظ ملف PDF: "+error.getMessage());}
+              final PrintAttributes.MediaSize media=PrintAttributes.MediaSize.ISO_A4.asPortrait();
+              final boolean landscape=html.contains("data-print-orientation=\\"landscape\\"")||html.contains("class=\\"landscape-print\\"");
+              final PrintAttributes.MediaSize selected=landscape?PrintAttributes.MediaSize.ISO_A4.asLandscape():media;
+              final PrintAttributes attrs=new PrintAttributes.Builder()
+                .setMediaSize(selected)
+                .setResolution(new PrintAttributes.Resolution("deeb","DEEB",300,300))
+                .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                .build();
+              final PrintDocumentAdapter adapter=v.createPrintDocumentAdapter(fileName);
+              final CancellationSignal cancellation=new CancellationSignal();
+              adapter.onLayout(null,attrs,cancellation,new PrintDocumentAdapter.LayoutResultCallback(){
+                @Override public void onLayoutFinished(PrintDocumentInfo info,boolean changed){
+                  try{
+                    ParcelFileDescriptor descriptor=ParcelFileDescriptor.open(temp,ParcelFileDescriptor.MODE_READ_WRITE|ParcelFileDescriptor.MODE_TRUNCATE);
+                    adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation,new PrintDocumentAdapter.WriteResultCallback(){
+                      @Override public void onWriteFinished(android.print.PageRange[] pages){
+                        try{descriptor.close();}catch(Exception ignored){}
+                        try{
+                          if(!temp.exists()||temp.length()<500)throw new Exception("ملف PDF الناتج فارغ أو غير مكتمل.");
+                          ContentValues values=new ContentValues();
+                          values.put(MediaStore.Downloads.DISPLAY_NAME,fileName);
+                          values.put(MediaStore.Downloads.MIME_TYPE,"application/pdf");
+                          Uri uri=null;File legacy=null;
+                          if(Build.VERSION.SDK_INT>=29){
+                            values.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/DEEB");
+                            values.put(MediaStore.Downloads.IS_PENDING,1);
+                            uri=getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                            savedUri[0]=uri;
+                            if(uri==null)throw new Exception("تعذر إنشاء ملف PDF في مجلد التنزيلات.");
+                            try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream out=getContext().getContentResolver().openOutputStream(uri)){
+                              if(out==null)throw new Exception("تعذر فتح ملف PDF للحفظ.");
+                              byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);out.flush();
+                            }
+                            ContentValues ready=new ContentValues();ready.put(MediaStore.Downloads.IS_PENDING,0);
+                            getContext().getContentResolver().update(uri,ready,null,null);savedUri[0]=null;
+                          }else{
+                            File dir=new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"DEEB");
+                            if(!dir.exists()&&!dir.mkdirs())throw new Exception("تعذر إنشاء مجلد التنزيلات.");
+                            legacy=new File(dir,fileName);
+                            try(java.io.InputStream in=new java.io.FileInputStream(temp);OutputStream out=new FileOutputStream(legacy)){
+                              byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);out.flush();
+                            }
+                          }
+                          if(finished.compareAndSet(false,true)){
+                            cleanup.run();JSObject result=new JSObject();result.put("saved",true);result.put("format","PDF");
+                            result.put("fileName",fileName);result.put("location",Build.VERSION.SDK_INT>=29?"Downloads/DEEB":legacy.getAbsolutePath());
+                            if(uri!=null)result.put("uri",uri.toString());call.resolve(result);
+                          }
+                        }catch(Exception error){fail.accept("تعذر حفظ ملف PDF: "+error.getMessage());}
+                      }
+                      @Override public void onWriteFailed(CharSequence error){try{descriptor.close();}catch(Exception ignored){}fail.accept("تعذر إنشاء صفحات PDF: "+error);}
+                      @Override public void onWriteCancelled(){try{descriptor.close();}catch(Exception ignored){}fail.accept("تم إلغاء إنشاء PDF قبل اكتماله.");}
+                    });
+                  }catch(Exception error){fail.accept("تعذر بدء إنشاء PDF: "+error.getMessage());}
+                }
+                @Override public void onLayoutFailed(CharSequence error){fail.accept("تعذر تجهيز تخطيط صفحات PDF: "+error);}
+                @Override public void onLayoutCancelled(){fail.accept("تم إلغاء تجهيز PDF.");}
+              },new android.os.Bundle());
+            }catch(Exception error){fail.accept("تعذر تجهيز الطباعة إلى PDF: "+error.getMessage());}
           });
         }
       });
-      String pdfHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no").replace("@media print","@media all");
+      String pdfHtml=html.replace("width=device-width,initial-scale=1","width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no")
+        .replace("width=device-width, initial-scale=1","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
       view.loadDataWithBaseURL("https://localhost/",pdfHtml,"text/html","UTF-8",null);
       handler.postDelayed(()->{if(!finished.get())fail.accept("انتهت مهلة تجهيز ملف PDF بعد 120 ثانية.");},120000);
     });
