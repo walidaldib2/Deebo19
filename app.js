@@ -64,6 +64,36 @@ const elarabyReportTemplate=source=>{
   .bike-sheet-section .bike-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
   .bike-sheet-section .report-foot{margin-top:3mm!important;padding-top:3mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
  }
+
+ /* FINAL A4 PRINT NORMALIZATION — applies after every legacy report rule. */
+ @page{size:A4 portrait!important;margin:5mm!important}
+ @page deeb-written-report{size:A4 portrait!important;margin:5mm!important}
+ @page branch-followup{size:A4 portrait!important;margin:5mm!important}
+ @media print{
+  html,body{box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;position:static!important;transform:none!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .bike-sheet-section,.branch-sheet-section,.written-page,.written-inner,.sheet,main.sheet{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:2mm!important;position:static!important;left:auto!important;right:auto!important;transform:none!important;overflow:visible!important}
+  .bike-sheet-section,.branch-sheet-section,.written-page,main.sheet{break-inside:auto!important;page-break-inside:auto!important;break-after:page!important;page-break-after:always!important}
+  .bike-sheet-section:last-child,.branch-sheet-section:last-of-type,.written-page:last-child,main.sheet:last-child{break-after:auto!important;page-break-after:auto!important}
+  .written-inner{padding:0!important;margin:0!important}
+  .elaraby-official-header{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;height:auto!important;box-sizing:border-box!important;padding:2mm 1mm 3mm!important;margin:0 0 3mm!important;overflow:hidden!important}
+  .elaraby-wordmark{flex:0 1 88mm!important;width:88mm!important;max-width:46%!important;height:19mm!important;min-width:0!important}
+  .elaraby-wordmark img{width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain!important}
+  .elaraby-company{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;padding:0!important}
+  .elaraby-company-ar{font-size:12pt!important;white-space:normal!important;overflow-wrap:anywhere!important}
+  .elaraby-company-en{font-size:9pt!important;white-space:normal!important;overflow-wrap:anywhere!important}
+  .elaraby-division,.elaraby-division-detail{font-size:10pt!important;overflow-wrap:anywhere!important}
+  .bike-report-heading,.report-heading,.report-title-wrap{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:2mm 0 3mm!important}
+  .bike-report-heading h1,.report-preview-title,.report-print-title{box-sizing:border-box!important;width:100%!important;max-width:100%!important;font-size:20pt!important;line-height:1.25!important;padding:2mm!important;overflow-wrap:anywhere!important}
+  .bike-meta{width:100%!important;max-width:100%!important;gap:2mm!important;margin-bottom:3mm!important}
+  .bike-meta>div{min-width:0!important;padding:2mm!important}
+  .bike-table,.branch-table,.report-table,table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+  .bike-table th,.bike-table td,.branch-table th,.branch-table td,.report-table th,.report-table td{box-sizing:border-box!important;overflow-wrap:anywhere!important;word-break:normal!important}
+  .bike-table thead,.branch-table thead,.report-table thead,table thead{display:table-header-group!important}
+  .bike-table tr,.branch-table tr,.report-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
+  .bike-sheet-section .report-foot,.branch-sheet-section .foot,.written-page .foot{box-sizing:border-box!important;max-width:100%!important;margin-top:3mm!important;padding-top:2mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  img,svg{max-width:100%!important}
+ }
+
  `;
  if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
  else html=html.replace(/<\/head>/i,'<style>'+css+'</style></head>');
