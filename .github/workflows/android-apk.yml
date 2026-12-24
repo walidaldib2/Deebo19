@@ -190,6 +190,9 @@ jobs:
               key_path.unlink(missing_ok=True)
               raise SystemExit("Could not attach upload signing to the release build type.")
           source, count = re.subn(r"(\n\s*debug\s*\{)", r"\1\n            signingConfig signingConfigs.release", source, count=1)
+          if count == 0:
+              # The generated Capacitor project has no debug block, so add one.
+              source, count = re.subn(r"(\n\s*buildTypes\s*\{)", r"\1\n        debug {\n            signingConfig signingConfigs.release\n        }", source, count=1)
           if count != 1:
               key_path.unlink(missing_ok=True)
               raise SystemExit("Could not attach the permanent signing key to the debug APK build type.")
@@ -216,6 +219,10 @@ jobs:
       - name: Build debug APK
         timeout-minutes: 20
         working-directory: android
+        env:
+          DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
+          DEEB_UPLOAD_KEY_ALIAS: ${{ secrets.DEEB_UPLOAD_KEY_ALIAS }}
+          DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           for attempt in 1 2 3; do
