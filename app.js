@@ -36,7 +36,7 @@ const bikeSheetFinalCss=`<style id="bike-sheet-final">
  html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-wordmark img{border:0!important;filter:brightness(1.12) contrast(1.2)!important;clip-path:inset(4% 1%)!important}
  html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-division, html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-division-detail{text-align:center!important}
  html body .bike-sheet-section:not(.bike-analytics-report) .bike-table td{height:9mm!important;font-size:11.5pt!important}
- html body .bike-sheet-section:not(.bike-analytics-report) .bike-table:has(tbody tr:nth-child(19)) td{height:8.3mm!important}
+ html body .bike-sheet-section:not(.bike-analytics-report) .bike-table:has(tbody tr:nth-child(19)) td{height:7.8mm!important}
 </style>`;
 /* Same stationery for every other report: full A4 width, header on each section, nothing clipped. */
 const reportSheetFinalCss=`<style id="report-sheet-final">
