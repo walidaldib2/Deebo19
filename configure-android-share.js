@@ -439,7 +439,7 @@ public class FileExportPlugin extends Plugin {
     if(html.trim().isEmpty()){call.reject("لا توجد بيانات لتحويلها إلى PDF");return;}
     getActivity().runOnUiThread(()->{
       final Handler handler=new Handler(Looper.getMainLooper());
-      final boolean pdfLandscape=html.contains("data-print-orientation=\"landscape\"")||html.contains("class=\"landscape-print\"");
+      final boolean pdfLandscape=html.contains("data-print-orientation=\\"landscape\\"")||html.contains("class=\\"landscape-print\\"");
       final float density=getContext().getResources().getDisplayMetrics().density;
       final int cssPageWidth=pdfLandscape?1123:794,cssPageHeight=pdfLandscape?794:1123;
       final int webWidth=(int)Math.ceil(cssPageWidth*density),webHeight=(int)Math.ceil(cssPageHeight*density);
