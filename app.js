@@ -40,12 +40,12 @@ const bikeSheetFinalCss=`<style id="bike-sheet-final">
 /* Side margins as narrow as the reference sheet (about 1.5mm). */
  html body main.sheet{padding-left:0!important;padding-right:0!important}
  html body .bike-sheet-section:not(.bike-analytics-report){padding-left:0!important;padding-right:0!important;max-width:100%!important}
- html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-official-header{padding-left:12mm!important;padding-right:12mm!important}
+ html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-official-header{padding-left:5mm!important;padding-right:12mm!important}
  html body .bike-fit-content{width:100%!important;max-width:100%!important}
  /* Banner wings must not widen the page: Android and Chrome would shift the whole sheet sideways. */
  html body .bike-sheet-section .bike-report-heading{overflow:hidden!important}
- /* Logo starts where it does on the reference sheet: about 14mm from the left edge. */
- html body .elaraby-official-header{padding-left:13mm!important}
+ /* Logo starts where it does on the reference sheet: about 9mm from the left edge. */
+ html body .elaraby-official-header{padding-left:6mm!important}
  html body .elaraby-official-header .elaraby-wordmark{justify-content:flex-start!important;direction:ltr!important;margin-left:0!important;padding-left:0!important}
  html body .elaraby-official-header .elaraby-wordmark img{object-position:left center!important;margin-left:0!important}
  /* 1.5mm side margin like the reference; clip the banner wings sideways only so its bottom border stays whole. */
@@ -109,8 +109,8 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  html body .elaraby-official-header{padding-left:10mm!important;padding-right:10mm!important}
  html body .bike-report-heading,html body .bike-report-heading:not(.bike-sheet-section .bike-report-heading){overflow:hidden!important;padding:0 6mm!important}
  html body :is(.sheet,.written-page,.branch-sheet-section){overflow-x:clip!important}
- /* Logo starts where it does on the reference sheet: about 14mm from the left edge. */
- html body .elaraby-official-header{padding-left:13mm!important}
+ /* Logo starts where it does on the reference sheet: about 9mm from the left edge. */
+ html body .elaraby-official-header{padding-left:6mm!important}
  html body .elaraby-official-header .elaraby-wordmark{justify-content:flex-start!important;direction:ltr!important;margin-left:0!important;padding-left:0!important}
  html body .elaraby-official-header .elaraby-wordmark img{object-position:left center!important;margin-left:0!important}
  html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1{position:relative!important}
