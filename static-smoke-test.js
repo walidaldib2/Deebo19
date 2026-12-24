@@ -123,16 +123,16 @@ const bikeTestVisits=[
 ];
 const bikeSandbox={data:bikeRegistry,orderedBikes:list=>[...list].sort((a,b)=>{const ao=Number(a.payload?.sort_order),bo=Number(b.payload?.sort_order),av=Number.isFinite(ao)&&ao>0?ao:Number.MAX_SAFE_INTEGER,bv=Number.isFinite(bo)&&bo>0?bo:Number.MAX_SAFE_INTEGER;return av-bv||String(a.created_at||"").localeCompare(String(b.created_at||""));}),normalize:value=>String(value??'').trim().toLowerCase(),dayOf:row=>String(row.payload?.patrol_date||row.created_at||'').slice(0,10),validCoordinatePair:(lat,lng)=>Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&lat!==''&&lng!==''};
 const bikeGroups=vm.runInNewContext('('+bikeGroupSource+')',bikeSandbox)(bikeTestVisits);
-const firstBike=bikeGroups[0];
-if(firstBike.bike!=='1696'||firstBike.reportNumber!==1||firstBike.person!=='أحمد، محمد') throw new Error('Bike report numbering or mixed-rider heading is incorrect');
-if(firstBike.sites.length!==2||firstBike.sites[0].entries[0].person!=='أحمد'||firstBike.sites[1].entries[0].person!=='محمد') throw new Error('Bike report mixed two riders or lost the rider attached to an individual visit');
-if(firstBike.sites[0].times[0]!=='09:10 م'||firstBike.sites[1].times[0]!=='10:05 م') throw new Error('Bike report time cells must show the time only, without repeating rider names');
-if(firstBike.person!=='أحمد، محمد') throw new Error('Bike report data must list every responsible rider in the data section');
-if(bikeGroups[1].bike!=='6327'||bikeGroups[1].reportNumber!==2||bikeGroups[1].sites[0].entries[0].person!=='علي') throw new Error('Second bike report must preserve registration order and its own rider');
-if(bikeGroups.length!==5||bikeGroups.map(g=>g.reportNumber).join(',')!=='1,2,3,4,5'||bikeGroups[4].bike!=='9233') throw new Error('The bike registry, shift assignment and individual reports must support five or more bikes with sequential report numbers and no fixed limit');
+const firstBike=bikeGroups[0],secondRider=bikeGroups[1];
+// One report per rider: a bike ridden by two people gives two sheets with the same bike number.
+if(firstBike.bike!=='1696'||firstBike.reportNumber!==1||firstBike.person!=='أحمد'||secondRider.bike!=='1696'||secondRider.reportNumber!==1||secondRider.person!=='محمد') throw new Error('A bike with two riders must give one report per rider under the same report number');
+if(firstBike.sites.length!==1||firstBike.sites[0].entries[0].person!=='أحمد'||secondRider.sites.length!==1||secondRider.sites[0].entries[0].person!=='محمد') throw new Error('Each rider report must hold only that rider visits');
+if(firstBike.sites[0].times[0]!=='09:10 م'||secondRider.sites[0].times[0]!=='10:05 م') throw new Error('Bike report time cells must show the time only, without repeating rider names');
+if(bikeGroups[2].bike!=='6327'||bikeGroups[2].reportNumber!==2||bikeGroups[2].sites[0].entries[0].person!=='علي') throw new Error('Second bike report must preserve registration order and its own rider');
+if(bikeGroups.length!==6||bikeGroups.map(g=>g.reportNumber).join(',')!=='1,1,2,3,4,5'||bikeGroups[5].bike!=='9233') throw new Error('The bike registry and individual reports must support five or more bikes with sequential report numbers and no fixed limit');
 bikeRegistry[4].payload.sort_order=1;bikeRegistry[0].payload.sort_order=2;bikeRegistry[1].payload.sort_order=3;bikeRegistry[2].payload.sort_order=4;bikeRegistry[3].payload.sort_order=5;
 const reorderedBikeGroups=vm.runInNewContext('('+bikeGroupSource+')',bikeSandbox)(bikeTestVisits);
-if(reorderedBikeGroups[0].bike!=='9233'||reorderedBikeGroups[0].reportNumber!==1||reorderedBikeGroups[1].bike!=='1696'||reorderedBikeGroups[1].reportNumber!==2||reorderedBikeGroups[2].bike!=='6327'||reorderedBikeGroups[2].reportNumber!==3) throw new Error('Manual bike reordering must immediately change sequential report numbers without changing the saved bike patrol visits');
+if(reorderedBikeGroups[0].bike!=='9233'||reorderedBikeGroups[0].reportNumber!==1||reorderedBikeGroups[1].bike!=='1696'||reorderedBikeGroups[1].reportNumber!==2||reorderedBikeGroups[2].bike!=='1696'||reorderedBikeGroups[2].reportNumber!==2||reorderedBikeGroups[3].bike!=='6327'||reorderedBikeGroups[3].reportNumber!==3) throw new Error('Manual bike reordering must immediately change sequential report numbers without changing the saved bike patrol visits');
 if(!app.includes('bikes.map((bike,index)=>')||!app.includes('orderedBikes(cache.filter(x=>x.entity_type==="bikes"&&!x.is_archived))')||!app.includes('data-move-bike=')||!app.includes('moveBikeOrder(button.dataset.moveBike')) throw new Error('Daily bike assignment and patrol selection must enumerate all bikes in the user-defined order');
 
 if (!app.includes('if(!$("#archiveReportFilter"))host.insertAdjacentHTML("afterbegin"') || !app.includes('لا توجد خرائط دراجات محفوظة حتى الآن')) throw new Error('Archive must always expose the bike-map category, including when no map reports have been saved yet');

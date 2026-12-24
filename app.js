@@ -1251,14 +1251,21 @@ function bikeMapReportsPage(){
  const bikes=[...new Set(orderedBikes(bikeRegistry).map(x=>String(x.payload?.number||"").trim()).filter(Boolean).concat(mapRecords.filter(x=>x.entity_type==="bike_patrols").map(x=>String(x.payload?.bike||"").trim()).filter(Boolean)))];
  const today=localISODate(),monthStart=[new Date().getFullYear(),String(new Date().getMonth()+1).padStart(2,"0"),"01"].join("-");
  area.innerHTML=pageHead("خرائط الدراجات",'<button class="secondary" id="backToBikeMaps">خرائط الدراجات</button><button class="primary" id="printBikeMapReport">طباعة التقرير</button><button class="secondary" id="saveBikeMapArchive">حفظ في الأرشيف</button><button class="secondary" id="saveBikeMapReportPdf">حفظ PDF</button><button class="secondary" id="saveBikeMapReportImage">حفظ التقرير صورة</button>')+
- '<div class="card"><p class="muted">خريطة مرور مستقلة لكل دراجة، بنفس بيانات وتصميم تقرير المرور الأصلي. تظهر الخريطة بدل جدول المرور، ولا يتم تعديل التقرير الأصلي.</p><div class="form"><div class="field"><label>الدراجة</label><select id="bikeMapReportBike"><option value="">اختر الدراجة</option>'+bikes.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></div><div class="field"><label>من تاريخ</label><input id="bikeMapReportFrom" type="date" value="'+monthStart+'"></div><div class="field"><label>إلى تاريخ</label><input id="bikeMapReportTo" type="date" value="'+today+'"></div></div><div id="bikeMapReportPreview"><div class="empty">اختر الدراجة لإعداد الخريطة.</div></div></div>';
+ '<div class="card"><p class="muted">خريطة مرور مستقلة لكل دراجة، بنفس بيانات وتصميم تقرير المرور الأصلي. تظهر الخريطة بدل جدول المرور، ولا يتم تعديل التقرير الأصلي.</p><div class="form"><div class="field"><label>الدراجة</label><select id="bikeMapReportBike"><option value="">اختر الدراجة</option>'+bikes.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></div><div class="field"><label>من تاريخ</label><input id="bikeMapReportFrom" type="date" value="'+monthStart+'"></div><div class="field"><label>إلى تاريخ</label><input id="bikeMapReportTo" type="date" value="'+today+'"></div><div class="field hidden" id="bikeMapReportRiderField"><label>الراكب (تقرير لكل راكب)</label><select id="bikeMapReportRider"></select></div></div><div id="bikeMapReportPreview"><div class="empty">اختر الدراجة لإعداد الخريطة.</div></div></div>';
  let reportHtml="",bikeMapArchiveKey="",bikeMapArchivePromise=null,reportVisits=[];
  const archiveBikeMapReport=async()=>{const bike=$("#bikeMapReportBike").value,from=$("#bikeMapReportFrom").value,to=$("#bikeMapReportTo").value;if(!reportHtml||!bike)throw new Error("اختر الدراجة أولًا لإعداد خريطتها.");const key=[bike,from,to,reportVisits.map(x=>x.id+":"+x.updated_at).join("|")].join("|");let fingerprint=2166136261;for(let i=0;i<key.length;i++){fingerprint^=key.charCodeAt(i);fingerprint=Math.imul(fingerprint,16777619);}const dedupeKey="deeb-bike-map-"+(fingerprint>>>0).toString(16);if(key===bikeMapArchiveKey&&bikeMapArchivePromise)return bikeMapArchivePromise;bikeMapArchiveKey=key;bikeMapArchivePromise=DebooDB.archiveReport({title:"خريطة مرور الدراجة "+bike,report_type:"bike_map",from_date:from,to_date:to,html:reportHtml,dedupe_key:dedupeKey,meta:{bike,data:reportVisits.map(x=>({id:x.id,created_at:x.created_at,payload:x.payload||{}}))}}).catch(error=>{if(bikeMapArchiveKey===key){bikeMapArchiveKey="";bikeMapArchivePromise=null;}throw error;});return bikeMapArchivePromise;};
  const build=()=>{
   const bike=$("#bikeMapReportBike").value,from=$("#bikeMapReportFrom").value,to=$("#bikeMapReportTo").value,host=$("#bikeMapReportPreview");
   if(!bike){reportHtml="";host.innerHTML='<div class="empty">اختر الدراجة لإعداد الخريطة.</div>';return;}
   const visitDate=x=>String(x.payload?.patrol_date||x.created_at||"").slice(0,10);
-  const visits=mapRecords.filter(x=>x.entity_type==="bike_patrols"&&String(x.payload?.bike||"").trim()===bike).filter(x=>{const d=visitDate(x);return (!from||d>=from)&&(!to||d<=to);}).sort((a,b)=>visitDate(a).localeCompare(visitDate(b))||comparePatrolTimes(a.payload?.patrol_time,b.payload?.patrol_time));
+  const bikeVisits=mapRecords.filter(x=>x.entity_type==="bike_patrols"&&String(x.payload?.bike||"").trim()===bike).filter(x=>{const d=visitDate(x);return (!from||d>=from)&&(!to||d<=to);}).sort((a,b)=>visitDate(a).localeCompare(visitDate(b))||comparePatrolTimes(a.payload?.patrol_time,b.payload?.patrol_time));
+  // One map report per rider.
+  const riderOf=x=>String(x.payload?.person||x.payload?.responsible||"").trim()||"غير مسجل";
+  const riders=[...new Set(bikeVisits.map(riderOf))],riderSelect=$("#bikeMapReportRider");
+  const rider=riders.includes(riderSelect.value)?riderSelect.value:(riders[0]||"");
+  riderSelect.innerHTML=riders.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");riderSelect.value=rider;
+  $("#bikeMapReportRiderField").classList.toggle("hidden",riders.length<2);
+  const visits=bikeVisits.filter(x=>riderOf(x)===rider);
   reportVisits=visits;
   const located=visits.filter(x=>validCoordinatePair(x.payload?.lat,x.payload?.lng));
   const mapPoints=located.map(x=>({number:visits.indexOf(x)+1,lat:Number(x.payload.lat),lng:Number(x.payload.lng),site:x.payload.site||x.payload.branch||x.payload.location||"موقع المرور",date:x.payload.patrol_date||visitDate(x),time:x.payload.patrol_time||""}));
@@ -1267,7 +1274,7 @@ function bikeMapReportsPage(){
   const bikeRecord=bikeRegistry.find(x=>x.entity_type==="bikes"&&!x.is_archived&&String(x.payload?.number||"").trim()===bike);
   const bikeData=bikeRecord?.payload||{};
   const bikeIndex=bikes.indexOf(bike)+1;
-  const person=[...new Set(visits.map(x=>String(x.payload?.person||x.payload?.responsible||"").trim()).filter(Boolean))].join("، ")||"غير مسجل";
+  const person=rider||"غير مسجل";
   const code=String(bikeData.code||"").trim()||"—";
   const bikeType=String(bikeData.type||bikeData.description||"").trim()||"—";
   const latestDate=visits.map(visitDate).filter(Boolean).sort().pop()||"—";
@@ -1289,7 +1296,7 @@ function bikeMapReportsPage(){
   host.innerHTML='<style>'+style.slice(7,style.lastIndexOf("</style>"))+'</style><section class="bike-sheet-section">'+head+(located.length?'<div id="bikeMapReportLeafletMap" class="deeb-report-map"></div><p id="deebRouteStatus" class="deeb-route-status">جارٍ تجهيز تفاصيل الطريق...</p>'+mapMarkup.slice(mapMarkup.indexOf('<div class="deeb-map-details"')):'' )+note+routeLink+footer+'</section>';
   if(located.length)renderBikeLeafletMap("bikeMapReportLeafletMap",mapPoints);
  };
- ["bikeMapReportBike","bikeMapReportFrom","bikeMapReportTo"].forEach(id=>$("#"+id).onchange=build);
+ ["bikeMapReportBike","bikeMapReportFrom","bikeMapReportTo","bikeMapReportRider"].forEach(id=>$("#"+id).onchange=build);
  $("#backToBikeMaps").onclick=()=>render("bikeMaps");
  $("#saveBikeMapArchive").onclick=async()=>{try{await archiveBikeMapReport();toast("تم حفظ خريطة الدراجة في الأرشيف.");}catch(e){toast("تعذر أرشفة خريطة الدراجة: "+e.message);}};
  const sendToPrint=async(button)=>{if(!reportHtml){toast("اختر الدراجة أولًا.");return;}if(button.disabled)return;button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ تجهيز التقرير...";try{const native=window.DEEBNativePlugins?.FileExport;if(native?.printHtml){await archiveBikeMapReport();const result=await native.printHtml({html:reportHtml});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}else{await archiveBikeMapReport();const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة.");w.document.open();w.document.write(reportHtml);w.document.close();w.focus();setTimeout(()=>w.print(),1200);}toast("في نافذة الطباعة يمكنك اختيار الطابعة أو حفظ كملف PDF.");}catch(e){toast("تعذر فتح الطباعة: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
@@ -1298,7 +1305,7 @@ function bikeMapReportsPage(){
  $("#saveBikeMapReportImage").onclick=async()=>{if(!reportHtml){toast("اختر الدراجة أولًا.");return;}const button=$("#saveBikeMapReportImage"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsImages){toast("حفظ الصور متاح من تطبيق DEEB على أندرويد.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ تجهيز الصورة...";try{await archiveBikeMapReport();const result=await native.saveHtmlAsImages({html:reportHtml,name:"DEEB-bike-map-"+$("#bikeMapReportBike").value});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصور.");toast("تم حفظ "+result.count+" صورة للتقرير.");}catch(e){toast("تعذر حفظ الصور: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  build();
  const autoArchiveMap=()=>queueMicrotask(()=>{if(!reportHtml||!$("#bikeMapReportBike").value)return;archiveBikeMapReport().catch(error=>toast("تعذر حفظ خريطة الدراجة تلقائيًا في الأرشيف: "+(error?.message||error)));});
- ["bikeMapReportBike","bikeMapReportFrom","bikeMapReportTo"].forEach(id=>$("#"+id)?.addEventListener("change",autoArchiveMap));
+ ["bikeMapReportBike","bikeMapReportFrom","bikeMapReportTo","bikeMapReportRider"].forEach(id=>$("#"+id)?.addEventListener("change",autoArchiveMap));
  autoArchiveMap();
  })().catch(error=>{console.error("DEEB bike map report load failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل تقرير خريطة الدراجة")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
 }
@@ -1340,7 +1347,13 @@ async function reports(){
   const result=[...groups.values()].sort((a,b)=>{
    const ai=registrationOrder.get(normalize(a.bike))||Number.MAX_SAFE_INTEGER,bi=registrationOrder.get(normalize(b.bike))||Number.MAX_SAFE_INTEGER;
    return ai-bi||a.bike.localeCompare(b.bike,"ar",{numeric:true});
-  }).map((g,index)=>{
+  }).flatMap((g,index)=>{
+   // One report per rider: split a bike's visits by who made them.
+   const byRider=new Map();
+   g.visits.forEach(v=>{const rider=String(v.payload?.person||v.payload?.responsible||"").trim();if(!byRider.has(rider))byRider.set(rider,[]);byRider.get(rider).push(v);});
+   return byRider.size>1?[...byRider.values()].map(visits=>({...g,visits,order:index})):[{...g,order:index}];
+  }).map(g=>{
+   const index=g.order;
    const bp=g.bikeRecord?.payload||{};
    const timeMinutes=value=>{const raw=String(value||"").trim().replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));const match=raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(ص|م|AM|PM)?$/i);if(!match)return null;let hour=Number(match[1]),minute=Number(match[2]);const suffix=String(match[3]||"").toLowerCase();if(hour>23||minute>59)return null;if(suffix){if(hour<1||hour>12)return null;hour=hour%12+(suffix==="م"||suffix==="pm"?12:0);}return hour*60+minute;};
    const compareVisitTime=(a,b)=>{const av=timeMinutes(a.payload?.patrol_time),bv=timeMinutes(b.payload?.patrol_time);if(av!==null&&bv!==null&&av!==bv)return av-bv;if(av!==null&&bv===null)return -1;if(av===null&&bv!==null)return 1;return String(a.payload?.patrol_time||"").localeCompare(String(b.payload?.patrol_time||""))||String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.id||"").localeCompare(String(b.id||""));};
@@ -1375,8 +1388,8 @@ async function reports(){
   const d=get(),counts={};d.forEach(x=>counts[x.entity_type]=(counts[x.entity_type]||0)+1);
   if($("#reportType").value==="bike_patrols"){
    const groups=bikeGroupsFor(d),visitCount=d.length;
-    const selector=$("#bikeReportSelect");selector.innerHTML='<option value="all">كل تقارير الدراجات</option>'+groups.map(g=>'<option value="'+esc(g.bike)+'">تقرير مرور دراجة '+g.reportNumber+'</option>').join("");if(selectedBikeReport!=="all"&&!groups.some(g=>g.bike===selectedBikeReport))selectedBikeReport="all";selector.value=selectedBikeReport;const visibleGroups=groups.filter(g=>selectedBikeReport==="all"||g.bike===selectedBikeReport);$("#bikeReportFilter").classList.remove("hidden");
-   const uniqueBikeCount=groups.length;
+    const selector=$("#bikeReportSelect");selector.innerHTML='<option value="all">كل تقارير الدراجات</option>'+[...new Map(groups.map(g=>[g.bike,g])).values()].map(g=>'<option value="'+esc(g.bike)+'">تقرير مرور دراجة '+g.reportNumber+'</option>').join("");if(selectedBikeReport!=="all"&&!groups.some(g=>g.bike===selectedBikeReport))selectedBikeReport="all";selector.value=selectedBikeReport;const visibleGroups=groups.filter(g=>selectedBikeReport==="all"||g.bike===selectedBikeReport);$("#bikeReportFilter").classList.remove("hidden");
+   const uniqueBikeCount=new Set(groups.map(g=>g.bike)).size;
    $("#reportSummary").innerHTML="<h3>تقارير مرور الدراجات — كل دراجة في تقرير مستقل</h3><p>الفترة: "+esc($("#fromDate").value)+" إلى "+esc($("#toDate").value)+" • إجمالي مرات المرور: "+visitCount+" • عدد الدراجات: "+uniqueBikeCount+"</p>"+visibleGroups.map(g=>{return "<section class='card bike-report-preview'><h3 class=\"report-preview-title\">"+"تقرير مرور دراجة "+g.reportNumber+"</h3><div class='stats'><div class='stat'><span>اسم القائم بالمرور</span><b>"+esc(g.person)+"</b></div><div class='stat'><span>رقم الدراجة</span><b>"+esc(g.bike)+"</b></div><div class='stat'><span>كود الدراجة</span><b>"+esc(g.code)+"</b></div><div class='stat'><span>نوع الدراجة</span><b>"+esc(g.type)+"</b></div></div><div class='table-wrap'><table><thead><tr><th>التاريخ</th><th>الفرع / المخزن / مركز الخدمة</th><th>مرور 1</th><th>مرور 2</th><th>مرور 3</th><th>مرور 4</th><th>مرور 5</th></tr></thead><tbody>"+g.sites.map(r=>"<tr><td>"+esc(r.entries?.[0]?.date||g.date||"—")+"</td><td>"+esc(r.site)+"</td>"+Array.from({length:5},(_,i)=>"<td>"+esc(r.times[i]||"—")+"</td>").join("")+"</tr>"+Array.from({length:Math.max(0,Math.ceil(r.times.length/5)-1)},(_,chunk)=>"<tr><td>"+esc(r.entries?.[0]?.date||g.date||"—")+"</td><td>"+esc(r.site)+" — استكمال</td>"+Array.from({length:5},(_,i)=>"<td>"+esc(r.times[(chunk+1)*5+i]||"—")+"</td>").join("")+"</tr>").join("")).join("")+"</tbody></table></div></section>";}).join("")||"<div class='empty'>لا توجد سجلات مرور دراجات في الفترة المحددة</div>";
    return;
   }
@@ -1390,7 +1403,7 @@ async function reports(){
   $("#reportSummary").innerHTML="<h3>تقرير "+esc($("#reportType").selectedOptions[0].textContent)+"</h3><p>الفترة: "+esc($("#fromDate").value)+" إلى "+esc($("#toDate").value)+" • عدد السجلات: "+d.length+" • تاريخ الإصدار: "+new Date().toLocaleString("ar-EG")+"</p><div class='stats'>"+Object.entries(counts).map(([k,v])=>"<div class='stat'><b>"+v+"</b><span>"+esc(labels[k]||k)+"</span></div>").join("")+"</div><div class='table-wrap'><table><thead><tr><th>القسم</th><th>التاريخ</th><th>الوقت</th><th>تفاصيل السجل</th></tr></thead><tbody>"+rows.map(x=>"<tr><td>"+esc(x.section)+"</td><td>"+esc(x.date)+"</td><td>"+esc(x.time)+"</td><td>"+esc(x.details)+"</td></tr>").join("")+"</tbody></table></div><p class='muted'>المُعد: DEEB • التوقيع: __________________</p>";
  };
  ["fromDate","toDate","reportType"].forEach(id=>$("#"+id).onchange=()=>{selectedBikeReport="all";selectedArchiveIds=[];selectedArchivedRecordId="";refreshReport();refreshBikeQuickReports();});
- const refreshBikeQuickReports=()=>{const groups=bikeGroupsFor(data),host=$("#bikeQuickReports");host.innerHTML=groups.map(g=>'<button type="button" class="secondary" data-bike-number="'+esc(g.bike)+'">تقرير مرور دراجة '+g.reportNumber+'</button>').join("");host.onclick=e=>{const btn=e.target.closest("[data-bike-number]");if(!btn)return;selectedBikeReport=btn.dataset.bikeNumber;$("#reportType").value="bike_patrols";refreshReport();$("#bikeReportSelect").value=selectedBikeReport;};};
+ const refreshBikeQuickReports=()=>{const groups=bikeGroupsFor(data),host=$("#bikeQuickReports");host.innerHTML=[...new Map(groups.map(g=>[g.bike,g])).values()].map(g=>'<button type="button" class="secondary" data-bike-number="'+esc(g.bike)+'">تقرير مرور دراجة '+g.reportNumber+'</button>').join("");host.onclick=e=>{const btn=e.target.closest("[data-bike-number]");if(!btn)return;selectedBikeReport=btn.dataset.bikeNumber;$("#reportType").value="bike_patrols";refreshReport();$("#bikeReportSelect").value=selectedBikeReport;};};
   $("#bikeReportSelect").onchange=()=>{selectedBikeReport=$("#bikeReportSelect").value;refreshReport();};
  document.querySelectorAll("[data-report-type]").forEach(btn=>btn.onclick=()=>{selectedBikeReport="all";selectedArchiveIds=[];selectedArchivedRecordId="";$("#reportType").value=btn.dataset.reportType;refreshReport();refreshBikeQuickReports();});
  $("#monthlyReport").onclick=()=>{selectedBikeReport="all";$("#fromDate").value=monthStart;$("#toDate").value=today;$("#reportType").value="";refreshReport();refreshBikeQuickReports();};
