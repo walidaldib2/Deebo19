@@ -1,60 +1,60 @@
 /* ELARABY: calm ivory canvas, deep navy structure, restrained gold accents. */
 :root{
-  --bg:#F3F0E8; --panel:#FFFFFF; --gold:#C6A45B; --gold2:#B89445; --gold3:#E7D7B3;
-  --white:#FFFFFF; --muted:#667085; --line:#D8D3C8;
-  --gold-metal:linear-gradient(112deg,#B89445 0%,#D7BD7D 48%,#B89445 100%);
-  --elaraby-navy:#17365D; --elaraby-gold:#C6A45B;
+  --bg:#FFFFFF; --panel:#FFFFFF; --gold:#B69A50; --gold2:#A88E46; --gold3:#F2EBDD;
+  --white:#FFFFFF; --muted:#667085; --line:#CBB77C;
+  --gold-metal:linear-gradient(112deg,#A88E46 0%,#D0B66D 48%,#A88E46 100%);
+  --elaraby-navy:#17465B; --elaraby-gold:#B69A50;
 }
-html,body{background:#F3F0E8!important;color:#1C2D43!important}
-body{background:linear-gradient(180deg,#F7F5EF 0%,#EEEAE0 100%)!important}
+html,body{background:#FFFFFF!important;color:#1C2D43!important}
+body{background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 100%)!important}
 .app-shell{background:transparent}
-.masthead{border-bottom:1px solid #D8D3C8!important}
-.masthead:after{background:linear-gradient(90deg,transparent,#C6A45B,#17365D,#C6A45B,transparent)!important;box-shadow:none}
-.wordmark{background:none!important;color:#1264A3!important;text-shadow:none!important;-webkit-text-fill-color:#1264A3!important}
-.subtitle,.date-box,.page-head h1,.section-title h2,.footer span{color:#17365D!important}
+.masthead{border-bottom:1px solid #CBB77C!important}
+.masthead:after{background:linear-gradient(90deg,transparent,#B69A50,#17465B,#B69A50,transparent)!important;box-shadow:none}
+.wordmark{background:none!important;color:#0862A6!important;text-shadow:none!important;-webkit-text-fill-color:#0862A6!important}
+.subtitle,.date-box,.page-head h1,.section-title h2,.footer span{color:#17465B!important}
 .search-panel,.card,.auth-panel,.story-card,.branch-directory-card,.weather-compact,.archive-category,.archive-report-card,.stat,.roster-import-card,.roster-manual,.roster-list-section{
- background:#FFFFFF!important;color:#1C2D43!important;border:1px solid #DED9CE!important;
+ background:#FFFFFF!important;color:#1C2D43!important;border:1px solid #D7C58D!important;
  box-shadow:0 2px 9px #172B4510,inset 0 1px #FFFFFF!important;border-radius:18px!important
 }
 .search-panel label,.tile b,.story-card b,.card h2,.card h3,.archive-category strong,.archive-report-info strong,
 .branch-directory-card h3,.employee-name,.roster-overview h2,.roster-import-card h3,.roster-list-section h3,
-.roster-manual summary,.roster-shift-group>h3{color:#17365D!important}
+.roster-manual summary,.roster-shift-group>h3{color:#17465B!important}
 .search-panel input,.field input,.field select,.field textarea,.inline input,.inline select,.roster-date-fields input{
  background:#F7F8FA!important;color:#1C2D43!important;border:1px solid #D7DCE3!important;border-radius:12px!important
 }
 .search-panel input::placeholder,.field input::placeholder,.field textarea::placeholder{color:#8993A1!important}
 .tile,.section-tile,.branch-directory-card,.employee-list-item{
- background:#FFFFFF!important;color:#17365D!important;border:1px solid #D8D3C8!important;
+ background:#FFFFFF!important;color:#17465B!important;border:1px solid #CBB77C!important;
  box-shadow:0 3px 10px #172B4510!important;border-radius:20px!important
 }
-.tile:before{background:linear-gradient(90deg,#17365D,#C6A45B)!important;height:3px!important}
+.tile:before{background:linear-gradient(90deg,#17465B,#B69A50)!important;height:3px!important}
 .tile:after{background:none!important}
-.tile-icon,.tile.active .tile-icon{stroke:#17365D!important;filter:none!important}
-.tile b{color:#17365D!important}
-.tile.active{background:#F8F4E9!important;border:1.5px solid #C6A45B!important;box-shadow:0 3px 12px #C6A45B22!important}
-.primary{background:#17365D!important;border:1px solid #17365D!important;color:#FFFFFF!important;border-radius:12px!important}
-.secondary,.tiny,.subnav button,.archive-category{background:#F3F0E8!important;color:#17365D!important;border:1px solid #D8D3C8!important}
+.tile-icon,.tile.active .tile-icon{stroke:#17465B!important;filter:none!important}
+.tile b{color:#17465B!important}
+.tile.active{background:#F7F1E3!important;border:1.5px solid #B69A50!important;box-shadow:0 3px 12px #B69A5022!important}
+.primary{background:#17465B!important;border:1px solid #17465B!important;color:#FFFFFF!important;border-radius:12px!important}
+.secondary,.tiny,.subnav button,.archive-category{background:#FFFFFF!important;color:#17465B!important;border:1px solid #CBB77C!important}
 .danger{background:#963D48!important;color:#fff!important}
-button{accent-color:#17365D}
-th{background:#17365D!important;color:#FFFFFF!important}
+button{accent-color:#17465B}
+th{background:#17465B!important;color:#FFFFFF!important}
 td{color:#1C2D43!important}
 table,.table-wrap{background:#FFFFFF!important;color:#1C2D43!important}
-tr,td{border-color:#DDD8CE!important}
-.stat strong,.weather-temp,.pill,.metric,.branch-directory-order,.branch-directory-meta b{color:#17365D!important;text-shadow:none!important}
-.notice{background:#F8F4E9!important;border-right:3px solid #C6A45B!important;color:#344054!important}
-.pill{border-color:#D8D3C8!important}
+tr,td{border-color:#D7C58D!important}
+.stat strong,.weather-temp,.pill,.metric,.branch-directory-order,.branch-directory-meta b{color:#17465B!important;text-shadow:none!important}
+.notice{background:#F7F1E3!important;border-right:3px solid #B69A50!important;color:#344054!important}
+.pill{border-color:#CBB77C!important}
 .footer{color:#667085!important}
-.section-tile-icon,.branch-row-icon,.weather-compact-icon{background:#17365D!important;border-color:#17365D!important;color:#E7D7B3!important}
-.section-tile-icon svg,.weather-compact-icon svg{stroke:#E7D7B3!important}
-.employee-list-item,.employee-profile{background:#FFFFFF!important;color:#1C2D43!important;border-color:#DED9CE!important}
+.section-tile-icon,.branch-row-icon,.weather-compact-icon{background:#17465B!important;border-color:#17465B!important;color:#F2EBDD!important}
+.section-tile-icon svg,.weather-compact-icon svg{stroke:#F2EBDD!important}
+.employee-list-item,.employee-profile{background:#FFFFFF!important;color:#1C2D43!important;border-color:#D7C58D!important}
 .employee-list-name,.employee-meta,.employee-list-job{color:#344054!important}
-.roster-overview,.roster-stat,.roster-shift-group{background:#FFFFFF!important;border-color:#DED9CE!important;color:#1C2D43!important}
+.roster-overview,.roster-stat,.roster-shift-group{background:#FFFFFF!important;border-color:#D7C58D!important;color:#1C2D43!important}
 .roster-overview p,.roster-stat span,.roster-stat strong,.roster-eyebrow,.roster-date-fields label{color:#344054!important}
-.roster-simple-table th{background:#17365D!important;color:#FFFFFF!important}
-.roster-simple-table td{color:#1C2D43!important;border-color:#DDD8CE!important}
-.roster-file-button{background:#17365D!important;color:#FFFFFF!important;border-color:#17365D!important}
+.roster-simple-table th{background:#17465B!important;color:#FFFFFF!important}
+.roster-simple-table td{color:#1C2D43!important;border-color:#D7C58D!important}
+.roster-file-button{background:#17465B!important;color:#FFFFFF!important;border-color:#17465B!important}
 @media print{
  html,body{background:#fff!important;color:#1C2D43!important}
  .card,.table-wrap,table{background:#fff!important;color:#1C2D43!important}
- th{background:#17365D!important;color:#fff!important}
+ th{background:#17465B!important;color:#fff!important}
 }
