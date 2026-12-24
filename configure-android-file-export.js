@@ -24,14 +24,15 @@ const required = [
   "saveHtmlAsPdf",
   "printHtml",
   "writeWebViewToPdf",
-  "createPrintDocumentAdapter(baseName)",
-  "createPrintDocumentAdapter(fileName)",
-  "adapter.onStart()",
-  "adapter.onLayout(null,attrs,cancellation",
-  "adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},descriptor,cancellation",
-  "adapter.onFinish()",
-  "PrintAttributes.MediaSize.ISO_A4.asPortrait()",
-  "setMinMargins(PrintAttributes.Margins.NO_MARGINS)",
+  "private int writeReportPdf(WebView view, File output, int cssPageWidth, int cssPageHeight, float density)",
+  "new PdfDocument()",
+  "new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,index+1).create()",
+  "view.measure(View.MeasureSpec.makeMeasureSpec(widthPx,View.MeasureSpec.EXACTLY)",
+  "view.layout(0,0,widthPx,contentHeightPx)",
+  "canvas.scale(scaleX,scaleY)",
+  "view.draw(canvas)",
+  "document.writeTo(stream)",
+  "WebView.enableSlowWholeDocumentDraw()",
   "PdfRenderer",
   "new android.graphics.pdf.PdfRenderer(input)",
   "renderer.getPageCount()",
@@ -54,4 +55,5 @@ if (missing.length) {
 if (source.includes("nativeAdapter.onLayout(") || source.includes("nativeAdapter.onWrite(")) {
   throw new Error("Image export must not invoke hidden Android print callbacks directly.");
 }
-console.log("Verified native A4 print-adapter lifecycle, PDF pagination, per-page PNG rendering, blank-page skipping, and cleanup.");
+if (source.includes("new PrintDocumentAdapter.LayoutResultCallback(") || source.includes("new PrintDocumentAdapter.WriteResultCallback(")) throw new Error("Do not construct Android print callbacks; use PdfDocument for file export.");
+console.log("Verified direct A4 PdfDocument pagination, per-page PNG rendering, blank-page skipping, and system PrintManager flow.");
