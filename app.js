@@ -40,7 +40,7 @@ const bikeSheetFinalCss=`<style id="bike-sheet-final">
 /* Side margins as narrow as the reference sheet (about 1.5mm). */
  html body main.sheet{padding-left:0!important;padding-right:0!important}
  html body .bike-sheet-section:not(.bike-analytics-report){padding-left:0!important;padding-right:0!important;max-width:100%!important}
- html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-official-header{padding-left:5mm!important;padding-right:12mm!important}
+ html body .bike-sheet-section:not(.bike-analytics-report) .elaraby-official-header{padding-left:5mm!important;padding-right:6mm!important}
  html body .bike-fit-content{width:100%!important;max-width:100%!important}
  /* Banner wings must not widen the page: Android and Chrome would shift the whole sheet sideways. */
  html body .bike-sheet-section .bike-report-heading{overflow:hidden!important}
@@ -106,7 +106,7 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  html body .branch-sheet-section .branch-table tbody tr,html body .branch-sheet-section .branch-table tbody td{height:11mm!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important}
  html body .branch-sheet-section .foot{margin-top:2mm!important;break-before:avoid!important}
  html body.branch-pdf-mode main.sheet.branch-sheet-section div.branch-table-wrap table.branch-table tbody tr,html body.branch-pdf-mode main.sheet.branch-sheet-section div.branch-table-wrap table.branch-table tbody tr td{height:13mm!important;min-height:0!important;max-height:13mm!important}
- html body .elaraby-official-header{padding-left:10mm!important;padding-right:10mm!important}
+ html body .elaraby-official-header{padding-left:10mm!important;padding-right:4mm!important}
  html body .bike-report-heading,html body .bike-report-heading:not(.bike-sheet-section .bike-report-heading){overflow:hidden!important;padding:0 6mm!important}
  html body :is(.sheet,.written-page,.branch-sheet-section){overflow-x:clip!important}
  /* Logo starts where it does on the reference sheet: about 9mm from the left edge. */
@@ -117,6 +117,16 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
  html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:before,html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:after{position:absolute!important;width:8mm!important;top:28%!important;height:44%!important;border:0!important;clip-path:none!important;transform:none!important}
  html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:before{left:auto!important;right:100%!important}
  html body :is(.sheet,.written-page,.branch-sheet-section):not(.bike-sheet-section) h1:after{right:auto!important;left:100%!important}
+ /* Fill the whole A4 page: footer at the bottom, table or text box takes the free height. */
+ html body section.written-page:not(.bike-sheet-section),html body main.sheet:not(.bike-sheet-section){display:flex!important;flex-direction:column!important;min-height:284mm!important}
+ html body section.written-page:not(.bike-sheet-section) .written-inner{display:flex!important;flex-direction:column!important;flex:1 0 auto!important}
+ html body section.written-page:not(.bike-sheet-section) .written-inner .report-body{flex:1 0 auto!important}
+ html body main.sheet:not(.bike-sheet-section)>*{flex-shrink:0!important}
+ html body main.sheet:not(.bike-sheet-section) :is(.foot,.footer){margin-top:auto!important}
+ html body main.sheet.branch-sheet-section .branch-table-wrap{display:flex!important;flex-direction:column!important;flex:1 0 auto!important;margin-bottom:3mm!important}
+ html body main.sheet.branch-sheet-section .branch-table-wrap .branch-table{height:auto!important;flex:1 0 auto!important}
+ html body main.sheet.branch-sheet-section .bike-report-heading{padding:0!important;margin:0 0 3mm!important}
+ html body main.sheet.branch-sheet-section .bike-report-kicker{display:none!important}
 </style>`;
 const elarabyReportTemplate=source=>{
  let html=String(source||"").replaceAll("DEEB","ELARABY");
