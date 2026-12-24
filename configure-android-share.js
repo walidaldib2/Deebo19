@@ -371,7 +371,7 @@ public class FileExportPlugin extends Plugin {
             renderer=new android.graphics.pdf.PdfRenderer(input);
             int pageCount=renderer.getPageCount();
             if(pageCount<1||pageCount>100)throw new Exception("عدد صفحات PDF الناتج غير صالح ("+pageCount+").");
-            final int width=landscape?2246:1588,height=landscape?1588:2246;
+            final int width=landscape?3508:2480,height=landscape?2480:3508;
             int savedCount=0;
             // MediaStore does not guarantee automatic renaming when a previous export
             // already owns the same DISPLAY_NAME/RELATIVE_PATH on Android 10+.
@@ -427,7 +427,7 @@ public class FileExportPlugin extends Plugin {
           finally{try{if(renderer!=null)renderer.close();}catch(Exception ignored){}try{if(input!=null)input.close();}catch(Exception ignored){}}
         }
       });
-      String imageHtml=html.replace("width=device-width,initial-scale=1","width=794,initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width=794, initial-scale=1, maximum-scale=1, user-scalable=no").replace("@media print","@media all")+"<style>.report-page-number{display:none!important}</style>";
+      String imageHtml=html.replace("width=device-width,initial-scale=1","width="+cssPageWidth+",initial-scale=1,maximum-scale=1,user-scalable=no").replace("width=device-width, initial-scale=1","width="+cssPageWidth+", initial-scale=1, maximum-scale=1, user-scalable=no").replace("@media print","@media all")+"<style>.report-page-number{display:none!important}</style>";
       view.loadDataWithBaseURL("https://localhost/",imageHtml,"text/html","UTF-8",null);
       handler.postDelayed(()->{if(!finished.get())fail.reject("انتهت مهلة تجهيز صور التقرير بعد 120 ثانية. حاول مرة أخرى.");},120000);
     });
@@ -511,8 +511,8 @@ public class FileExportPlugin extends Plugin {
           });
         }
       });
-      String pdfHtml=html.replace("width=device-width,initial-scale=1","width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no")
-        .replace("width=device-width, initial-scale=1","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
+      String pdfHtml=html.replace("width=device-width,initial-scale=1","width="+cssPageWidth+",initial-scale=1,maximum-scale=1,user-scalable=no")
+        .replace("width=device-width, initial-scale=1","width="+cssPageWidth+", initial-scale=1, maximum-scale=1, user-scalable=no");
       view.loadDataWithBaseURL("https://localhost/",pdfHtml,"text/html","UTF-8",null);
       handler.postDelayed(()->{if(!finished.get())fail.accept("انتهت مهلة تجهيز ملف PDF بعد 120 ثانية.");},120000);
     });
