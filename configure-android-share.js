@@ -420,7 +420,7 @@ public class FileExportPlugin extends Plugin {
             if(savedCount<1)throw new Exception("لم يحتوِ التقرير على صفحات قابلة للحفظ كصور.");
             if(finished.compareAndSet(false,true)){
               cleanup.run();
-              JSObject result=new JSObject();result.put("count",savedCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PrintDocumentAdapter + PdfRenderer");
+              JSObject result=new JSObject();result.put("count",savedCount);result.put("saved",true);result.put("format","A4 PNG");result.put("source","Android PdfDocument + PdfRenderer");
               call.resolve(result);
             }
           }catch(Exception e){fail.reject("تعذر تحويل صفحات التقرير إلى صور: "+e.getMessage());}
