@@ -63,6 +63,13 @@ const reportSheetFinalCss=`<style id="report-sheet-final">
   html body .branch-sheet-section .branch-table-wrap{display:block!important;flex:1 1 auto!important;min-height:0!important;width:100%!important;margin-bottom:0!important;overflow:hidden!important}
   html body .branch-sheet-section .branch-table{width:100%!important;height:100%!important}
   html body .branch-sheet-section .foot{flex:0 0 auto!important;margin:1mm 0 0!important;padding:1mm 0 0!important}
+  /* Requested edge-to-edge A4: zero left/right margins and zero horizontal page padding. */
+  @page deeb-written-report{size:A4 portrait!important;margin:0!important}
+  @page branch-followup{size:A4 portrait!important;margin:0!important}
+  html,body{margin:0!important;padding:0!important}
+  html body .written-page{width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin-left:0!important;margin-right:0!important}
+  html body .written-page .written-inner{width:210mm!important;padding-left:0!important;padding-right:0!important}
+  html body .branch-sheet-section{width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
  }
 </style>`;
 const elarabyReportTemplate=source=>{
