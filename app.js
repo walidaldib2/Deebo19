@@ -58,7 +58,7 @@ const elarabyReportTemplate=source=>{
  // Moving an existing header out of nested page wrappers prevents duplicate logos
  // and avoids adding extra page breaks from nested report containers.
  let officialHeader=null;
- const officialHeaderPattern=/<header\\b[^>]*class=["'][^"']*\\belaraby-official-header\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/header>/gi;
+ const officialHeaderPattern=/<header\b[^>]*class=["'][^"']*\belaraby-official-header\b[^"']*["'][^>]*>[\s\S]*?<\/header>/gi;
  html=html.replace(officialHeaderPattern,match=>{if(!officialHeader)officialHeader=match;return "";});
  html=html.replace(/<body([^>]*)>/i,(_,attrs)=>'<body'+attrs+'>'+(officialHeader||header));
  const css=`
