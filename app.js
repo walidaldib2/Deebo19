@@ -123,6 +123,9 @@ const elarabyReportTemplate=source=>{
   .bike-sheet-section:last-child,.branch-sheet-section:last-of-type,.written-page:last-child,main.sheet:last-child{break-after:auto!important;page-break-after:auto!important}
   .written-inner{padding:0!important;margin:0!important}
   .elaraby-official-header{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;height:auto!important;box-sizing:border-box!important;padding:2mm 1mm 3mm!important;margin:0 0 3mm!important;overflow:hidden!important}
+  /* Prevent stacked duplicate stationery when a report wrapper contains its own page section. Keep the header on the innermost printable page only. */
+  :is(.sheet,.written-page,.branch-sheet-section,.bike-sheet-section,.report-page):has(:is(.sheet,.written-page,.branch-sheet-section,.bike-sheet-section,.report-page)>.elaraby-official-header)>.elaraby-official-header{display:none!important}
+  .elaraby-official-header{gap:5mm!important;padding-bottom:4mm!important;margin-bottom:5mm!important}
   .elaraby-wordmark{flex:0 1 88mm!important;width:88mm!important;max-width:46%!important;height:19mm!important;min-width:0!important}
   .elaraby-wordmark img{width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain!important}
   .elaraby-company{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;padding:0!important}
