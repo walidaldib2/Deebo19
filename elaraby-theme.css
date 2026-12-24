@@ -1,24 +1,24 @@
 /* ELARABY: calm ivory canvas, deep navy structure, restrained gold accents. */
 :root{
-  --bg:#FFFFFF; --panel:#FFFFFF; --gold:#B69A50; --gold2:#A88E46; --gold3:#F2EBDD;
-  --white:#FFFFFF; --muted:#667085; --line:#CBB77C;
-  --gold-metal:linear-gradient(112deg,#A88E46 0%,#D0B66D 48%,#A88E46 100%);
-  --elaraby-navy:#17465B; --elaraby-gold:#B69A50;
+  --bg:#07111f; --panel:#101d30; --gold:#d6a743; --gold2:#f7df9a; --gold3:#fff0bf;
+  --white:#f5f3ef; --muted:#a9b2c1; --line:#79633e;
+  --gold-metal:linear-gradient(112deg,#8e641e 0%,#d6a743 18%,#fff0b8 34%,#c18a2c 52%,#f8df96 72%,#8e641e 100%);
+  --elaraby-navy:#17465B; --elaraby-gold:#d6a743;
 }
-html,body{background:#07111f!important;color:#F5F3EF!important}
-body{background:radial-gradient(ellipse at 50% 0%,#172943 0%,#091626 48%,#050b14 100%)!important}
+html,body{background:#050c19!important;color:#f5f3ef!important}
+body{background:radial-gradient(ellipse at 50% 15%,#10213b 0,#071326 48%,#030914 100%)!important}
 .app-shell{background:transparent}
 .masthead{border-bottom:1px solid #CBB77C!important}
 .masthead:after{background:linear-gradient(90deg,transparent,#B69A50,#17465B,#B69A50,transparent)!important;box-shadow:none}
 .wordmark{background:none!important;color:#0862A6!important;text-shadow:none!important;-webkit-text-fill-color:#0862A6!important}
-.subtitle,.date-box,.page-head h1,.section-title h2,.footer span{color:#17465B!important}
+.subtitle,.date-box,.page-head h1,.section-title h2,.footer span{color:#f7df9a!important}
 .search-panel,.card,.auth-panel,.story-card,.branch-directory-card,.weather-compact,.archive-category,.archive-report-card,.stat,.roster-import-card,.roster-manual,.roster-list-section{
  background:linear-gradient(145deg,#122239,#0A1729)!important;color:#F5F3EF!important;border:1px solid #8E713E!important;
  box-shadow:0 8px 22px #0003,inset 0 1px #FFFFFF10!important;border-radius:18px!important
 }
 .search-panel label,.tile b,.story-card b,.card h2,.card h3,.archive-category strong,.archive-report-info strong,
 .branch-directory-card h3,.employee-name,.roster-overview h2,.roster-import-card h3,.roster-list-section h3,
-.roster-manual summary,.roster-shift-group>h3{color:#17465B!important}
+.roster-manual summary,.roster-shift-group>h3{color:#f5e6be!important}
 .search-panel input,.field input,.field select,.field textarea,.inline input,.inline select,.roster-date-fields input{
  background:#050E1B!important;color:#FFFFFF!important;border:1px solid #59677E!important;border-radius:12px!important
 }
@@ -40,10 +40,10 @@ th{background:#17465B!important;color:#FFFFFF!important}
 td{color:#1C2D43!important}
 table,.table-wrap{background:#FFFFFF!important;color:#1C2D43!important}
 tr,td{border-color:#D7C58D!important}
-.stat strong,.weather-temp,.pill,.metric,.branch-directory-order,.branch-directory-meta b{color:#17465B!important;text-shadow:none!important}
+.stat strong,.weather-temp,.pill,.metric,.branch-directory-order,.branch-directory-meta b{color:#f7df9a!important;text-shadow:none!important}
 .notice{background:#F7F1E3!important;border-right:3px solid #B69A50!important;color:#344054!important}
 .pill{border-color:#CBB77C!important}
-.footer{color:#667085!important}
+.footer{color:#a9b2c1!important}
 .section-tile-icon,.branch-row-icon,.weather-compact-icon{background:#17465B!important;border-color:#17465B!important;color:#F2EBDD!important}
 .section-tile-icon svg,.weather-compact-icon svg{stroke:#F2EBDD!important}
 .employee-list-item,.employee-profile{background:#FFFFFF!important;color:#1C2D43!important;border-color:#D7C58D!important}
@@ -58,3 +58,8 @@ tr,td{border-color:#D7C58D!important}
  .card,.table-wrap,table{background:#fff!important;color:#1C2D43!important}
  th{background:#17465B!important;color:#fff!important}
 }
+
+/* Contrast corrections for dark Fatima-style surfaces. */
+.search-panel label,.card h2,.card h3,.roster-import-card h3,.roster-list-section h3,.roster-manual summary,.roster-shift-group>h3{color:#f5e6be!important}
+.stat strong,.stat span,.metric,.weather-temp{color:#f7df9a!important}
+.branch-directory-card h3,.archive-category strong,.archive-report-info strong{color:#f5e6be!important}
