@@ -1529,7 +1529,7 @@ async function reports(){
   .branch-sheet-section,.bike-sheet-section,.written-page,main.sheet{box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;margin-left:auto!important;margin-right:auto!important}
   .branch-sheet-section{padding-top:4mm!important}
   .bike-sheet-section{padding-top:6mm!important}
-  .written-page{padding-top:4mm!important}
+  .written-page{padding-top:0!important}
   main.sheet{padding:4mm 3mm 0!important}
   .brand{margin-top:2mm!important}
  }
