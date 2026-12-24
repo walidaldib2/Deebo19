@@ -1554,15 +1554,19 @@ async function reports(){
  .branch-sheet-section .branch-table tbody td{height:18mm!important;min-height:18mm!important;padding:1mm!important;line-height:1.3!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
  .branch-sheet-section .foot{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;min-height:7mm!important;margin:2mm 0 0!important;padding:1.5mm 0 0!important;line-height:1.2!important;break-inside:avoid!important;page-break-inside:avoid!important}
 
-/* Fatma A4 alignment: fixed equal 3mm side margins on both requested reports. */
- @page deeb-written-report{size:A4 portrait;margin:0!important}
- @page branch-followup{size:A4 portrait;margin:0!important}
- @media print{
-  html,body{box-sizing:border-box!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin:0!important;padding:0!important;position:static!important;transform:none!important;overflow:visible!important}
-  .written-page{page:deeb-written-report!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;min-height:297mm!important;margin-left:3mm!important;margin-right:3mm!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important}
-  .written-inner{box-sizing:border-box!important;width:100%!important;min-height:297mm!important;padding:0!important;margin:0!important}
-  .branch-sheet-section{page:branch-followup!important;box-sizing:border-box!important;width:204mm!important;min-width:204mm!important;max-width:204mm!important;height:295mm!important;min-height:295mm!important;max-height:295mm!important;margin-left:3mm!important;margin-right:3mm!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important}
- }
+/* Daily and memo: true edge-to-edge A4, natural content height, no forced stretching. */
+  @page deeb-written-report{size:A4 portrait!important;margin:0!important}
+  @media print{
+   html,body{box-sizing:border-box!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin:0!important;padding:0!important;position:static!important;transform:none!important;overflow:visible!important}
+   html body .written-page{page:deeb-written-report!important;box-sizing:border-box!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;position:static!important;left:auto!important;right:auto!important;transform:none!important;overflow:visible!important;break-inside:auto!important;page-break-inside:auto!important;break-after:page!important;page-break-after:always!important}
+   html body .written-page:last-child{break-after:auto!important;page-break-after:auto!important}
+   html body .written-page .written-inner{display:block!important;box-sizing:border-box!important;width:210mm!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important}
+   html body .written-page .report-body{display:block!important;box-sizing:border-box!important;flex:none!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:3mm!important;font-size:16px!important;line-height:1.55!important}
+   html body .written-page .foot{display:flex!important;flex:none!important;margin:3mm 0 0!important;padding:2mm 0 0!important}
+   html body .elaraby-official-header{box-sizing:border-box!important;width:210mm!important;min-height:0!important;height:auto!important;padding:2mm 0 3mm!important;margin:0 0 2mm!important}
+   html body .written-page h1{margin:2mm 0 3mm!important}
+   html body .written-page .meta{margin:0 0 3mm!important}
+  }
 `+"</style>"));
 
  $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
