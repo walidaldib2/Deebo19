@@ -23,7 +23,7 @@ if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!import
 // Parent navigation must be contextual and must not point a section to itself.
 const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
 if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
-for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikesGroup\"","bikeAnalyticsGroup:\"bikesGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"dataGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
+for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikeMapsGroup\"","bikeAnalyticsGroup:\"bikesGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"documentsGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
 if(parentMap[1].includes("bikesGroup:\"bikesGroup\""))throw new Error("The Bikes main section must not show a self-referential back button.");
 if(!app.includes("data-back-section")||!app.includes("render(parentButton.dataset.backSection)"))throw new Error("Contextual parent navigation button is not wired.");
 // Navigation regression checks: each operational function has one primary home.
@@ -31,11 +31,11 @@ const bikeMenu=app.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\
 const dataMenu=app.match(/dataGroup:\{title:"البيانات الأساسية",items:\[(.*?)\]\},operations:/);
 const operationsMenu=app.match(/operations:\{title:"التشغيل الميداني",items:\[(.*?)\]\},security:/);
 const securityMenu=app.match(/security:\{title:"إدارة الأمن",items:\[(.*?)\]\},reportsGroup:/);
-if(!bikeMenu||!bikeMenu[1].includes('["map","خط سير المرور اليومي"]')||!bikeMenu[1].includes('["bikepatrol","تسجيل ومتابعة المرور"]')) throw new Error('Daily bike route and bike patrol must live in the dedicated Bikes section.');
+if(!bikeMenu||!bikeMenu[1].includes('["bikeMapsGroup","الخرائط"]')||!app.includes('bikeMapsGroup:{title:"الخرائط",items:[["map","خط سير المرور اليومي"]')||!bikeMenu[1].includes('["bikepatrol","تسجيل ومتابعة المرور"]')) throw new Error('Daily bike route and bike patrol must live in the dedicated Bikes section.');
 if(!dataMenu||dataMenu[1].includes('["bikes","بيانات الدراجات"]')||dataMenu[1].includes('["employees","بيانات الموظفين"]')) throw new Error('Bike registry and employee registry must not be duplicated in Basic Data.');
 if(!operationsMenu||operationsMenu[1].includes('["map","خط سير المرور اليومي"]')) throw new Error('Daily bike route must not remain duplicated under Field Operations.');
 if(!securityMenu||!securityMenu[1].includes('["employees","سجل الموظفين"]')) throw new Error('Employee registry must have its primary entry under Security Management.');
-if(!app.includes('map:"bikesGroup"') || !app.includes('data-back-section')) throw new Error('Daily bike route must return to Bikes and retain the main navigation path.');
+if(!app.includes('map:"bikeMapsGroup"') || !app.includes('bikeMapsGroup:"bikesGroup"') || !app.includes('data-back-section')) throw new Error('Daily bike route must return to Bikes and retain the main navigation path.');
 const patrolDateResolver=app.match(/const dayOf=x=>\{const p=x\.payload\|\|\{\};const specific=([\s\S]*?)return String\(specific\|\|p\.work_date\|\|x\.created_at\|\|""\)\.slice\(0,10\);\};/);
 if(!patrolDateResolver || !patrolDateResolver[1].includes('p.patrol_date') || !patrolDateResolver[1].includes('p.incident_date') || !patrolDateResolver[1].includes('p.report_date')) throw new Error('Report date filtering must prioritize each patrol record\'s own patrol_date over a generic work_date so historical branch and bike follow-ups remain visible.');
 
@@ -272,7 +272,7 @@ const navigationHtml = navigationStart >= 0 && navigationEnd > navigationStart ?
 for (const page of ['home','operations','security','data','reportsGroup','archive','settings']) {
   if (!navigationHtml.includes('data-page="'+page+'"')) throw new Error('Main navigation tile is missing: '+page);
 }
-for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الأرشيف العام','الإعدادات']) {
+for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والمذكرات','الأرشيف العام','الإعدادات']) {
   if (!navigationHtml.includes(label)) throw new Error('Main navigation label was lost: '+label);
 }
 for (const required of ['class="tile-icon"','viewBox="0 0 24 24"']) if (!navigationHtml.includes(required)) throw new Error('Premium vector navigation icon system is missing: '+required);
