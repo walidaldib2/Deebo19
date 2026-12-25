@@ -184,7 +184,7 @@ const pdfExport=pdfExportStart>=0&&pdfExportEnd>pdfExportStart?androidSetup.slic
 for(const required of ['application/pdf','MediaStore.Downloads.EXTERNAL_CONTENT_URI','Environment.DIRECTORY_DOWNLOADS+"/DEEB"','writeReportPdf(v,temp,cssPageWidth,cssPageHeight,density)','WebView.enableSlowWholeDocumentDraw()','new FrameLayout.LayoutParams(webWidth,webHeight)','width="+cssPageWidth+",initial-scale=1']) if(!pdfExport.includes(required)) throw new Error('Direct PDF export must paginate the complete WebView with PdfDocument and save a validated A4 PDF in Downloads/DEEB: '+required);
 for(const required of ['private int writeReportPdf(WebView view, File output, int cssPageWidth, int cssPageHeight, float density)','new PdfDocument()','view.measure(View.MeasureSpec.makeMeasureSpec(widthPx,View.MeasureSpec.EXACTLY)','view.layout(0,0,widthPx,contentHeightPx)','canvas.scale(scaleX,scaleY)','view.draw(canvas)','document.writeTo(stream)']) if(!androidSetup.includes(required)) throw new Error('Shared PDF renderer must paginate the complete WebView with PdfDocument: '+required);
 if(pdfExport.includes('new PrintDocumentAdapter.LayoutResultCallback(')||pdfExport.includes('new PrintDocumentAdapter.WriteResultCallback(')||pdfExport.includes('adapter.onLayout(')||pdfExport.includes('adapter.onWrite(')) throw new Error('Direct PDF file export must not instantiate or invoke framework-owned print callbacks.');
-if(!app.includes('native.saveHtmlAsPdf({html,name:"DEEB-report"})') || !app.includes('native.saveHtmlAsPdf({html,name:"DEEB-archive-"+item.id})') || !app.includes('native.saveHtmlAsPdf({html:reportHtml,name:"DEEB-bike-map-"')) throw new Error('Current, archived and bike map reports must offer direct PDF file export');
+if(!app.includes('native.saveHtmlAsPdf({html,name:exportName("DEEB-report")})') || !app.includes('native.saveHtmlAsPdf({html,name:exportName("DEEB-archive-"+item.id)})') || !app.includes('native.saveHtmlAsPdf({html:reportHtml,name:exportName("DEEB-bike-map-"')) throw new Error('Current, archived and bike map reports must offer direct PDF file export');
 const printHandlerStart=androidSetup.indexOf('@PluginMethod public void printHtml');
 const printHandlerEnd=androidSetup.indexOf('\n  }\n}',printHandlerStart);
 const printHandler=printHandlerStart>=0&&printHandlerEnd>printHandlerStart?androidSetup.slice(printHandlerStart,printHandlerEnd):'';
@@ -418,7 +418,7 @@ if (!app.includes("bindGlobalSearchSuggestions()") || !app.includes('input.setAt
 
 console.log('PASS: required files, navigation hierarchy, reports archive/restore, script references, refreshed service-worker cache, package.json, Capacitor config, automatic-lock wiring, and chronological three-column motorcycle print reports (site, patrol time, coordinates) with report date in the header and continuation pages, with existing screen preview and spreadsheet export preserved.');
 
-if (!app.includes('id="pdfReport"') || !app.includes('$("#pdfReport").onclick=async()=>') || !app.includes('native.saveHtmlAsPdf({html,name:"DEEB-report"})')) throw new Error('Direct PDF export action is missing');
+if (!app.includes('id="pdfReport"') || !app.includes('$("#pdfReport").onclick=async()=>') || !app.includes('native.saveHtmlAsPdf({html,name:exportName("DEEB-report")})')) throw new Error('Direct PDF export action is missing');
 
 if (!app.includes('data-report-type="written_reports">التقرير اليومي</button>') || app.includes('id="createWrittenReport"') || !app.includes('type==="written_reports"?"+ إضافة تقرير يومي":type==="memos"?"+ إضافة مذكرة":type==="bike_shift_assignments"?"+ إضافة توزيع":"+ إضافة سجل"') || !app.includes("documentTitle+'</h1>")) throw new Error('Daily report creation must stay in Follow-up while Reports only filters and prints saved reports');
 
@@ -441,6 +441,7 @@ if (!app.includes('["patrol_date","تاريخ المرور","date",1]') || !app.
 if (!app.includes('esc(g.date?g.date.replaceAll("-","/"):reportDate)') || !app.includes('class="bike-meta-date"')) throw new Error('Motorcycle report must show its numeric YYYY/MM/DD date in the header, outside the table');
 if (!app.includes('payload.patrol_date=oldDate||')) throw new Error('Motorcycle patrol date must still be stored automatically');
 
+if ((app.match(/saveHtmlAsPdf\(\{/g)||[]).length !== (app.match(/saveHtmlAsPdf\(\{[^{}]*?name:exportName\(/g)||[]).length) throw new Error("Every PDF export must use a unique file name");
 if (app.includes('saveFile("DEEB-report.xls"') || app.includes('application/vnd.ms-excel;charset=utf-8')) throw new Error('Legacy XML Spreadsheet export must not be mislabeled as XLS');
 
 if (!app.includes('patrol_sites:[') || !app.includes('المخازن والمعارض ومراكز الخدمة')) throw new Error('Fixed patrol locations registry is missing');
