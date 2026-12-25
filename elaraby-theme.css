@@ -166,3 +166,7 @@ tr,td{border-color:#79633e!important}
 @media print{
  html,body{background:#fff!important;color:#111!important}
 }
+
+/* Full-screen mode for on-screen maps. */
+.deeb-map-fullscreen{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;margin:0!important;border-radius:0!important;z-index:10000}
+.deeb-map-full{min-height:40px;padding:8px 14px;border:2px solid #fff;border-radius:8px;background:var(--navy,#0b1f3a);color:#fff;font-weight:800;box-shadow:0 2px 8px #0006}

@@ -1151,14 +1151,29 @@ function mapPage(){
  $("#openBikePatrolRecords").onclick=()=>render("bikepatrol");$("#mapDate").onchange=paint;$("#mapBike").onchange=paint;$("#mapToday").onclick=()=>{$("#mapDate").value=today;$("#mapBike").value="";paint();};paint();
  })().catch(error=>{console.error("DEEB map page load failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل خريطة المرور")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
 }
+// On-screen maps only; printed reports keep their own map settings.
+// Past a source's sharpest level its tiles are enlarged, so zooming never ends on a blank map.
+function addDeebBaseLayers(map,el){
+ const streets=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:21,maxNativeZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',crossOrigin:true}).addTo(map);
+ const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:21,maxNativeZoom:18,attribution:"Tiles © Esri — Sources: Esri, Maxar, Earthstar Geographics",crossOrigin:true});
+ L.control.layers({"شوارع":streets,"قمر صناعي":satellite},null,{collapsed:false,position:"topright"}).addTo(map);
+ const full=L.control({position:"bottomleft"});
+ full.onAdd=()=>{
+  const button=L.DomUtil.create("button","deeb-map-full");button.type="button";button.textContent="تكبير الشاشة";
+  L.DomEvent.disableClickPropagation(button);
+  button.onclick=()=>{const on=el.classList.toggle("deeb-map-fullscreen");button.textContent=on?"إغلاق":"تكبير الشاشة";setTimeout(()=>map.invalidateSize(),50);};
+  return button;
+ };
+ full.addTo(map);
+}
 function renderBikeLeafletMap(targetId, points){
  const target=document.getElementById(targetId);if(!target)return;
  if(!points.length){target.innerHTML='<div class="empty">لا توجد إحداثيات صحيحة لعرضها على الخريطة.</div>';return;}
  const draw=()=>{
   if(!window.L||!document.getElementById(targetId))return;
   const el=document.getElementById(targetId);if(el.dataset.mapReady==="1")return;el.dataset.mapReady="1";
-  const map=L.map(el,{scrollWheelZoom:false});
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',crossOrigin:true}).addTo(map);
+  const map=L.map(el,{scrollWheelZoom:false,maxZoom:21});
+  addDeebBaseLayers(map,el);
   const latlngs=points.map(p=>[p.lat,p.lng]);
   const byBike=new Map();points.forEach(p=>{const key=String(p.bike||"دراجة غير محددة");if(!byBike.has(key))byBike.set(key,[]);byBike.get(key).push([p.lat,p.lng]);});
   byBike.forEach((line)=>{if(line.length>1)L.polyline(line,{color:"#8b1732",weight:4,opacity:.75,dashArray:targetId==="bikeMapReportLeafletMap"?"7 5":null}).addTo(map);});if(targetId==="bikeMapReportLeafletMap"&&points.length>1){const coords=points.map(p=>p.lng+","+p.lat).join(";");fetch("https://router.project-osrm.org/route/v1/driving/"+coords+"?overview=full&geometries=geojson&steps=false").then(r=>{if(!r.ok)throw new Error("route");return r.json();}).then(data=>{if(data.code==="Ok"&&data.routes?.[0]){const road=data.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);L.polyline(road,{color:"#8b1732",weight:5,opacity:.9}).addTo(map);const status=document.getElementById("deebRouteStatus");if(status)status.textContent="المسار مرسوم على شبكة الطرق حسب الإحداثيات المسجلة.";}}).catch(()=>{const status=document.getElementById("deebRouteStatus");if(status)status.textContent="تعذر جلب مسار الطرق؛ الخط المتقطع يوضح ترتيب نقاط المرور المسجلة فقط.";});}
@@ -1201,8 +1216,8 @@ function renderBikeSiteHeatMap(targetId,points){
    return;
   }
   el.dataset.mapReady="1";
-  const map=L.map(el,{scrollWheelZoom:false});
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  const map=L.map(el,{scrollWheelZoom:false,maxZoom:21});
+  addDeebBaseLayers(map,el);
   const clusters=[];
   const distance=(a,b)=>{const rad=v=>v*Math.PI/180,dl=rad(a.lat-b.lat),dn=rad(a.lng-b.lng),v=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 6371000*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));};
   points.forEach(p=>{let c=clusters.find(x=>distance(x,p)<=60);if(!c){c={lat:p.lat,lng:p.lng,count:0,sites:new Map(),bikes:new Map()};clusters.push(c);}c.count++;c.sites.set(p.site,(c.sites.get(p.site)||0)+1);c.bikes.set(p.bike,(c.bikes.get(p.bike)||0)+1);});
