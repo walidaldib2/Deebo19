@@ -44,4 +44,74 @@ async function read(file,{branches=[],defaultShift=null,onProgress=()=>{}}={}){
  return {pages:doc.numPages,rows:unique,ocrPages};
 }
 window.DEEBPDFRoster={read};
+
+// Excel (.xlsx) and photo import for the employee register. Everything stays on the device.
+async function unzip(buffer){
+ const view=new DataView(buffer),bytes=new Uint8Array(buffer),text=new TextDecoder();
+ let end=bytes.length-22;while(end>=0&&view.getUint32(end,true)!==0x06054b50)end--;
+ if(end<0)throw Error("الملف ليس ملف Excel بصيغة XLSX.");
+ const files=new Map();let p=view.getUint32(end+16,true);
+ for(let i=0,n=view.getUint16(end+10,true);i<n;i++){
+  const method=view.getUint16(p+10,true),size=view.getUint32(p+20,true),nameLength=view.getUint16(p+28,true),local=view.getUint32(p+42,true);
+  const name=text.decode(bytes.subarray(p+46,p+46+nameLength));
+  const start=local+30+view.getUint16(local+26,true)+view.getUint16(local+28,true);
+  files.set(name,{method,data:bytes.subarray(start,start+size)});
+  p+=46+nameLength+view.getUint16(p+30,true)+view.getUint16(p+32,true);
+ }
+ return async name=>{
+  const f=files.get(name);if(!f)return null;
+  if(f.method===0)return text.decode(f.data);
+  if(typeof DecompressionStream!=="function")throw Error("حدّث Android System WebView لقراءة ملفات Excel.");
+  return new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+ };
+}
+const columns={name:/^(اسم|الاسم|name|employee)/i,sap_no:/(ساب|sap)/i,employee_no:/(وظيفي|كود|employee ?(no|id|number))/i,phone:/(هاتف|تليفون|موبايل|محمول|phone|mobile)/i,branch:/(فرع|مكان|موقع|branch|site)/i,job:/(^الوظيف[ةه]$|المسمى|job|title)/i,shift:/(ورد?ية|شفت|shift)/i};
+function rowsFromTable(table){
+ let map=null;const rows=[];
+ for(const cells of table){
+  const values=cells.map(v=>String(v??"").trim());
+  // A header row names the name column; it may sit below a title and repeat per sheet.
+  const found={};
+  values.forEach((v,i)=>{const h=v.replace(/[أإآ]/g,"ا");const key=["employee_no","sap_no","phone","branch","shift","job","name"].find(k=>!(k in found)&&h.length<30&&columns[k].test(h));if(key)found[key]=i;});
+  if("name" in found&&Object.keys(found).length>1||values.filter(Boolean).length===1&&"name" in found){map=found;continue;}
+  if(!map)continue;
+  const row={};for(const [key,i] of Object.entries(map))row[key]=digits(values[i]||"");
+  row.name=values[map.name]||"";
+  if(row.phone&&/^1\d{9}$/.test(row.phone))row.phone="0"+row.phone; // Excel drops the leading zero of numeric phones
+  if(row.name.length>=3)rows.push(row);
+ }
+ return rows;
+}
+async function readSheet(file){
+ const entry=await unzip(await file.arrayBuffer()),xml=s=>new DOMParser().parseFromString(s,"application/xml");
+ const all=(node,tag)=>[...node.getElementsByTagName(tag)];
+ const sharedXml=await entry("xl/sharedStrings.xml");
+ const shared=sharedXml?all(xml(sharedXml),"si").map(si=>all(si,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("")):[];
+ const rows=[];
+ for(let n=1;;n++){
+  const sheet=await entry("xl/worksheets/sheet"+n+".xml");if(!sheet)break;
+  const table=all(xml(sheet),"row").map(row=>{
+   const cells=[];
+   all(row,"c").forEach((c,i)=>{
+    const letters=(c.getAttribute("r")||"").replace(/\d+/g,"");
+    const column=letters?[...letters].reduce((v,l)=>v*26+l.charCodeAt(0)-64,0)-1:i;
+    const type=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent??"";
+    cells[column]=type==="s"?shared[Number(v)]:type==="inlineStr"?all(c,"t").map(t=>t.textContent).join(""):v;
+   });
+   return Array.from(cells,v=>v??"");
+  });
+  rows.push(...rowsFromTable(table));
+ }
+ return rows;
+}
+async function readImage(file,{onProgress=()=>{}}={}){
+ if(!window.DEEBArabicOCR)throw Error("محرك قراءة الصور غير جاهز.");
+ const image=await createImageBitmap(file),scale=Math.min(1,2600/Math.max(image.width,image.height));
+ const canvas=document.createElement("canvas");canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);
+ canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+ const worker=await window.DEEBArabicOCR.createWorker(m=>onProgress(m.progress||0));
+ try{return window.DEEBDocumentIntelligence.parseEmployeeRows(digits(await worker.recognize(canvas)));}
+ finally{await worker.terminate();canvas.width=0;canvas.height=0;}
+}
+window.DEEBEmployeeFile={readSheet,readImage,rowsFromTable};
 })();
