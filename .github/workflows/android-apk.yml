@@ -37,6 +37,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      HAS_UPLOAD_KEY: ${{ secrets.DEEB_UPLOAD_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -158,7 +160,7 @@ jobs:
           names = ["DEEB_UPLOAD_KEYSTORE_BASE64", "DEEB_UPLOAD_STORE_PASSWORD", "DEEB_UPLOAD_KEY_ALIAS", "DEEB_UPLOAD_KEY_PASSWORD"]
           values = {name: os.environ.get(name, "") for name in names}
           if not any(values.values()):
-              print("No upload keystore configured; the AAB will be built unsigned for validation only.")
+              print("::warning title=No signing key::The four DEEB_UPLOAD_* secrets are not set. Only a test APK is built; no AAB is produced.")
               raise SystemExit(0)
           missing = [name for name, value in values.items() if not value]
           if missing:
@@ -247,7 +249,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # An unsigned bundle cannot be published, so none is built until the signing secrets exist.
+      - name: Require signing secrets for a manual release build
+        if: github.event_name == 'workflow_dispatch' && env.HAS_UPLOAD_KEY != 'true'
+        run: |
+          echo "::error::Add the four DEEB_UPLOAD_* repository secrets to produce a signed AAB."
+          exit 1
+
       - name: Build Play Store Android App Bundle
+        if: env.HAS_UPLOAD_KEY == 'true'
         timeout-minutes: 20
         working-directory: android
         env:
@@ -256,20 +266,28 @@ jobs:
           DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
         run: ./gradlew bundleRelease --no-daemon --no-configuration-cache --max-workers=2 --console=plain --stacktrace
 
-      - name: Verify bundle signature and remove upload key
-        if: always()
-        env:
-          DEEB_UPLOAD_KEYSTORE_BASE64: ${{ secrets.DEEB_UPLOAD_KEYSTORE_BASE64 }}
+      # jarsigner -verify also exits 0 for unsigned files, so read what it says and compare certificates.
+      - name: Verify APK and bundle are signed with the same certificate
+        if: env.HAS_UPLOAD_KEY == 'true'
         run: |
+          set -euo pipefail
           bundle="android/app/build/outputs/bundle/release/app-release.aab"
-          if [ -f "$bundle" ] && [ -n "$DEEB_UPLOAD_KEYSTORE_BASE64" ]; then
-            jarsigner -verify -certs "$bundle"
-          elif [ -f "$bundle" ]; then
-            echo "AAB is unsigned; configure the four DEEB_UPLOAD_* GitHub secrets before Play Console upload."
-          fi
-          rm -f android/app/deeb-upload-key.jks
+          apk="android/app/build/outputs/apk/debug/app-debug.apk"
+          jarsigner -verify "$bundle" | grep -q "jar verified"
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          apk_cert="$("$apksigner" verify --print-certs "$apk" | grep -m1 "certificate SHA-256" | awk '{print $NF}' | tr 'A-F' 'a-f')"
+          aab_cert="$(keytool -printcert -jarfile "$bundle" | grep -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "APK certificate SHA-256: $apk_cert"
+          echo "AAB certificate SHA-256: $aab_cert"
+          test -n "$apk_cert" && test "$apk_cert" = "$aab_cert"
+          sha256sum "$apk" "$bundle"
+
+      - name: Remove upload key
+        if: always()
+        run: rm -f android/app/deeb-upload-key.jks
 
       - name: Upload APK and Play Store bundle
+        if: env.HAS_UPLOAD_KEY == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: DEEB-Android-Release-Candidates
