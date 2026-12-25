@@ -126,10 +126,12 @@ window.DebooDB = (() => {
     });
     if(!candidates.length)return {archived:0,today};
     const d=await openDB(),stamp=now(),prepared=[];
+    // Read the sync mode once: asking per record froze the app for large databases.
+    const teamMode=(await getTeamContext()).mode==="team";
     for(const old of candidates){
       const row={...old,is_archived:true,archived_at:stamp,updated_at:stamp};
       const auditItem=makeAudit("archive",old.id,old,row,"أرشفة تلقائية لانتهاء يوم الشفت");
-      const mutation=await prepareRecordMutation(row,"archive",{record:row,audit:auditItem},old);
+      const mutation=teamMode?await prepareRecordMutation(row,"archive",{record:row,audit:auditItem},old):null;
       prepared.push({row,auditItem,mutation});
     }
     const hasMutations=prepared.some(x=>x.mutation);
@@ -145,7 +147,7 @@ window.DebooDB = (() => {
       tx.onerror=()=>reject(tx.error||new Error("تعذرت الأرشفة التلقائية."));
       tx.onabort=()=>reject(tx.error||new Error("تم إلغاء الأرشفة التلقائية."));
     });
-    try{await createAutoBackup();}catch(error){console.warn("DEEB archive backup:",error);}
+    scheduleAutoBackup();
     return {archived:candidates.length,today};
   }
   async function list(type,opts={}) {
@@ -227,7 +229,7 @@ window.DebooDB = (() => {
         tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حفظ السجل."));
       });
     }
-    try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
+    scheduleAutoBackup();
     return row;
   }
   async function archive(id,reason="أرشفة سجل") {
@@ -235,7 +237,7 @@ window.DebooDB = (() => {
     const row={...old,is_archived:true,updated_at:now()},d=await openDB(),auditItem=makeAudit("archive",id,old,row,reason);
     const mutation=await prepareRecordMutation(row,"archive",{record:row,audit:auditItem},old);
     await new Promise((resolve,reject)=>{const tx=d.transaction(mutation?["records","audit_logs","sync_outbox"]:["records","audit_logs"],"readwrite");tx.objectStore("records").put(row);tx.objectStore("audit_logs").put(auditItem);putRecordMutation(tx,mutation);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("فشلت الأرشفة وسجل المراجعة."));tx.onabort=()=>reject(tx.error||new Error("تم إلغاء الأرشفة."));});
-    try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
+    scheduleAutoBackup();
     return row;
   }
   async function deleteDocument(id,reason="حذف مستند من خزنة المستندات") {
@@ -286,7 +288,7 @@ window.DebooDB = (() => {
       expired.forEach(old=>{records.delete(old.id);logs.put(makeAudit("permanent_delete",old.id,old,null,"حذف تلقائي بعد مرور 30 يومًا في المحذوفات"));});
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("تعذر تنظيف المحذوفات المنتهية."));tx.onabort=()=>reject(tx.error||new Error("تم إلغاء تنظيف المحذوفات."));
     });
-    try{await createAutoBackup();}catch(error){console.warn("DEEB expired-deleted backup:",error);}
+    scheduleAutoBackup();
     return expired.length;
   }
   async function unarchive(id,reason="استعادة سجل من الأرشيف") {
@@ -325,7 +327,7 @@ window.DebooDB = (() => {
     }
     const item={id:uid(),title:String(snapshot.title||"تقرير DEEB"),report_type:String(snapshot.report_type||"general"),created_at:now(),from_date:snapshot.from_date||"",to_date:snapshot.to_date||"",html:snapshot.html,dedupe_key:dedupeKey||undefined,meta:snapshot.meta||{},actor:"مستخدم الجهاز"};
     const d=await openDB(); await new Promise((resolve,reject)=>{const tx=d.transaction("report_archives","readwrite");tx.objectStore("report_archives").put(item);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ التقرير في الأرشيف."));tx.onabort=()=>reject(tx.error||new Error("تم إلغاء أرشفة التقرير."));});
-    try{await createAutoBackup();}catch(error){console.warn("DEEB report archive backup:",error);} return item;
+    try{scheduleAutoBackup();}catch(error){console.warn("DEEB report archive backup:",error);} return item;
   }
   async function approve(snapshot) {
     const item={id:uid(),title:"تقرير DEEB",snapshot,created_at:now(),actor:"مستخدم الجهاز"};
@@ -347,6 +349,20 @@ window.DebooDB = (() => {
     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
     return new Blob([bytes],{type:mime});
   }
+  // Copying the whole database takes seconds on a big one and stalls the screen, so it waits
+  // until the app goes to the background, or 10 minutes after the first change at the latest.
+  let autoBackupTimer=null;
+  function runScheduledBackup() {
+    if(!autoBackupTimer)return;
+    clearTimeout(autoBackupTimer);autoBackupTimer=null;
+    createAutoBackup().catch(error=>console.warn("DEEB automatic backup:",error));
+  }
+  function scheduleAutoBackup(delay=600000) {
+    if(autoBackupTimer)return;
+    autoBackupTimer=setTimeout(runScheduledBackup,delay);
+    autoBackupTimer?.unref?.();
+  }
+  if(typeof document!=="undefined"&&document.addEventListener)document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")runScheduledBackup();});
   async function createAutoBackup() {
     const existing=await getAll("automatic_backups");
     const today=now().slice(0,10);
@@ -961,5 +977,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,scheduleAutoBackup,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
