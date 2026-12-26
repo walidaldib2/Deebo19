@@ -4,22 +4,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050c19">
-<meta name="description" content="DEBOO16 نظام متابعة وإدارة ميدانية">
+<meta name="theme-color" content="#D6A743">
+<meta name="description" content="ELARABY نظام متابعة وإدارة ميدانية">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="elaraby-theme.css">
 <link rel="stylesheet" href="preferences.css">
-<title>DEBOO16 | نظام المتابعة الميدانية</title>
+<title>ELARABY | نظام المتابعة الميدانية</title>
 </head>
 <body>
 <div class="app-shell">
 <header class="masthead">
   <div class="date-box" id="todayDate">...</div>
   <div class="identity">
-    <img class="wolf-mark" src="icon.svg" alt="شعار الذئب">
     <div>
-      <div class="wordmark">DEBOO16</div>
+      <div class="wordmark">ELARABY</div>
       <div class="subtitle">نظام المتابعة والإدارة الميدانية</div>
     </div>
   </div>
@@ -27,8 +27,7 @@
 <main>
 <div id="authPanel" class="auth-panel hidden">
   <div class="auth-brand">
-    <img src="icon.svg" alt="">
-    <div><b>DEBOO16</b><small>قفل محلي للجهاز</small></div>
+    <div><b>ELARABY</b><small>قفل محلي للجهاز</small></div>
   </div>
   <p class="muted">أدخل رمز PIN لفتح التطبيق على هذا الجهاز.</p>
   <div class="form">
@@ -48,34 +47,72 @@
   <input id="globalSearch" type="search" placeholder="ابحث عن اسم أو فرع أو بلاغ أو مهمة...">
 </section>
 <section class="tiles" id="mainTiles">
-  <button class="tile active" data-page="home"><span>🏠</span><b>الرئيسية</b></button>
-  <button class="tile" data-page="follow"><span>📞</span><b>المتابعة</b></button>
-  <button class="tile" data-page="emergency"><span>🚨</span><b>الطوارئ</b></button>
-  <button class="tile" data-page="reports"><span>📋</span><b>التقارير</b></button>
-  <button class="tile" data-page="settings"><span>⚙️</span><b>الإعدادات</b></button>
+  <button class="tile active" data-page="home"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><b>لوحة التحكم</b></button>
+  <button class="tile" data-page="bikesGroup"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 8h4l5.5 9.5M9 8l4 9.5m-4-9.5H6m7 0h3l2 3"/></svg><b>الدراجات</b></button>
+  <button class="tile" data-page="operations"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg><b>التشغيل الميداني</b></button>
+  <button class="tile" data-page="security"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v8m-4-4h8"/></svg><b>إدارة الأمن</b></button>
+  <button class="tile" data-page="data"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg><b>البيانات الأساسية</b></button>
+  <button class="tile" data-page="reportsGroup"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></svg><b>مركز التقارير والمذكرات</b></button>
+  <button class="tile" data-page="settings"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg><b>الإعدادات</b></button>
 </section>
-<section class="stories">
-  <div class="section-title"><span></span><h2>DEBOO Stories</h2><span></span></div>
-  <div class="story-grid">
-    <button class="story-card" data-page="follow">
-      <span class="story-number" id="followCount">0</span>
-      <b>متابعات الشفت</b><small>سجل المرور والمتابعة</small>
-    </button>
-    <button class="story-card" data-page="settings">
-      <span class="story-number" id="branchCount">0</span>
-      <b>الفروع المسجلة</b><small>إدارة البيانات من الإعدادات</small>
-    </button>
-  </div>
-</section>
+
 <section id="contentArea" class="content-area"></section>
+<button id="globalHomeBack" class="secondary hidden" type="button" style="position:fixed;top:12px;left:12px;z-index:10000;box-shadow:0 2px 10px rgba(0,0,0,.22)">رجوع للقائمة الرئيسية</button>
 </div>
 </main>
-<footer class="footer"><span>DEBOO16</span> • FIELD OPERATIONS MANAGEMENT</footer>
+<footer class="footer"><span>ELARABY</span> • FIELD OPERATIONS MANAGEMENT</footer>
 </div>
 <div id="toast" class="toast"></div>
+<script>
+(() => {
+  "use strict";
+  let shown = false;
+  function startupFailure(message) {
+    if (shown) return;
+    const root = document.getElementById("appRoot");
+    const panel = document.getElementById("authPanel");
+    if (root && !root.classList.contains("hidden")) return;
+    shown = true;
+    if (root) root.classList.add("hidden");
+    if (panel) {
+      panel.classList.remove("hidden");
+      panel.innerHTML = '<div class="auth-brand"><div><b>ELARABY</b><small>تعذر تشغيل التطبيق</small></div></div><p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button class="primary" type="button" id="startupRetry">إعادة المحاولة</button>';
+      panel.querySelector("p").textContent = message;
+      panel.querySelector("#startupRetry").addEventListener("click", () => location.reload());
+    }
+  }
+  window.addEventListener("error", event => {
+    const target = event.target;
+    if (target && target.tagName === "SCRIPT") {
+      startupFailure("تعذر تحميل ملف التطبيق: " + (target.src || "ملف JavaScript"));
+    } else if (event.message) {
+      const location = event.filename
+        ? "\\nالملف: " + event.filename.split("/").pop() + "\\nالسطر: " + (event.lineno || "?") + " — العمود: " + (event.colno || "?")
+        : "";
+      startupFailure("خطأ أثناء تشغيل التطبيق: " + event.message + location);
+    }
+  }, true);
+  window.addEventListener("unhandledrejection", event => {
+    startupFailure("تعذر بدء التطبيق: " + String(event.reason?.message || event.reason || "خطأ غير معروف"));
+  });
+  window.setTimeout(() => {
+    const root = document.getElementById("appRoot");
+    const panel = document.getElementById("authPanel");
+    if (root?.classList.contains("hidden") && panel?.classList.contains("hidden")) {
+      startupFailure("لم تكتمل تهيئة التطبيق. أعد المحاولة، وإذا استمرت المشكلة أرسل صورة هذه الرسالة.");
+    }
+  }, 15000);
+})();
+</script>
 <script src="qrcode.js"></script>
+<script src="document-intelligence.js"></script>
+<script src="pdfjs.bundle.js"></script>
+<script src="ocr.bundle.js"></script>
+<script src="pdf-roster-import.js"></script>
 <script src="db.js"></script>
+<script src="team-sync.js"></script>
 <script src="biometric.bundle.js"></script>
+<script src="native-plugins.bundle.js"></script>
 <script src="app.js"></script>
 <script src="preferences.js"></script>
 </body>

@@ -1,1 +1,30 @@
-{"name":"DEBOO16","short_name":"DEBOO16","description":"نظام المتابعة والإدارة الميدانية","start_url":"./","scope":"./","display":"standalone","background_color":"#050c19","theme_color":"#050c19","lang":"ar","dir":"rtl","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "ELARABY",
+  "short_name": "ELARABY",
+  "description": "ELARABY نظام المتابعة والإدارة الميدانية",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#D6A743",
+  "theme_color": "#D6A743",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./?share=location",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

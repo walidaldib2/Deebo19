@@ -1,0 +1,37 @@
+name: DEEB19 isolated development checks
+
+concurrency:
+  group: deeb-team-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - feature/deebo-team-sync-f378-2026-11-25
+      - fatima/local-data-migration
+      - fatima/reorganization-phase1
+  pull_request:
+    branches:
+      - feature/deebo-team-sync-f378-2026-11-25
+      - fix/bike-analytics-report-brand
+      - fatima/local-data-migration
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Report dependency vulnerability details
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,via:v.via,fixAvailable:v.fixAvailable,nodes:v.nodes})); console.log('Totals:',JSON.stringify(a.metadata?.vulnerabilities||{}));"
+          npm ls pdfjs-dist tar --all || true
+          npm explain tar || true
+          npm audit fix --dry-run || true
+      - name: Enforce dependency security audit
+        run: npm audit --audit-level=high
+      - run: npm test

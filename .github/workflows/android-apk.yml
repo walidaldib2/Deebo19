@@ -1,0 +1,299 @@
+name: Build DEEB Android APK
+# Rebuild restored previous bike-map layout and route-opening behavior.
+# Fatima migration branch keeps report templates and existing app functions unchanged.
+# Re-run checks after excluding server-origin records, approvals, and attachments from local import.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/deboo-pro-upgrade
+      - fix/peak-hours-a4-layout
+      - fatima/local-data-migration
+      - fatima/reorganization-phase1
+      - fix/bike-analytics-report-brand
+  push:
+    branches:
+      - feature/deboo-pro-upgrade
+      - feature/stronger-print-reports
+      - fix/print-coordinate-priority-build1340
+      - feature/deeb-premium-gold-ui-2026-11-24
+      - feature/deebo-team-sync-f378-2026-11-25
+      - restore-0746-map-only-2026-11-27
+      - fix/bike-report-rider-identity
+      - fatima/local-data-migration
+      - fatima/reorganization-phase1
+      - fix/peak-hours-a4-layout
+      - elaraby/independent-gold-navy-inverted
+
+concurrency:
+  group: deeb-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_UPLOAD_KEY: ${{ secrets.DEEB_UPLOAD_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run project checks
+        run: |
+          npm audit --audit-level=high
+          npm test
+          node --check app.js
+          node --check db.js
+          node --check qrcode.js
+          node --check sw.js
+          node --check prepare-android.js
+          node --check configure-android-share.js
+          node --check prepare-android-icons.js
+          node --check configure-android-file-export.js
+          node --check preferences.js
+          node --check native-plugins-entry.js
+          node --check biometric-entry.js
+
+      - name: Build local PDF reader
+        run: npm run build:pdf-tools
+
+      - name: Build offline Arabic OCR
+        run: npm run build:ocr-tools
+
+      - name: Version service-worker cache for every Android build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: node set-service-worker-version.js "$BUILD_NUMBER"
+
+      - name: Prepare web assets
+        run: npm run prepare:android
+
+      - name: Build biometric web bundle
+        run: npm run build:biometric
+
+      - name: Build native plugin bridge
+        run: npm run build:native-plugins
+
+      - name: Verify Android web assets
+        run: |
+          test -s www/pdfjs.bundle.js
+          test -s www/pdf.worker.bundle.mjs
+          test -s www/pdf-roster-import.js
+          test -s www/index.html
+          test -s www/biometric.bundle.js
+          test -s www/native-plugins.bundle.js
+          grep -q 'FileExport' native-plugins-entry.js
+          grep -q "BiometricAuth" www/biometric.bundle.js
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Generate DEEB Android launcher and Play Store icons
+        run: |
+          npm run prepare:android:icons
+          test -s play-store-assets/icon-512.png
+
+      - name: Sync Android project
+        run: npx cap sync android
+
+      - name: Configure native WhatsApp share receiver
+        run: npm run configure:android:share
+
+      - name: Install native report print and image export plugin
+        run: node configure-android-file-export.js
+
+      - name: Verify Play Store Android configuration
+        env:
+          APP_VERSION: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, re
+          variables = Path("android/variables.gradle").read_text(encoding="utf-8")
+          for key in ("compileSdkVersion", "targetSdkVersion"):
+              match = re.search(rf"\b{key}\s*=\s*(\d+)", variables)
+              if not match or int(match.group(1)) < 36:
+                  raise SystemExit(f"{key} must be at least 36 for Google Play")
+          package = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text(encoding="utf-8")
+          source, code_count = re.subn(r"versionCode\s+\d+", f"versionCode {int(os.environ['APP_VERSION'])}", source, count=1)
+          source, name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{package["version"]}"', source, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not set Android versionCode/versionName")
+          gradle.write_text(source, encoding="utf-8")
+          print(f"Verified target API 36+; versionCode={os.environ['APP_VERSION']}, versionName={package['version']}")
+          PY
+
+      - name: Configure Play upload signing when keystore secrets are available
+        env:
+          DEEB_UPLOAD_KEYSTORE_BASE64: ${{ secrets.DEEB_UPLOAD_KEYSTORE_BASE64 }}
+          DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
+          DEEB_UPLOAD_KEY_ALIAS: ${{ secrets.DEEB_UPLOAD_KEY_ALIAS }}
+          DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, re
+          from pathlib import Path
+          names = ["DEEB_UPLOAD_KEYSTORE_BASE64", "DEEB_UPLOAD_STORE_PASSWORD", "DEEB_UPLOAD_KEY_ALIAS", "DEEB_UPLOAD_KEY_PASSWORD"]
+          values = {name: os.environ.get(name, "") for name in names}
+          if not any(values.values()):
+              print("::warning title=No signing key::The four DEEB_UPLOAD_* secrets are not set. Only a test APK is built; no AAB is produced.")
+              raise SystemExit(0)
+          missing = [name for name, value in values.items() if not value]
+          if missing:
+              raise SystemExit("Missing GitHub Actions secrets: " + ", ".join(missing))
+          encoded = "".join(values["DEEB_UPLOAD_KEYSTORE_BASE64"].split())
+          key_bytes = base64.b64decode(encoded, validate=True)
+          if len(key_bytes) < 512:
+              raise SystemExit("Upload keystore content is unexpectedly small.")
+          key_path = Path("android/app/deeb-upload-key.jks")
+          key_path.write_bytes(key_bytes)
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text(encoding="utf-8")
+          signing = '''
+              signingConfigs {
+                  release {
+                      storeFile file("deeb-upload-key.jks")
+                      storePassword System.getenv("DEEB_UPLOAD_STORE_PASSWORD")
+                      keyAlias System.getenv("DEEB_UPLOAD_KEY_ALIAS")
+                      keyPassword System.getenv("DEEB_UPLOAD_KEY_PASSWORD")
+                  }
+              }
+          '''
+          source, count = re.subn(r"(\n\s*)buildTypes\s*\{", lambda m: m.group(1) + signing + "\n    buildTypes {", source, count=1)
+          if count != 1:
+              key_path.unlink(missing_ok=True)
+              raise SystemExit("Could not add the Android release signing configuration.")
+          source, count = re.subn(r"(\n\s*buildTypes\s*\{\s*\n\s*release\s*\{)", r"\1\n            signingConfig signingConfigs.release", source, count=1)
+          if count != 1:
+              key_path.unlink(missing_ok=True)
+              raise SystemExit("Could not attach upload signing to the release build type.")
+          source, count = re.subn(r"(\n\s*debug\s*\{)", r"\1\n            signingConfig signingConfigs.release", source, count=1)
+          if count == 0:
+              # The generated Capacitor project has no debug block, so add one.
+              source, count = re.subn(r"(\n\s*buildTypes\s*\{)", r"\1\n        debug {\n            signingConfig signingConfigs.release\n        }", source, count=1)
+          if count != 1:
+              key_path.unlink(missing_ok=True)
+              raise SystemExit("Could not attach the permanent signing key to the debug APK build type.")
+          gradle.write_text(source, encoding="utf-8")
+          print("Permanent DEEB signing configured for both debug APK and release AAB. Keystore remains outside Git and will be removed after packaging.")
+          PY
+
+      - name: Configure Maven Central mirrors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          primary = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+          fallback = 'maven { url "https://repo1.maven.org/maven2" }'
+          for path in Path("android").rglob("*.gradle"):
+              source = path.read_text(encoding="utf-8")
+              # Replace mavenCentral() itself so Gradle cannot fall through to
+              # repo.maven.apache.org when that endpoint rate-limits CI.
+              source = source.replace("mavenCentral()", primary + "\n        " + fallback)
+              if primary not in source and "repositories {" in source:
+                  source = source.replace("repositories {", "repositories {\n        " + primary + "\n        " + fallback, 1)
+              path.write_text(source, encoding="utf-8")
+          PY
+
+      - name: Build debug APK
+        timeout-minutes: 20
+        working-directory: android
+        env:
+          DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
+          DEEB_UPLOAD_KEY_ALIAS: ${{ secrets.DEEB_UPLOAD_KEY_ALIAS }}
+          DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug --no-daemon --no-configuration-cache --max-workers=2 --console=plain --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle build failed (possibly temporary Maven rate limiting). Retrying in $((attempt * 30)) seconds..."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
+
+      - name: Verify service-worker assets inside the built APK
+        run: python3 verify-android-apk-assets.py android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload installable debug APK immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEEB-Android-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # An unsigned bundle cannot be published, so none is built until the signing secrets exist.
+      - name: Require signing secrets for a manual release build
+        if: github.event_name == 'workflow_dispatch' && env.HAS_UPLOAD_KEY != 'true'
+        run: |
+          echo "::error::Add the four DEEB_UPLOAD_* repository secrets to produce a signed AAB."
+          exit 1
+
+      - name: Build Play Store Android App Bundle
+        if: env.HAS_UPLOAD_KEY == 'true'
+        timeout-minutes: 20
+        working-directory: android
+        env:
+          DEEB_UPLOAD_STORE_PASSWORD: ${{ secrets.DEEB_UPLOAD_STORE_PASSWORD }}
+          DEEB_UPLOAD_KEY_ALIAS: ${{ secrets.DEEB_UPLOAD_KEY_ALIAS }}
+          DEEB_UPLOAD_KEY_PASSWORD: ${{ secrets.DEEB_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon --no-configuration-cache --max-workers=2 --console=plain --stacktrace
+
+      # jarsigner -verify also exits 0 for unsigned files, so read what it says and compare certificates.
+      - name: Verify APK and bundle are signed with the same certificate
+        if: env.HAS_UPLOAD_KEY == 'true'
+        run: |
+          set -euo pipefail
+          bundle="android/app/build/outputs/bundle/release/app-release.aab"
+          apk="android/app/build/outputs/apk/debug/app-debug.apk"
+          jarsigner -verify "$bundle" | grep -q "jar verified"
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          apk_cert="$("$apksigner" verify --print-certs "$apk" | grep -m1 "certificate SHA-256" | awk '{print $NF}' | tr 'A-F' 'a-f')"
+          aab_cert="$(keytool -printcert -jarfile "$bundle" | grep -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "APK certificate SHA-256: $apk_cert"
+          echo "AAB certificate SHA-256: $aab_cert"
+          test -n "$apk_cert" && test "$apk_cert" = "$aab_cert"
+          sha256sum "$apk" "$bundle"
+
+      - name: Remove upload key
+        if: always()
+        run: rm -f android/app/deeb-upload-key.jks
+
+      - name: Upload APK and Play Store bundle
+        if: env.HAS_UPLOAD_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEEB-Android-Release-Candidates
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            play-store-assets/icon-512.png
+          if-no-files-found: error
+          retention-days: 30
