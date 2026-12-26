@@ -375,7 +375,7 @@ window.DebooDB = (() => {
     const sameDay=existing.find(x=>x.date===today);
     const [records,audit_logs,approved_reports,report_archives,handover_versions,attachments]=await Promise.all([getAll("records"),getAll("audit_logs"),getAll("approved_reports"),getAll("report_archives"),getAll("handover_versions"),getAll("attachments")]);
     const attachmentBytes=attachments.reduce((sum,x)=>sum+Number(x.size||0),0);
-    if(attachmentBytes>30*1024*1024)return {created:false,date:today,reason:"attachments-over-limit"};
+    if(attachmentBytes>30*1024*1024){if(typeof window!=="undefined"&&window.dispatchEvent)window.dispatchEvent(new Event("deeb-backup-over-limit"));return {created:false,date:today,reason:"attachments-over-limit"};}
     const snapshot={app:"DEEB",format:2,mode:"local",created_at:now(),records,audit_logs,approved_reports,report_archives,handover_versions,attachments};
     const item={id:sameDay?.id||uid(),date:today,created_at:now(),record_count:records.length,attachment_count:attachments.length,snapshot};
     const d=await openDB();

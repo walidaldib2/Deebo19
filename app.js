@@ -2699,3 +2699,11 @@ h1:after{left:100%!important;border-radius:0 3px 3px 0!important}
 }
 
 })();
+// A skipped automatic backup must never be silent.
+window.addEventListener("deeb-backup-over-limit",()=>{
+ if(document.getElementById("backupLimitBanner"))return;
+ const banner=document.createElement("div");banner.id="backupLimitBanner";banner.className="notice no-print";banner.setAttribute("role","alert");
+ banner.innerHTML='<span>النسخ الاحتياطي التلقائي متوقف لأن المرفقات تجاوزت 30 ميجابايت. أنشئ نسخة خارجية الآن.</span> <button type="button" class="primary">فتح النسخ الاحتياطي</button>';
+ banner.querySelector("button").onclick=()=>{banner.remove();window.DEebRender("backup");};
+ (document.querySelector(".app-shell")||document.body).prepend(banner);
+});
