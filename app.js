@@ -1406,6 +1406,7 @@ function bikeMapReportsPage(){
  })().catch(error=>{console.error("DEEB bike map report load failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل تقرير خريطة الدراجة")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
 }
 const REPORT_PRESETS={reportBranches:["branch_patrols","تقارير متابعة الفروع"],reportManagers:["manager_rounds","تقارير مرور المديرين"],reportTasks:["tasks","تقارير المهام والتكليفات"],reportIncidents:["incidents","تقارير البلاغات والحوادث"],reportBikes:["bike_patrols","تقارير مرور الدراجات"],reportDaily:["written_reports","التقرير اليومي"],reportMemos:["memos","المذكرات"]};
+const SECTION_REPORT_TYPES=Object.values(REPORT_PRESETS).map(v=>v[0]);
 async function reports(route){
  const preset=REPORT_PRESETS[route],reportsTitle=preset?preset[1]:"التقرير الشامل ونهاية الشفت";
  area.innerHTML=pageHead(reportsTitle)+'<div class="card">جارٍ تحميل التقارير والسجلات...</div>';
@@ -1511,6 +1512,13 @@ async function reports(route){
   area.querySelectorAll("[data-report-type]").forEach(b=>b.remove());
   if(preset[0]!=="bike_patrols")$("#bikeQuickReports").style.display="none";
   const card=$("#monthlyReport").closest(".card");card.querySelector("h3").textContent="فترة التقرير";card.querySelector("p.muted").textContent="حدد يومًا أو فترة زمنية، أو اختر التقرير الشهري.";
+ }
+ if(!preset&&route!=="archive"){
+  // The comprehensive screen keeps only reports that have no screen of their own.
+  $$("#reportType option").forEach(o=>{if(SECTION_REPORT_TYPES.includes(o.value))o.remove();});
+  area.querySelectorAll("[data-report-type]").forEach(b=>{if(SECTION_REPORT_TYPES.includes(b.dataset.reportType))b.remove();});
+  $("#bikeQuickReports").style.display="none";
+  $("#monthlyReport").closest(".card").querySelector("p.muted").textContent="التقرير الشامل يجمع كل الأقسام. تقرير كل قسم من شاشته داخل مركز التقارير. يمكنك تحديد يوم أو فترة زمنية.";
  }
  $("#monthlyReport").onclick=()=>{selectedBikeReport="all";$("#fromDate").value=monthStart;$("#toDate").value=today;$("#reportType").value=preset?preset[0]:"";refreshReport();refreshBikeQuickReports();};
  {
