@@ -961,10 +961,14 @@ function staffDailyRosterPage(){
    $("#rosterRows").querySelectorAll("[data-roster-edit]").forEach(b=>b.onclick=()=>{const r=all.find(x=>x.id===b.dataset.rosterEdit);if(!r)return;editId=r.id;shift=r.payload?.shift||shifts[0];for(const k of ["employee_name","sap_no","phone","branch","status","notes"])form.elements.namedItem(k).value=r.payload?.[k]||"";form.elements.namedItem("shift").value=shift;$("#rosterFormTitle").textContent="تعديل "+r.payload?.employee_name;$("#rosterCancel").hidden=false;document.querySelector(".roster-manual")?.setAttribute("open","");});
    $("#rosterRows").querySelectorAll("[data-roster-remove]").forEach(b=>b.onclick=async()=>{if(!confirm("حذف هذا السطر من اليومية فقط؟"))return;await DebooDB.archive(b.dataset.rosterRemove,"حذف من يومية الموظفين");await refresh();paint();});
   };
+  const findEmployee=r=>{const sap=String(r.sap_no||"").trim(),name=normalize(String(r.name||"").trim()),list=cache.filter(x=>x.entity_type==="employees"&&!x.is_archived);return (sap?list.find(x=>String(x.payload?.sap_no||"").trim()===sap):null)||list.find(x=>normalize(x.payload?.name)===name)||null;};
+  const existingChoice=(r,i)=>{const found=findEmployee(r);if(!found)return '<small>موظف جديد — سيضاف</small>';const old=found.payload||{};return '<small>مسجل: '+esc([old.name,old.sap_no,old.phone,old.branch].filter(Boolean).join(" • "))+'</small><select data-imp-update data-i="'+i+'"><option value="">لا تغيّر بياناته</option><option value="yes" '+(r.update_employee===found.id?"selected":"")+'>حدّث بياناته</option></select>';};
   const preview=()=>{
    const target=$("#rosterImportPreview");if(!target)return;if(!importRows.length){target.innerHTML="";return;}
-   target.innerHTML='<div class="notice">تم التعرف على '+importRows.length+' سجل. راجع وعدّل البيانات قبل الاعتماد.</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>ساب</th><th>الهاتف</th><th>الوردية</th><th>الفرع / الموقع</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input data-imp="name" data-i="'+i+'" value="'+esc(r.name)+'"></td><td><input data-imp="sap_no" data-i="'+i+'" value="'+esc(r.sap_no||"")+'"></td><td><input data-imp="phone" data-i="'+i+'" value="'+esc(r.phone||"")+'"></td><td><select data-imp="shift" data-i="'+i+'">'+["غير محددة",...shifts].map(x=>'<option '+(x===r.shift?'selected':'')+'>'+x+'</option>').join("")+'</select></td><td><input data-imp="branch" data-i="'+i+'" list="rosterBranchNames" value="'+esc(r.branch||"")+'"></td></tr>').join("")+'</tbody></table></div><div class="actions"><button class="primary" id="rosterImportSave">اعتماد وإضافة الأسماء لليومية</button><button class="secondary" id="rosterImportCancel">إلغاء</button></div>';
-   target.querySelectorAll("[data-imp]").forEach(el=>el.onchange=()=>{importRows[+el.dataset.i][el.dataset.imp]=el.value;});
+   target.innerHTML='<div class="notice">تم التعرف على '+importRows.length+' سجل. راجع وعدّل البيانات قبل الاعتماد.</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>ساب</th><th>الهاتف</th><th>الوردية</th><th>الفرع / الموقع</th><th>بيانات الموظف</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input data-imp="name" data-i="'+i+'" value="'+esc(r.name)+'"></td><td><input data-imp="sap_no" data-i="'+i+'" value="'+esc(r.sap_no||"")+'"></td><td><input data-imp="phone" data-i="'+i+'" value="'+esc(r.phone||"")+'"></td><td><select data-imp="shift" data-i="'+i+'">'+["غير محددة",...shifts].map(x=>'<option '+(x===r.shift?'selected':'')+'>'+x+'</option>').join("")+'</select></td><td><input data-imp="branch" data-i="'+i+'" list="rosterBranchNames" value="'+esc(r.branch||"")+'"></td><td>'+existingChoice(r,i)+'</td></tr>').join("")+'</tbody></table></div><div class="actions"><button class="primary" id="rosterImportSave">اعتماد وإضافة الأسماء لليومية</button><button class="secondary" id="rosterImportCancel">إلغاء</button></div>';
+   target.querySelectorAll("[data-imp]").forEach(el=>el.onchange=()=>{const row=importRows[+el.dataset.i];row[el.dataset.imp]=el.value;if(el.dataset.imp==="name"||el.dataset.imp==="sap_no"){row.update_employee="";preview();}});
+   // Approval is tied to the exact employee shown on the row.
+   target.querySelectorAll("[data-imp-update]").forEach(el=>el.onchange=()=>{const row=importRows[+el.dataset.i];row.update_employee=el.value?findEmployee(row)?.id||"":"";});
    $("#rosterImportCancel").onclick=()=>{importRows=[];importFile=null;preview();};
    $("#rosterImportSave").onclick=async(event)=>{
     event.preventDefault();
@@ -978,10 +982,11 @@ function staffDailyRosterPage(){
     try{
      for(const r of valid){
       const name=String(r.name||"").trim(),sap=String(r.sap_no||"").trim(),phone=String(r.phone||"").trim(),branch=String(r.branch||"").trim();
-      let employee=sap?cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&String(x.payload?.sap_no||"").trim()===sap):null;
-      if(!employee)employee=cache.find(x=>x.entity_type==="employees"&&!x.is_archived&&normalize(x.payload?.name)===normalize(name));
+      const employee=findEmployee(r);
       let employeeId="";
-      if(employee){
+      if(employee&&r.update_employee!==employee.id){
+       employeeId=employee.id;
+      }else if(employee){
        const old=employee.payload||{};
        const updated=await DebooDB.save("employees",{...old,name,sap_no:sap||old.sap_no||"",phone:phone||old.phone||"",branch:branch||old.branch||""},employee.id);
        Object.assign(employee,updated);employeeId=updated.id;savedEmployees++;

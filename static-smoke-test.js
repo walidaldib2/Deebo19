@@ -1009,3 +1009,9 @@ if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-s
  const bikes=source.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\}/)[1];
  if(bikes.includes('bikeAnalyticsGroup')||bikes.includes('bikeMapReports'))throw new Error('Bike reports must be issued from the reports center.');
 }
+
+// Daily roster import must never change an existing employee without per-row approval.
+{
+ const source=require('fs').readFileSync('app.js','utf8');
+ if(!source.includes('if(employee&&r.update_employee!==employee.id){')||!source.includes('لا تغيّر بياناته'))throw new Error('Roster import must require approval before updating an employee.');
+}
