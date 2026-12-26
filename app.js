@@ -1507,8 +1507,14 @@ async function reports(route){
  const refreshBikeQuickReports=()=>{const groups=bikeGroupsFor(data),host=$("#bikeQuickReports");host.innerHTML=[...new Map(groups.map(g=>[g.bike,g])).values()].map(g=>'<button type="button" class="secondary" data-bike-number="'+esc(g.bike)+'">تقرير مرور دراجة '+g.reportNumber+'</button>').join("");host.onclick=e=>{const btn=e.target.closest("[data-bike-number]");if(!btn)return;selectedBikeReport=btn.dataset.bikeNumber;$("#reportType").value="bike_patrols";refreshReport();$("#bikeReportSelect").value=selectedBikeReport;};};
   $("#bikeReportSelect").onchange=()=>{selectedBikeReport=$("#bikeReportSelect").value;refreshReport();};
  document.querySelectorAll("[data-report-type]").forEach(btn=>btn.onclick=()=>{selectedBikeReport="all";selectedArchiveIds=[];selectedArchivedRecordId="";$("#reportType").value=btn.dataset.reportType;refreshReport();refreshBikeQuickReports();});
- if(preset)$("#reportType").value=preset[0];
- $("#monthlyReport").onclick=()=>{selectedBikeReport="all";$("#fromDate").value=monthStart;$("#toDate").value=today;$("#reportType").value="";refreshReport();refreshBikeQuickReports();};
+ if(preset){
+  // A section screen offers its own report only; other sections are reached from the reports center.
+  $("#reportType").value=preset[0];$("#reportType").closest(".field").style.display="none";
+  area.querySelectorAll("[data-report-type]").forEach(b=>b.remove());
+  if(preset[0]!=="bike_patrols")$("#bikeQuickReports").style.display="none";
+  const card=$("#monthlyReport").closest(".card");card.querySelector("h3").textContent="فترة التقرير";card.querySelector("p.muted").textContent="حدد يومًا أو فترة زمنية، أو اختر التقرير الشهري.";
+ }
+ $("#monthlyReport").onclick=()=>{selectedBikeReport="all";$("#fromDate").value=monthStart;$("#toDate").value=today;$("#reportType").value=preset?preset[0]:"";refreshReport();refreshBikeQuickReports();};
  refreshReport();
  refreshBikeQuickReports();
  const rowsForExport=d=>{
