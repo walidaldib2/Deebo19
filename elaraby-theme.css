@@ -180,3 +180,5 @@ tr,td{border-color:#79633e!important}
  body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-area-inset-top,env(safe-area-inset-top,0px));background:#07111f;z-index:99999;pointer-events:none}
  body{padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
 }
+
+#reportMore{display:inline-block}#reportMore summary{cursor:pointer;list-style:none;padding:10px 16px;border:1px solid rgba(228,189,101,.5);border-radius:12px}#reportMore[open]{display:block;width:100%}#reportMore .actions{margin-top:8px}

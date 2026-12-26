@@ -1403,9 +1403,6 @@ function bikeMapReportsPage(){
  $("#saveBikeMapReportPdf").onclick=async()=>{if(!reportHtml){toast("اختر الدراجة أولًا.");return;}const button=$("#saveBikeMapReportPdf"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsPdf){toast("حفظ PDF المباشر يحتاج تحديث نسخة التطبيق.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{await archiveBikeMapReport();const result=await native.saveHtmlAsPdf({html:reportHtml,name:exportName("DEEB-bike-map-"+$("#bikeMapReportBike").value)});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ ملف PDF.");toast("تم حفظ ملف PDF في Downloads/DEEB.");}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  $("#saveBikeMapReportImage").onclick=async()=>{if(!reportHtml){toast("اختر الدراجة أولًا.");return;}const button=$("#saveBikeMapReportImage"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsImages){toast("حفظ الصور متاح من تطبيق DEEB على أندرويد.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ تجهيز الصورة...";try{await archiveBikeMapReport();const result=await native.saveHtmlAsImages({html:reportHtml,name:exportName("DEEB-bike-map-"+$("#bikeMapReportBike").value)});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصور.");toast("تم حفظ "+result.count+" صورة للتقرير.");}catch(e){toast("تعذر حفظ الصور: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  build();
- const autoArchiveMap=()=>queueMicrotask(()=>{if(!reportHtml||!$("#bikeMapReportBike").value)return;archiveBikeMapReport().catch(error=>toast("تعذر حفظ خريطة الدراجة تلقائيًا في الأرشيف: "+(error?.message||error)));});
- ["bikeMapReportBike","bikeMapReportFrom","bikeMapReportTo","bikeMapReportRider"].forEach(id=>$("#"+id)?.addEventListener("change",autoArchiveMap));
- autoArchiveMap();
  })().catch(error=>{console.error("DEEB bike map report load failed",error);if(area)area.innerHTML=pageHead("تعذر تحميل تقرير خريطة الدراجة")+'<div class="card notice">'+esc(error?.message||error)+'</div>';});
 }
 const REPORT_PRESETS={reportBranches:["branch_patrols","تقارير متابعة الفروع"],reportManagers:["manager_rounds","تقارير مرور المديرين"],reportTasks:["tasks","تقارير المهام والتكليفات"],reportIncidents:["incidents","تقارير البلاغات والحوادث"],reportBikes:["bike_patrols","تقارير مرور الدراجات"],reportDaily:["written_reports","التقرير اليومي"],reportMemos:["memos","المذكرات"]};
@@ -1516,6 +1513,11 @@ async function reports(route){
   const card=$("#monthlyReport").closest(".card");card.querySelector("h3").textContent="فترة التقرير";card.querySelector("p.muted").textContent="حدد يومًا أو فترة زمنية، أو اختر التقرير الشهري.";
  }
  $("#monthlyReport").onclick=()=>{selectedBikeReport="all";$("#fromDate").value=monthStart;$("#toDate").value=today;$("#reportType").value=preset?preset[0]:"";refreshReport();refreshBikeQuickReports();};
+ {
+  const more=document.createElement("details");more.id="reportMore";more.innerHTML='<summary class="secondary">المزيد ▾</summary><div class="actions"></div>';
+  ["saveReportArchive","saveReportImage","excelReport","csvReport","approveReport"].forEach(id=>{const b=$("#"+id);if(b)more.lastElementChild.appendChild(b);});
+  $("#pdfReport").after(more);
+ }
  // One tap on a day shows that day's report.
  {
   const wanted=preset?preset[0]:"";
@@ -1770,17 +1772,6 @@ async function reports(route){
   archivedReportPromise=DebooDB.archiveReport({title:(type==="all"?"التقرير الشامل":labels[type]||type),report_type:type,from_date:from,to_date:to,html,dedupe_key:dedupeKey,meta:{record_count:d.length,data:d,selected_bike_report:selectedBikeReport}}).catch(error=>{if(archivedReportKey===key){archivedReportKey="";archivedReportPromise=null;}throw error;});
   return archivedReportPromise;
  };
- const autoArchiveCurrentReport=async()=>{
-  const d=get(),type=$("#reportType").value,hasBikeReport=type==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);
-  if(!d.length&&!hasBikeReport)return null;
-  return archiveCurrentReport();
- };
- const queueAutomaticReportArchive=()=>queueMicrotask(()=>autoArchiveCurrentReport().catch(error=>toast("تعذر حفظ التقرير تلقائيًا في الأرشيف: "+(error?.message||error))));
- ["fromDate","toDate","reportType","bikeReportSelect"].forEach(id=>$("#"+id)?.addEventListener("change",queueAutomaticReportArchive));
- $("#monthlyReport")?.addEventListener("click",queueAutomaticReportArchive);
- $("#bikeQuickReports")?.addEventListener("click",queueAutomaticReportArchive);
- area.querySelectorAll("[data-report-type]").forEach(button=>button.addEventListener("click",queueAutomaticReportArchive));
- queueAutomaticReportArchive();
  const buildArchivedReportHtml=item=>{
   const snapshot=item?.snapshot||item||{},meta=snapshot.meta||{};
   const type=String(snapshot.report_type||item?.report_type||"all");
@@ -2122,7 +2113,7 @@ async function openBackupPage(){
  area.innerHTML=pageHead("النسخ الاحتياطي والاستعادة")+`
  <div class="card"><h3>نسخة احتياطية خارجية</h3><p class="muted">نزّل ملف JSON يحتوي على بيانات التطبيق ومرفقاته، واحتفظ به خارج الهاتف في مكان آمن.</p><div class="actions"><button class="primary" id="backupBtn">إنشاء وتنزيل نسخة احتياطية</button><label class="secondary">استعادة نسخة JSON من ملف <input id="restoreFile" type="file" accept="application/json" hidden></label></div><p id="backupStatus" class="notice" role="status" aria-live="polite" hidden></p><p class="muted">الاستعادة تستبدل البيانات الحالية بمحتويات النسخة المختارة. أنشئ نسخة حديثة أولًا.</p></div>
  <div class="card"><h3>النسخ التلقائية على هذا الجهاز</h3><p class="muted">يحاول التطبيق إنشاء نسخة تلقائية يوميًا ويحتفظ بآخر 3 نسخ. النسخ المحلية لا تحمي عند فقد الهاتف أو حذف بيانات التطبيق.</p><div id="autoBackupArea" class="muted">جارٍ تحميل النسخ التلقائية...</div></div>`;
- $("#backupBtn").onclick=async()=>{const button=$("#backupBtn"),status=$("#backupStatus"),original=button.textContent;const show=message=>{if(status){status.hidden=false;status.textContent=message;}};button.disabled=true;button.textContent="جارٍ تجهيز النسخة...";show("بدأ إنشاء النسخة الاحتياطية. لا تغلق التطبيق حتى يكتمل الحفظ.");try{if(!window.DEEBNativePlugins?.FileExport)throw new Error("خدمة حفظ الملفات في أندرويد غير متاحة داخل التطبيق.");const result=await DebooDB.exportBackupToFile("DEEB-backup-"+new Date().toISOString().slice(0,10)+".json",progress=>{const mb=(progress.bytes/1048576).toFixed(2);show("جارٍ حفظ البيانات... تم تجهيز "+mb+" ميجابايت.");});show("تم حفظ النسخة الاحتياطية بنجاح في "+(result.path||"التنزيلات/DEEB")+".");toast("تم حفظ النسخة الاحتياطية في "+(result.path||"التنزيلات/DEEB"));}catch(e){console.error("DEEB backup export failed:",e);const message="تعذر إنشاء النسخة الاحتياطية: "+(e.message||e);show(message);toast(message);}finally{button.disabled=false;button.textContent=original;}};
+ $("#backupBtn").onclick=async()=>{const button=$("#backupBtn"),status=$("#backupStatus"),original=button.textContent;const show=message=>{if(status){status.hidden=false;status.textContent=message;}};button.disabled=true;button.textContent="جارٍ تجهيز النسخة...";show("بدأ إنشاء النسخة الاحتياطية. لا تغلق التطبيق حتى يكتمل الحفظ.");try{if(!window.DEEBNativePlugins?.FileExport)throw new Error("خدمة حفظ الملفات في أندرويد غير متاحة داخل التطبيق.");const result=await DebooDB.exportBackupToFile("DEEB-backup-"+new Date().toISOString().slice(0,10)+".json",progress=>{const mb=(progress.bytes/1048576).toFixed(2);show("جارٍ حفظ البيانات... تم تجهيز "+mb+" ميجابايت.");});localStorage.setItem("deeb_last_external_backup",String(Date.now()));document.getElementById("weeklyBackupBanner")?.remove();show("تم حفظ النسخة الاحتياطية بنجاح في "+(result.path||"التنزيلات/DEEB")+".");toast("تم حفظ النسخة الاحتياطية في "+(result.path||"التنزيلات/DEEB"));}catch(e){console.error("DEEB backup export failed:",e);const message="تعذر إنشاء النسخة الاحتياطية: "+(e.message||e);show(message);toast(message);}finally{button.disabled=false;button.textContent=original;}};
  $("#restoreFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!confirm("سيتم استبدال السجلات الحالية بالنسخة المختارة. هل تريد المتابعة؟"))return;await DebooDB.restore(obj);await refresh();toast("اكتملت الاستعادة");openBackupPage();}catch(err){toast("فشلت الاستعادة: "+err.message)}};
  const host=$("#autoBackupArea");
  try{
@@ -2730,3 +2721,16 @@ window.addEventListener("deeb-backup-over-limit",()=>{
  banner.querySelector("button").onclick=()=>{banner.remove();window.DEebRender("backup");};
  (document.querySelector(".app-shell")||document.body).prepend(banner);
 });
+
+// Automatic backups live on the same phone, so ask for an external one every week.
+setTimeout(async()=>{
+ try{
+  if(Date.now()-Number(localStorage.getItem("deeb_last_external_backup")||0)<7*86400000)return;
+  if(!(await DebooDB.all({archived:false})).length)return;
+  const banner=document.createElement("div");banner.id="weeklyBackupBanner";banner.className="notice no-print";banner.setAttribute("role","status");
+  banner.innerHTML='<span>لم تُنشئ نسخة احتياطية خارجية منذ أسبوع أو أكثر.</span> <button type="button" class="primary">نسخ الآن</button> <button type="button" class="secondary">لاحقًا</button>';
+  const [now,later]=banner.querySelectorAll("button");
+  now.onclick=()=>{banner.remove();window.DEebRender("backup");};later.onclick=()=>banner.remove();
+  (document.querySelector(".app-shell")||document.body).prepend(banner);
+ }catch(error){console.warn("DEEB weekly backup reminder:",error);}
+},4000);
