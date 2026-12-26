@@ -944,7 +944,7 @@ function staffDailyRosterPage(){
  let date=today,shift=shifts[0],editId=null,importRows=[],importFile=null;
  const employees=cache.filter(r=>r.entity_type==="employees"&&!r.is_archived),branches=cache.filter(r=>r.entity_type==="branches"&&!r.is_archived).map(r=>r.payload?.name).filter(Boolean);
  const draw=()=>{
-  area.innerHTML=pageHead("اليومية",'<button class="secondary" id="rosterToday">العودة لليوم</button>')+
+  area.innerHTML=pageHead("يومية الموظفين",'<button class="secondary" id="rosterToday">تاريخ اليوم</button>')+
   '<section class="roster-overview"><div class="roster-overview-copy"><span class="roster-eyebrow">DEEB • إدارة الأفراد</span><h2>اليومية التشغيلية</h2><p>اعرف مين موجود في كل فرع، ونظّم الأسماء حسب الورديات الثلاث.</p></div><div class="roster-date-fields"><label>التاريخ<input id="rosterDate" type="date" value="'+esc(date)+'"></label></div></section>'+
 
   '<div id="rosterStats" class="roster-stats"></div>'+
