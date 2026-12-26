@@ -1518,19 +1518,6 @@ async function reports(route){
   ["saveReportArchive","saveReportImage","excelReport","csvReport","approveReport"].forEach(id=>{const b=$("#"+id);if(b)more.lastElementChild.appendChild(b);});
   $("#pdfReport").after(more);
  }
- // One tap on a day shows that day's report.
- {
-  const wanted=preset?preset[0]:"";
-  const days=[...new Set(data.filter(x=>!x.is_deleted&&(wanted?x.entity_type===wanted:labels[x.entity_type]&&x.entity_type!=="bikes")).map(dayOf).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().reverse();
-  const show=day=>{if(!day)return;selectedBikeReport="all";selectedArchiveIds=[];selectedArchivedRecordId="";$("#fromDate").value=day;$("#toDate").value=day;refreshReport();refreshBikeQuickReports();$("#reportSummary").scrollIntoView({behavior:"smooth"});};
-  const picker=document.createElement("div");picker.id="reportDayPicker";
-   const dayButton=d=>'<button type="button" class="secondary" data-report-day="'+d+'">'+esc(new Date(d+"T12:00:00").toLocaleDateString("ar-EG",{weekday:"short"}))+'<br>'+esc(new Date(d+"T12:00:00").toLocaleDateString("ar-EG",{day:"numeric",month:"numeric"}))+'</button>';
-  // Older days stay folded, grouped by year so the same day/month is never ambiguous.
-  const older=days.slice(9),years=[...new Set(older.map(d=>d.slice(0,4)))];
-  picker.innerHTML='<h3>📅 دوس على اليوم</h3>'+(days.length?'<div class="day-grid">'+days.slice(0,9).map(dayButton).join("")+'</div>':'<p class="muted">لا توجد تقارير محفوظة حتى الآن.</p>')+(older.length?'<details><summary class="secondary">أيام أقدم ('+older.length+') ▾</summary>'+years.map(y=>'<h4>'+Number(y).toLocaleString("ar-EG",{useGrouping:false})+'</h4><div class="day-grid">'+older.filter(d=>d.startsWith(y)).map(dayButton).join("")+'</div>').join("")+'</details>':'');
-  $("#monthlyReport").closest(".card").prepend(picker);
-  picker.querySelectorAll("[data-report-day]").forEach(b=>b.onclick=()=>show(b.dataset.reportDay));
- }
  refreshReport();
  refreshBikeQuickReports();
  const rowsForExport=d=>{
