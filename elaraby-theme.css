@@ -174,3 +174,6 @@ tr,td{border-color:#79633e!important}
 /* Shown while stored data could not be read. */
 .load-error-banner{position:fixed;left:8px;right:8px;bottom:8px;z-index:10001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;background:#8b1429;color:#fff;font-weight:800}
 .load-error-banner button{flex:none;padding:8px 14px;border:0;border-radius:8px;background:#fff;color:#8b1429;font-weight:800}
+
+/* Operational statistics view: reports are issued from the reports center only. */
+.ops-view #printBikeHeatMapReport,.ops-view #saveBikeHeatMapPdf,.ops-view #saveBikeHeatMapImage,.ops-view #archiveBikeHeatMapReport,.ops-view #bikeCustomReportCard{display:none!important}

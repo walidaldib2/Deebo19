@@ -23,7 +23,7 @@ if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!import
 // Parent navigation must be contextual and must not point a section to itself.
 const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
 if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
-for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikeMapsGroup\"","bikeAnalyticsGroup:\"bikesGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"documentsGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
+for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikeMapsGroup\"","bikeAnalyticsGroup:\"reportsGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"documentsGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
 if(parentMap[1].includes("bikesGroup:\"bikesGroup\""))throw new Error("The Bikes main section must not show a self-referential back button.");
 if(!app.includes("data-back-section")||!app.includes("render(parentButton.dataset.backSection)"))throw new Error("Contextual parent navigation button is not wired.");
 // Navigation regression checks: each operational function has one primary home.
@@ -998,3 +998,14 @@ for(const marker of ['elaraby-official-header','@page{size:A4 portrait!important
 if(!app.includes('اعتماد المسؤول')) throw new Error('Report templates must include the responsible-manager approval signature.');
 if(!stationery.includes('replaceAll("DEEB","ELARABY")') || !app.includes('تم الانتهاء بالتقرير بواسطة DEEB')) throw new Error('Shared stationery must convert report footers and branding to ELARABY across all report types.');
 if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-section|report-page)')) throw new Error('ELARABY masthead must be inserted inside each report page container, not detached before pagination.');
+
+// One reports center: every report entry point lives in reportsGroup, not in operational menus.
+{
+ const source=require('fs').readFileSync('app.js','utf8');
+ const center=source.match(/reportsGroup:\{title:"مركز التقارير والمذكرات",items:\[(.*?)\]\}/);
+ if(!center)throw new Error('Reports center menu is missing.');
+ for(const route of ['reportBranches','reportManagers','reportTasks','reportIncidents','writing','reportBikes','bikeMapReports','bikeAnalytics','bikeAnalyticsGroup','stats','reports','archive'])
+  if(!center[1].includes('["'+route+'",'))throw new Error('Reports center is missing '+route);
+ const bikes=source.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\}/)[1];
+ if(bikes.includes('bikeAnalyticsGroup')||bikes.includes('bikeMapReports'))throw new Error('Bike reports must be issued from the reports center.');
+}
