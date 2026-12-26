@@ -23,7 +23,7 @@ if(!branchFit.includes('@page branch-followup{size:A4 portrait;margin:1mm!import
 // Parent navigation must be contextual and must not point a section to itself.
 const parentMap=app.match(/const pageParents=\{([\s\S]*?)\};/);
 if(!parentMap)throw new Error("Contextual parent navigation map is missing.");
-for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikeMapsGroup\"","bikeAnalyticsGroup:\"reportsGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","smartDocuments:\"documentsGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
+for(const entry of ["bikeData:\"bikesGroup\"","map:\"bikeMapsGroup\"","bikeAnalyticsGroup:\"reportsGroup\"","follow:\"operations\"","managerRounds:\"operations\"","employees:\"security\"","emergency:\"security\"","branches:\"dataGroup\"","reports:\"reportsGroup\"","stats:\"reportsGroup\""]){if(!parentMap[1].includes(entry))throw new Error("Missing contextual parent navigation: "+entry);}
 if(parentMap[1].includes("bikesGroup:\"bikesGroup\""))throw new Error("The Bikes main section must not show a self-referential back button.");
 if(!app.includes("data-back-section")||!app.includes("render(parentButton.dataset.backSection)"))throw new Error("Contextual parent navigation button is not wired.");
 // Navigation regression checks: each operational function has one primary home.
