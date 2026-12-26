@@ -1413,6 +1413,7 @@ function withoutApprovedCopies(saved,approved){
  approved.forEach(item=>{const s=item.snapshot||{};if(!Array.isArray(s.data)||!s.data.length)return;const type=s.report_type||"all";const bike=s.selected_bike_report||(type==="bike_patrols"?null:"all");if(bike!==null)keys.add(reportSignature(type,s.from_date,s.to_date,s.data,type==="bike_patrols"?bike:"all"));});
  return saved.filter(item=>{const meta=item.meta||{},type=item.report_type||"all";if(!Array.isArray(meta.data))return true;return !keys.has(reportSignature(type,item.from_date,item.to_date,meta.data,type==="bike_patrols"?(meta.selected_bike_report||"all"):"all"));});
 }
+const ARCHIVE_DAY_TYPES=["branch_patrols","manager_rounds","tasks","incidents","written_reports","memos","absences","handovers","emergencies"];
 const SECTION_REPORT_TYPES=Object.values(REPORT_PRESETS).map(v=>v[0]);
 async function reports(route){
  const archiveOnly=route==="archive";
@@ -1859,7 +1860,7 @@ async function reports(route){
   const getReportType=item=>String(item.snapshot?.report_type||item.report_type||"all");
   if(archiveReportSelection==="categories"){
    // كل نوع يمكن اختياره في مركز التقارير له قسم مقابل هنا، بالإضافة إلى خرائط الدراجات.
-   const reportTypes=[...new Set([...Array.from(area.querySelectorAll("[data-report-type]"),button=>button.dataset.reportType).filter(Boolean),...reportArchives.map(getReportType),...approved.map(getReportType),"all","archived_records","bike_map","bike_patrols"])].filter(type=>type&&type!=="bikes").sort((a,b)=>typeTitle(a).localeCompare(typeTitle(b),"ar"));
+   const reportTypes=[...new Set([...ARCHIVE_DAY_TYPES,...reportArchives.map(getReportType),...approved.map(getReportType),"all","archived_records","bike_map","bike_patrols"])].filter(type=>type&&type!=="bikes").sort((a,b)=>typeTitle(a).localeCompare(typeTitle(b),"ar"));
    host.innerHTML=reportTypes.length?'<p class="muted archive-instruction">اختار نوع التقرير، وبعدها حدد التاريخ لعرض التقارير الخاصة باليوم المطلوب.</p><div class="archive-category-grid">'+reportTypes.map(type=>
     '<button type="button" class="archive-category" data-archive-category="'+esc(type)+'"><strong>'+esc(typeTitle(type))+'</strong><span>عرض التقارير حسب التاريخ</span></button>'
    ).join("")+'</div>':'<div class="empty">لا توجد تقارير أو سجلات مؤرشفة حتى الآن.</div>';
