@@ -174,3 +174,9 @@ tr,td{border-color:#79633e!important}
 /* Shown while stored data could not be read. */
 .load-error-banner{position:fixed;left:8px;right:8px;bottom:8px;z-index:10001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;background:#8b1429;color:#fff;font-weight:800}
 .load-error-banner button{flex:none;padding:8px 14px;border:0;border-radius:8px;background:#fff;color:#8b1429;font-weight:800}
+
+/* Keep scrolled content from showing behind the phone's status bar. Zero-height where Android already insets the view. */
+@media screen{
+ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-area-inset-top,env(safe-area-inset-top,0px));background:#07111f;z-index:99999;pointer-events:none}
+ body{padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
+}
