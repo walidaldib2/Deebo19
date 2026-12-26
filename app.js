@@ -1199,7 +1199,7 @@ function addDeebBaseLayers(map,el){
  // Label tiles are 512px, hence the zoom offset.
  const satellite=esriKey()?L.layerGroup([imagery,L.tileLayer(esriLabelsUrl(),{tileSize:512,zoomOffset:-1,minZoom:1,maxZoom:21,maxNativeZoom:19,attribution:"Powered by Esri",crossOrigin:true})]):imagery;
  L.control.layers({"شوارع":streets,"قمر صناعي":satellite},null,{collapsed:false,position:"topright"}).addTo(map);
- const full=L.control({position:"bottomleft"});
+ const full=L.control({position:"topleft"});
  full.onAdd=()=>{
   const button=L.DomUtil.create("button","deeb-map-full");button.type="button";button.textContent="تكبير الشاشة";
   L.DomEvent.disableClickPropagation(button);
