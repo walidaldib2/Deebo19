@@ -25,6 +25,7 @@ on:
       - fatima/reorganization-phase1
       - fix/peak-hours-a4-layout
       - elaraby/independent-gold-navy-inverted
+      - elaraby/eight-sections
 
 concurrency:
   group: deeb-android-apk-${{ github.ref }}

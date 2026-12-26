@@ -269,14 +269,14 @@ if (!attachmentSaveSource.includes('file.size>15*1024*1024') ||
 const navigationStart = html.indexOf('<section class="tiles" id="mainTiles">');
 const navigationEnd = html.indexOf('</section>', navigationStart);
 const navigationHtml = navigationStart >= 0 && navigationEnd > navigationStart ? html.slice(navigationStart, navigationEnd) : '';
-for (const page of ['home','operations','security','data','reportsGroup','settings']) {
+for (const page of ['home','bikesGroup','operations','security','data','reportsGroup','archive','settings']) {
   if (!navigationHtml.includes('data-page="'+page+'"')) throw new Error('Main navigation tile is missing: '+page);
 }
-for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','مركز التقارير والمذكرات','الإعدادات']) {
+for (const label of ['لوحة التحكم','الدراجات','التشغيل الميداني','إدارة الأمن','البيانات الأساسية','التقارير والإحصائيات','الإعدادات','الأرشيف العام']) {
   if (!navigationHtml.includes(label)) throw new Error('Main navigation label was lost: '+label);
 }
 for (const required of ['class="tile-icon"','viewBox="0 0 24 24"']) if (!navigationHtml.includes(required)) throw new Error('Premium vector navigation icon system is missing: '+required);
-if ((navigationHtml.match(/data-page=/g)||[]).length !== 7 || navigationHtml.includes('data-page="backup"')) throw new Error('Home must contain exactly six primary navigation tiles, with backup and restore nested under Settings.');
+if ((navigationHtml.match(/data-page=/g)||[]).length !== 8 || navigationHtml.includes('data-page="backup"')) throw new Error('Home must contain exactly eight primary navigation tiles, with backup and restore nested under Settings.');
 if (navigationHtml.includes('data-page="system"')) throw new Error('Legacy combined data/settings section must not remain in main navigation.');
 const menuStart=appSource.indexOf('const sectionMenus=');
 const menuEnd=appSource.indexOf(';',menuStart);
@@ -339,7 +339,7 @@ for (const type of ['branch_patrols','bike_patrols','manager_rounds','incidents'
 }
 if (!app.includes('fields.handovers.unshift(["handover_date","تاريخ الشفت","date",1])') || !app.includes('fields.emergencies.unshift(["emergency_date","تاريخ الحالة","date",1])') || !app.includes('fields.tasks.unshift(["work_date","تاريخ العمل","date",1])') || !app.includes('اختر الشفت')) throw new Error('Every shift record must have an explicit date and shift selection');
 if (!app.includes('اختر الدراجة المسجلة') || !app.includes('اختر فرد المرور المسجل') || !app.includes('cache.filter(x=>x.entity_type==="bikes"&&!x.is_archived).length') || !app.includes('cache.filter(x=>x.entity_type==="patrol_people"&&!x.is_archived).length')) throw new Error('Daily bike patrol entries must select from the permanent bike and patrol-person registries');
-if (!app.includes('daily_rosters:"تشكيل الشفت اليومي"') || !app.includes('follow:["daily_rosters"') || !app.includes('name="patrol_people_ids" value="') || !app.includes('name="bike_ids" value="') || !app.includes('payload.patrol_people_ids=[...form.querySelectorAll(\'input[name="patrol_people_ids"]:checked\')]') || !app.includes('payload.bike_ids=[...form.querySelectorAll(\'input[name="bike_ids"]:checked\')]') || !app.includes('start_time') || !app.includes('end_time')) throw new Error('Daily shift roster must support multiple people and bikes independently by date and shift');
+if (!app.includes('daily_rosters:"تشكيل الشفت اليومي"') || !app.includes('singleSectionPage("تشكيل الشفت اليومي","daily_rosters")') || !app.includes('name="patrol_people_ids" value="') || !app.includes('name="bike_ids" value="') || !app.includes('payload.patrol_people_ids=[...form.querySelectorAll(\'input[name="patrol_people_ids"]:checked\')]') || !app.includes('payload.bike_ids=[...form.querySelectorAll(\'input[name="bike_ids"]:checked\')]') || !app.includes('start_time') || !app.includes('end_time')) throw new Error('Daily shift roster must support multiple people and bikes independently by date and shift');
 if (!db.includes('"daily_rosters","branch_patrols"') || !db.includes('const operationalTypes=new Set(["daily_rosters"')) throw new Error('Daily roster must be archived with its own shift without changing master data');
 if (!app.includes('id="archiveDateFilter"') || !app.includes('id="archiveShiftFilter"') || !app.includes('archiveDateSelection') || !app.includes('archiveShiftSelection')) throw new Error('Archived operational records must be filterable independently by date and shift');
 if (!app.includes('data-edit-archived') || !app.includes('تعديل السجل المؤرشف لن يلغي أرشفته أو يغيّر تاريخه')) throw new Error('Archived records must be reviewable and editable without being moved into current operations');
@@ -698,7 +698,7 @@ for (const page of menuEntries) {
   }
 }
 const dataPageStart = appSource.indexOf('function dataManagementPage()');
-const dataPageEnd = appSource.indexOf('\nfunction emergencyPage()', dataPageStart);
+const dataPageEnd = appSource.indexOf('\nfunction patrolTimeMinutes(', dataPageStart);
 const dataPageSource = dataPageStart >= 0 && dataPageEnd > dataPageStart ? appSource.slice(dataPageStart, dataPageEnd) : '';
 if (!dataPageSource.includes('pageHead("البيانات الأساسية"') || dataPageSource.includes('id="backSystem"')) {
   throw new Error('Master-data page must use the shared page header without a duplicate home button.');
@@ -858,8 +858,8 @@ if (!app.includes('const fmt=m=>{if(m===null||m===undefined||!Number.isFinite(Nu
 
 
 // General Archive is one destination, opened from the reports and memos center.
-if (!app.includes('["archive",') || !app.includes('p==="archive"') || !app.includes('async function openArchivePage(){') || !app.includes('await reports("archive");') || !app.includes('back.textContent="رجوع إلى مركز التقارير والمذكرات"')) {
-  throw new Error('General Archive must open from the reports center.');
+if (!app.includes('p==="archive"') || !app.includes('async function openArchivePage(){') || !app.includes('await reports("archive");') || !app.includes('back.textContent="رجوع للقائمة الرئيسية"')) {
+  throw new Error('General Archive must open as its own section.');
 }
 if (!app.includes('id="archiveSearchInput"') || !app.includes('matchesArchiveSearch(x)') || !app.includes('data-print-report-archive')) {
   throw new Error('General Archive must support searching saved reports and retain report print actions.');
@@ -1002,9 +1002,9 @@ if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-s
 // One reports center: every report entry point lives in reportsGroup, not in operational menus.
 {
  const source=require('fs').readFileSync('app.js','utf8');
- const center=source.match(/reportsGroup:\{title:"مركز التقارير والمذكرات",items:\[(.*?)\]\}/);
+ const center=source.match(/reportsGroup:\{title:"التقارير والإحصائيات",items:\[(.*?)\]\}/);
  if(!center)throw new Error('Reports center menu is missing.');
- for(const route of ['reportBranches','reportManagers','reportTasks','reportIncidents','writing','reportBikes','bikeMapReports','bikeAnalytics','bikeAnalyticsGroup','stats','reports','archive'])
+ for(const route of ['reportBranches','reportManagers','reportTasks','reportIncidents','writing','reportBikes','bikeMapReports','bikeAnalytics','bikeAnalyticsGroup','stats','reports'])
   if(!center[1].includes('["'+route+'",'))throw new Error('Reports center is missing '+route);
  const bikes=source.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\}/)[1];
  if(bikes.includes('bikeAnalyticsGroup')||bikes.includes('bikeMapReports'))throw new Error('Bike reports must be issued from the reports center.');
@@ -1019,8 +1019,8 @@ if(!stationery.includes('(?:sheet|written-page|branch-sheet-section|bike-sheet-s
 // No duplicate entry points: one archive entry, one analytics route, no report shortcuts inside bikes.
 {
  const fs=require('fs'),source=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8'),dbSource=fs.readFileSync('db.js','utf8');
- if(html.includes('data-page="archive"'))throw new Error('The archive must be reached through the reports center only.');
- if(!html.includes('<b>مركز التقارير والمذكرات</b>'))throw new Error('Home tile must use the official reports center name.');
+ if((html.match(/data-page="archive"/g)||[]).length!==1||source.includes('["archive","'))throw new Error('The archive must have exactly one entry: its main section.');
+ if(!html.includes('<b>التقارير والإحصائيات</b>'))throw new Error('Home tile must use the official reports center name.');
  if(source.includes('bikeOpsStats')||source.includes('openBikeMapReports'))throw new Error('Duplicate bike report entry point returned.');
  const bikes=source.match(/bikesGroup:\{title:"الدراجات",items:\[(.*?)\]\}/)[1];
  if(bikes.includes('reportsGroup')||bikes.includes('bikeAnalytics'))throw new Error('The bikes section must not duplicate the reports center.');
