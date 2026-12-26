@@ -1415,7 +1415,8 @@ function withoutApprovedCopies(saved,approved){
 }
 const SECTION_REPORT_TYPES=Object.values(REPORT_PRESETS).map(v=>v[0]);
 async function reports(route){
- const preset=REPORT_PRESETS[route],reportsTitle=preset?preset[1]:"التقرير الشامل ونهاية الشفت";
+ const archiveOnly=route==="archive";
+ const preset=REPORT_PRESETS[route],reportsTitle=archiveOnly?"الأرشيف العام":preset?preset[1]:"التقرير الشامل ونهاية الشفت";
  area.innerHTML=pageHead(reportsTitle)+'<div class="card">جارٍ تحميل التقارير والسجلات...</div>';
  const [allData,approvedReports]=await Promise.all([DebooDB.allWithArchive(),DebooDB.approvedReports()]);
  // Reports must read the complete persisted record set, not the screen cache (which may contain only a working subset).
@@ -1533,8 +1534,8 @@ async function reports(route){
   ["saveReportArchive","saveReportImage","excelReport","csvReport","approveReport"].forEach(id=>{const b=$("#"+id);if(b)more.lastElementChild.appendChild(b);});
   $("#pdfReport").after(more);
  }
- refreshReport();
- refreshBikeQuickReports();
+ // The archive screen only borrows the report builders; it needs no on-screen report.
+ if(!archiveOnly){refreshReport();refreshBikeQuickReports();}
  const rowsForExport=d=>{
   if($("#reportType").value==="branch_patrols"){
    const groups=branchGroupsFor(d),slots=5;
@@ -2097,20 +2098,18 @@ function statisticsPage(){
  <div class="card"><h2>السجلات حسب القسم</h2>${stats(Object.entries(labels).filter(([type])=>count(type)>0).map(([type,label])=>[label,count(type)]))}</div>`;
 }
 async function openArchivePage(){
- await reports();
- const open=$("#showArchive");
+ await reports("archive");
+ if(currentPage!=="archive")return;
  const archivePanel=$("#archivePanel");
  if(!archivePanel)throw new Error("تعذر فتح الأرشيف العام.");
- // اترك مركز التقارير وعناصره في DOM مخفية؛ أدوات عرض وطباعة التقارير تعتمد عليها عند فتح تقرير من الأرشيف.
+ // The report controls stay in a hidden holder: the print and export builders read them.
+ const engine=document.createElement("div");
+ engine.id="reportEngine";engine.hidden=true;
+ [...area.children].filter(node=>node!==archivePanel).forEach(node=>engine.appendChild(node));
+ area.appendChild(engine);
  archivePanel.classList.remove("hidden");
- const reportHead=area.querySelector(":scope > .page-head");
- if(reportHead)reportHead.classList.add("hidden");
- const reportCard=$("#reportSummary")?.closest(".card");
- if(reportCard)reportCard.classList.add("hidden");
  if(typeof window.DEebOpenArchive!=="function")throw new Error("تعذر تجهيز وظيفة عرض الأرشيف.");
  await window.DEebOpenArchive();
- const heading=archivePanel.querySelector(".page-head h3");
- if(heading)heading.textContent="الأرشيف العام";
  const back=$("#closeArchive");
  if(back){back.textContent="رجوع إلى مركز التقارير والمذكرات";back.onclick=()=>render("reportsGroup");}
 }

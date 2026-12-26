@@ -858,7 +858,7 @@ if (!app.includes('const fmt=m=>{if(m===null||m===undefined||!Number.isFinite(Nu
 
 
 // General Archive is one destination, opened from the reports and memos center.
-if (!app.includes('["archive",') || !app.includes('p==="archive"') || !app.includes('async function openArchivePage(){') || !app.includes('const open=$("#showArchive");') || !app.includes('back.textContent="رجوع إلى مركز التقارير والمذكرات"')) {
+if (!app.includes('["archive",') || !app.includes('p==="archive"') || !app.includes('async function openArchivePage(){') || !app.includes('await reports("archive");') || !app.includes('back.textContent="رجوع إلى مركز التقارير والمذكرات"')) {
   throw new Error('General Archive must open from the reports center.');
 }
 if (!app.includes('id="archiveSearchInput"') || !app.includes('matchesArchiveSearch(x)') || !app.includes('data-print-report-archive')) {
