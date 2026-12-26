@@ -323,7 +323,15 @@ window.DebooDB = (() => {
   async function getAttachment(id) {return get("attachments",id);}
   async function approvedReports() { return (await getAll("approved_reports")).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))); }
   async function reportArchives() { return (await getAll("report_archives")).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))); }
+  // Two entry points archiving the same report at once must yield one archive row.
+  const pendingArchives=new Map();
   async function archiveReport(snapshot) {
+    const key=String(snapshot?.dedupe_key||"").trim();
+    if(!key)return writeReportArchive(snapshot);
+    if(!pendingArchives.has(key))pendingArchives.set(key,writeReportArchive(snapshot).finally(()=>pendingArchives.delete(key)));
+    return pendingArchives.get(key);
+  }
+  async function writeReportArchive(snapshot) {
     if(!snapshot||typeof snapshot!=="object"||typeof snapshot.html!=="string"||!snapshot.html.trim()) throw new Error("لا يمكن أرشفة تقرير بدون محتوى صالح.");
     const dedupeKey=String(snapshot.dedupe_key||"").trim();
     if(dedupeKey){
