@@ -245,7 +245,8 @@ try:
         page.click("#addRecord")
         form = page.locator("#contentArea form:has([name=report_text])")
         body = "سطر من نص المذكرة المكتوب من داخل التطبيق. " * 12
-        form.locator("[name=report_date]").fill("2026-12-28")
+        today, weekday, year = page.evaluate("()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return [d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),d.toLocaleDateString('ar-EG',{weekday:'long'}),d.toLocaleDateString('ar-EG',{year:'numeric'}).replace(/[^٠-٩]/g,'')]}")
+        form.locator("[name=report_date]").fill(today)
         form.locator("[name=shift]").select_option("مسائي")
         form.locator("[name=prepared_by]").fill("محرر")
         form.locator("[name=memo_time]").fill("14:35")
@@ -275,7 +276,7 @@ try:
             return got
 
         m = measure(memo_print())
-        check("memo: day, date, shift, time and approver come from the app", all(v in m["text"] for v in ["الاثنين", "٢٠٢٦", "مسائي", "14:35", "اسم معتمد تجريبي"]), m["text"][:200])
+        check("memo: day, date, shift, time and approver come from the app", all(v in m["text"] for v in [weekday, year, "مسائي", "14:35", "اسم معتمد تجريبي"]), m["text"][:200])
         check("memo: one A4 page, one title", m["pages"] == 1 and m["titles"] == 1, str(m["pages"]))
         check("memo: signature blocks level and opposite", abs(m["staff"]["t"] - m["approve"]["t"]) < 2 and m["staff"]["l"] > m["approve"]["r"], str((m["staff"], m["approve"])))
         check("memo: date block under the logo, text clear of title and signatures", m["when"]["t"] >= m["logo"]["b"] - 2 and m["body"]["t"] >= max(m["title"]["b"], m["when"]["b"]) - 2 and m["body"]["b"] <= m["sign"]["t"] + 2, str((m["logo"], m["when"], m["title"], m["body"])))
