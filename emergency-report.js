@@ -299,14 +299,14 @@ window.EmergencyReports = (() => {
       const segments = layout.segments;
       const bottom = box.getBoundingClientRect().bottom - 12;
       let rest = segments;
-      for (const size of [22, 20, 18, 16, 15]) {
+      for (const size of [22, 20, 18, 17.34]) {
         main.innerHTML = ""; main.style.fontSize = size + "px";
         rest = fillText(main, segments, bottom, layout.bar);
         if (!rest.length) break;
       }
       pages.push(body.innerHTML);
       while (rest.length) {
-        body.innerHTML = '<div class="er-bar">' + esc(layout.bar) + ' (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>';
+        body.innerHTML = '<div class="er-bar">' + esc(layout.bar) + ' (تابع)</div><div class="er-box"><div class="er-main" style="font-size:17.34px"></div></div>';
         const next = body.querySelector(".er-main"), before = rest.map(s => s.text).join("").length;
         rest = fillText(next, rest, LIMIT - 14, layout.bar);
         if (rest.length && rest.map(s => s.text).join("").length >= before) throw new Error("تعذر توزيع نص التقرير على الصفحات.");
