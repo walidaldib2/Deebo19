@@ -198,88 +198,140 @@ window.EmergencyReports = (() => {
     html,body{margin:0!important;padding:0!important;background:#fff;font-family:Tahoma,Arial,sans-serif;color:#1d2530;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     html body section.sheet.er-page.er-page.er-page{width:${PAGE_W}px!important;height:${PAGE_H}px!important;min-height:0!important;max-width:none!important;margin:0!important;padding:3.765625px 5.8125px 0!important;border:0!important;box-shadow:none!important;overflow:hidden!important;position:relative!important;display:block!important;page-break-after:always;break-after:page}
     html body section.sheet.er-page.er-page.er-page:last-of-type{page-break-after:auto;break-after:auto}
-    .er-body{padding:0 32px;direction:rtl;text-align:right;display:flow-root}
-    html body .er-body h1{margin:0 0 10px!important;padding:8px!important;font-size:22px!important;line-height:1.5!important;text-align:center}
-    .er-meta{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:10px}
-    .er-meta th,.er-meta td{border:1px solid #A99A62;padding:6px 8px;text-align:right;overflow-wrap:anywhere;vertical-align:top}
-    .er-meta th{width:20%;background:#eef0f3!important;color:#0b2a4a!important}
-    .er-sev{display:inline-block;padding:2px 14px;border-radius:12px;font-weight:900;color:#fff}
+    .er-body{padding:0 8px;direction:rtl;text-align:right;display:flow-root;margin-top:-8px}
+    .er-title{position:relative;margin:0 26px 16px;padding:14px 10px;background:#0b478f;color:#fff;border:3px solid #c9a646;border-radius:46px;text-align:center;font-size:27px;font-weight:900}
+    .er-title:before,.er-title:after{content:"";position:absolute;top:24px;bottom:24px;width:26px;background:repeating-linear-gradient(180deg,#c9a646 0 5px,transparent 5px 10px)}
+    .er-title:before{right:-29px}.er-title:after{left:-29px}
+    .er-cards{display:flex;gap:10px;margin-bottom:8px}
+    .er-card{flex:1;min-width:0;background:#fbf5e8;border:2px solid #d9bd6c;padding:8px 6px;text-align:center;overflow-wrap:anywhere}
+    .er-card span{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:700;color:#1d2530}
+    .er-card svg{width:25px;height:25px;fill:#0b478f;flex:0 0 auto}
+    .er-card b{display:block;margin-top:5px;font-size:17px;color:#111}
+    .er-strip{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 14px;margin-bottom:8px;padding:5px 10px;border:1px solid #d9bd6c;font-size:12.5px;font-weight:700}
+    .er-sev{display:inline-block;padding:1px 14px;border-radius:12px;font-weight:900;color:#fff}
     .er-sev-0{background:#5c6672!important}.er-sev-1{background:#8a7420!important}.er-sev-2{background:#b45309!important}.er-sev-3{background:#8b1026!important}
-    .er-head{margin:10px 0 4px;padding:5px 10px;background:#0b2a4a!important;color:#fff!important;border-right:6px solid #c9a646;font-size:14px;font-weight:800}
-    .er-text{margin:0;padding:2px 6px;font-size:13.5px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+    .er-bar{background:#0b478f;color:#fff;font-size:20px;font-weight:900;padding:9px 16px}
+    .er-box{display:flex;direction:rtl;border:3px solid #d9bd6c;background:#fff;overflow:hidden}
+    .er-main{flex:1;min-width:0;padding:10px 16px}
+    .er-side{flex:0 0 248px;border-right:3px solid #d9bd6c;padding:6px;display:flex;flex-direction:column;justify-content:space-evenly;gap:6px;overflow:hidden}
+    .er-side .er-photo{margin:0}
+    .er-head{margin:10px 0 2px;color:#0b478f;font-size:.85em;font-weight:900;border-bottom:2px solid #d9bd6c}
+    .er-head:first-child{margin-top:0}
+    .er-text{margin:0;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;text-align:right}
     .er-photo{margin:8px 0 0;text-align:center}
-    .er-photo img{display:block;margin:0 auto;border:1px solid #9aa0a8;object-fit:contain}
-    .er-photo figcaption{font-size:12px;font-weight:800;padding:3px;color:#0b2a4a}
-    .er-foot{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;color:#666;direction:rtl}`;
+    .er-photo img{display:block;margin:0 auto;border:1px solid #c9a646;object-fit:contain}
+    .er-photo figcaption{font-size:12px;font-weight:800;padding:2px;color:#0b2a4a}
+    .er-foot{position:absolute;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:2px solid #c9a646;padding-top:8px;font-size:13px;font-weight:800;direction:rtl;color:#1d2530}
+    .er-foot b{color:#0b478f}.er-foot small{font-size:10px;color:#666}`;
 
   const documentShell = sections => shell().reportTemplate('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + PAGE_CSS + '</style></head><body>' + sections + '</body></html>');
-  const pageSection = (body, foot) => '<section class="sheet er-page"><div class="er-body">' + body + '</div><div class="er-foot">' + foot + '</div></section>';
+  const pageSection = (body, number = "") => '<section class="sheet er-page"><div class="er-body">' + body + '</div><div class="er-foot"><span>تم الانتهاء بالتقرير بواسطة <b>ELARABY</b></span><small>' + number + '</small><span>اعتماد المسؤول: ______________</span></div></section>';
 
-  // Lays blocks onto real A4 pages in a hidden frame, so long text continues and photos never get cut.
-  async function paginate(blocks) {
+  const LIMIT = PAGE_H - 62; // lowest point for content, above the footer
+  const ICONS = {
+    date: '<svg viewBox="0 0 24 24"><path d="M7 2v2H4a1 1 0 0 0-1 1v16h18V5a1 1 0 0 0-1-1h-3V2h-2v2H9V2H7zM5 10h14v9H5v-9zm2 2v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2z"/></svg>',
+    place: '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+    type: '<svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.400 9.700 8 11 4.600-1.300 8-6 8-11V5l-8-3zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>'
+  };
+
+  // Puts as much of the text as fits above `bottom` into `box` and returns what is left over.
+  function fillText(box, segments, bottom) {
+    const fits = () => box.lastElementChild.getBoundingClientRect().bottom <= bottom;
+    const rest = segments.map(segment => ({ ...segment }));
+    while (rest.length) {
+      const segment = rest[0];
+      const head = segment.title ? '<div class="er-head">' + esc(segment.title) + '</div>' : "";
+      box.insertAdjacentHTML("beforeend", head + '<p class="er-text"></p>');
+      const text = box.lastElementChild, words = segment.text.split(/(\s+)/);
+      let low = 0, high = words.length;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        text.textContent = words.slice(0, middle).join("");
+        if (fits()) low = middle; else high = middle - 1;
+      }
+      if (!low) {
+        if (head) text.previousElementSibling.remove();
+        text.remove();
+        break;
+      }
+      text.textContent = words.slice(0, low).join("");
+      if (low < words.length) {
+        rest[0] = { title: segment.title ? segment.title.replace(/ \(تابع\)$/, "") + " (تابع)" : "تفاصيل الحدث (تابع)", text: words.slice(low).join("").trim() };
+        break;
+      }
+      rest.shift();
+    }
+    return rest;
+  }
+
+  const photoFigure = (image, i, total, maxWidth, maxHeight) => {
+    const ratio = Math.min(maxWidth / image.width, maxHeight / image.height);
+    const w = Math.floor(image.width * ratio), h = Math.floor(image.height * ratio);
+    return `<figure class="er-photo"><img src="%%ERIMG${i}%%" width="${w}" height="${h}" style="width:${w}px;height:${h}px" alt="صورة ${i + 1}"><figcaption>صورة ${i + 1} من ${total}</figcaption></figure>`;
+  };
+
+  // Lays the report onto real A4 pages in a hidden frame: page one follows the approved design,
+  // long text continues on further pages, and photos beyond the first two get large pages.
+  async function paginate(record, images) {
+    const p = record.payload;
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;left:-10000px;top:0;width:" + PAGE_W + "px;height:" + PAGE_H + "px;border:0;visibility:hidden";
     document.body.appendChild(frame);
     try {
-      await new Promise(resolve => { frame.onload = resolve; frame.srcdoc = documentShell(pageSection("", "")); });
+      await new Promise(resolve => { frame.onload = resolve; frame.srcdoc = documentShell(pageSection("")); });
       const body = frame.contentDocument.querySelector(".er-body");
-      const limit = PAGE_H - 34;
-      const fits = () => body.getBoundingClientRect().bottom <= limit;
       const pages = [];
-      const flush = () => { pages.push(body.innerHTML); body.innerHTML = ""; };
-      const add = html => { body.insertAdjacentHTML("beforeend", html); return body.lastElementChild; };
-      for (const block of blocks) {
-        if (block.html) {
-          let node = add(block.html);
-          if (!fits() && node.previousElementSibling) { node.remove(); flush(); add(block.html); }
-          continue;
-        }
-        let words = block.text.split(/(\s+)/), heading = block.title, continued = false;
-        while (words.length) {
-          const before = body.childElementCount;
-          add('<div class="er-head">' + esc(heading + (continued ? " (تابع)" : "")) + '</div>');
-          const text = add('<p class="er-text"></p>');
-          let low = 0, high = words.length;
-          while (low < high) {
-            const middle = Math.ceil((low + high) / 2);
-            text.textContent = words.slice(0, middle).join("");
-            if (fits()) low = middle; else high = middle - 1;
-          }
-          if (!low) {
-            if (before) { text.previousElementSibling.remove(); text.remove(); flush(); continue; }
-            low = 1;
-          }
-          text.textContent = words.slice(0, low).join("");
-          words = words.slice(low);
-          if (words.length) { flush(); continued = true; }
-        }
+      const card = (icon, label, value) => `<div class="er-card"><span>${ICONS[icon]}${label}</span><b dir="${icon === "date" ? "ltr" : "rtl"}">${esc(value)}</b></div>`;
+      body.innerHTML = `<div class="er-title">تقرير حدث طارئ</div>
+        <div class="er-cards">${card("date", "تاريخ ووقت الحدث", String(p.event_at || "").replace("T", " "))}${card("place", "الفرع محل الواقعة", p.branch)}${card("type", "نوع الحدث", p.event_type)}</div>
+        <div class="er-strip"><span>رقم التقرير: <bdi>${esc(p.report_no)}</bdi></span><span>الخطورة: <span class="${sevClass(p.severity)}">${esc(p.severity)}</span></span><span>المحرر: ${esc(p.author)}</span><span>حُرر: <bdi>${esc(String(p.written_at || "").replace("T", " "))}</bdi></span></div>
+        <div class="er-bar">تفاصيل الحدث</div>
+        <div class="er-box"><div class="er-main"></div></div>`;
+      const box = body.querySelector(".er-box"), main = box.querySelector(".er-main");
+      const height = Math.floor(LIMIT - box.getBoundingClientRect().top);
+      box.style.height = height + "px";
+      const side = images.slice(0, 2);
+      if (side.length) {
+        const slot = Math.floor((height - 18) / side.length) - 24;
+        box.insertAdjacentHTML("beforeend", '<div class="er-side">' + side.map((image, i) => photoFigure(image, i, images.length, 228, slot)).join("") + '</div>');
       }
-      if (body.childElementCount) flush();
+      const segments = TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title: key === "description" ? "" : title, text: p[key] }));
+      const bottom = box.getBoundingClientRect().bottom - 12;
+      let rest = segments;
+      for (const size of [22, 20, 18, 16, 15]) {
+        main.innerHTML = ""; main.style.fontSize = size + "px";
+        rest = fillText(main, segments, bottom);
+        if (!rest.length) break;
+      }
+      pages.push(body.innerHTML);
+      while (rest.length) {
+        body.innerHTML = '<div class="er-bar">تفاصيل الحدث (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>';
+        const next = body.querySelector(".er-main"), before = rest.map(s => s.text).join("").length;
+        rest = fillText(next, rest, LIMIT - 14);
+        if (rest.length && rest.map(s => s.text).join("").length >= before) throw new Error("تعذر توزيع نص التقرير على الصفحات.");
+        pages.push(body.innerHTML);
+      }
+      body.innerHTML = "";
+      images.slice(2).forEach((image, i) => {
+        const html = photoFigure(image, i + 2, images.length, PHOTO_W, 820);
+        body.insertAdjacentHTML("beforeend", html);
+        const node = body.lastElementChild;
+        if (node.getBoundingClientRect().bottom > LIMIT && node.previousElementSibling) {
+          node.remove(); pages.push(body.innerHTML); body.innerHTML = html;
+        }
+      });
+      if (body.childElementCount) pages.push(body.innerHTML);
       return pages;
     } finally { frame.remove(); }
   }
 
   async function buildHtml(record) {
-    const p = record.payload, photos = await photosOf(record);
+    const photos = await photosOf(record);
     const images = [];
     for (const photo of photos) images.push(await printImage(photo.blob));
-    const cell = (label, value) => `<th>${label}</th><td>${value}</td>`;
-    const blocks = [
-      { html: '<h1 class="report-print-title">تقرير حدث طارئ</h1>' },
-      { html: `<table class="er-meta"><tr>${cell("رقم التقرير", esc(p.report_no))}${cell("درجة الخطورة", `<span class="${sevClass(p.severity)}">${esc(p.severity)}</span>`)}</tr>
-        <tr>${cell("وقت الحدث", esc(showStamp(p.event_at)))}${cell("وقت التحرير", esc(showStamp(p.written_at)))}</tr>
-        <tr>${cell("الفرع / الموقع", esc(p.branch))}${cell("نوع الحدث", esc(p.event_type))}</tr>
-        <tr><th>محرر التقرير</th><td colspan="3">${esc(p.author)}</td></tr></table>` },
-      ...TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title, text: p[key] }))
-    ];
-    images.forEach((image, i) => {
-      const ratio = Math.min(PHOTO_W / image.width, 800 / image.height);
-      const w = Math.floor(image.width * ratio), h = Math.floor(image.height * ratio);
-      blocks.push({ html: `<figure class="er-photo"><img src="%%ERIMG${i}%%" width="${w}" height="${h}" style="width:${w}px;height:${h}px" alt="صورة ${i + 1}"><figcaption>صورة ${i + 1} من ${images.length}</figcaption></figure>` });
-    });
-    const pages = await paginate(blocks);
+    const pages = await paginate(record, images);
     // Photo data goes in after the shared template, whose text replacements must not touch it.
-    const html = documentShell(pages.map((body, i) => pageSection(body, esc(p.report_no) + " — صفحة " + (i + 1) + " من " + pages.length)).join(""))
+    const html = documentShell(pages.map((body, i) => pageSection(body, esc(record.payload.report_no) + " — صفحة " + (i + 1) + " من " + pages.length)).join(""))
       .replace(/%%ERIMG(\d+)%%/g, (_, i) => images[Number(i)].src);
     return { html, pages: pages.length };
   }
