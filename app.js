@@ -347,7 +347,7 @@ async function openApplication(){
 let shiftMaintenanceRunning=false;
 async function runShiftMaintenance(){
  if(shiftMaintenanceRunning)return;shiftMaintenanceRunning=true;
- try{const removed=await DebooDB.purgeExpiredDeleted();const result=await DebooDB.archivePastDays();if(removed||result.archived){await refresh();if(removed)console.info("DEEB permanently removed expired bike patrols:",removed);if(result.archived)console.info("DEEB archived previous-day shift records:",result.archived);}}catch(error){console.warn("DEEB automatic shift archive:",error);}finally{shiftMaintenanceRunning=false;}
+ try{const removed=await DebooDB.purgeExpiredDeleted();const result=await DebooDB.archivePastDays();if(removed||result.archived||result.restored){await refresh();if(removed)console.info("DEEB permanently removed expired bike patrols:",removed);if(result.archived)console.info("DEEB archived previous-day shift records:",result.archived);}}catch(error){console.warn("DEEB automatic shift archive:",error);}finally{shiftMaintenanceRunning=false;}
 }
 function extractSharedCoordinates(value){
  const s=String(value||"").replace(/&amp;/gi,"&").replace(/\\u0026/gi,"&").replace(/\\u003d/gi,"=");

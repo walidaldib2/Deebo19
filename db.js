@@ -122,21 +122,53 @@ window.DebooDB = (() => {
     const date=String(payload.work_date||payload.patrol_date||payload.incident_date||payload.report_date||payload.absence_date||payload.handover_date||payload.emergency_date||payload.task_date||"").trim();
     return shift&&/^\d{4}-\d{2}-\d{2}$/.test(date)?{shift_name:shift,shift_key:date+"|"+shift}:{};
   }
+  // Tasks, incidents and emergencies follow their status, not the calendar: they stay in the
+  // active lists until closed. A missing or unknown status counts as open.
+  const CLOSED_STATUSES={tasks:["مكتملة","ملغاة"],incidents:["مغلق"],emergencies:["منتهية"]};
+  const AUTO_ARCHIVE_REASON="أرشفة تلقائية لانتهاء يوم الشفت";
+  function isOpenFollowUp(row) {
+    const closed=CLOSED_STATUSES[row.entity_type];
+    return !!closed&&!closed.includes(String(row.payload?.status||"").trim());
+  }
+  // The date of a closed item is its own due or event date; the creation date is never used.
+  // Without any such date, the day of its last change (when it was closed) decides.
+  function closedItemDate(row) {
+    const p=row.payload||{};
+    const own={tasks:[p.due_date,p.start_date],incidents:[p.incident_date],emergencies:[p.emergency_date]}[row.entity_type]||[];
+    return String([...own,p.work_date,String(row.updated_at||"").slice(0,10)].find(v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||"")))||"");
+  }
+  // Open items that an earlier version archived on its own come back to the active lists.
+  // Items the user archived by hand are left where they are.
+  async function restoreOpenFollowUps(rows) {
+    const hidden=rows.filter(row=>row.is_archived&&!row.is_deleted&&isOpenFollowUp(row));
+    if(!hidden.length)return 0;
+    const ids=new Set(hidden.map(row=>row.id)),latest=new Map();
+    for(const log of await getAll("audit_logs")){
+      if(!ids.has(log.record_id)||(log.action!=="archive"&&log.action!=="unarchive"))continue;
+      const seen=latest.get(log.record_id);
+      if(!seen||String(log.created_at)>=String(seen.created_at))latest.set(log.record_id,log);
+    }
+    const mine=hidden.filter(row=>{const log=latest.get(row.id);return log&&log.action==="archive"&&log.reason===AUTO_ARCHIVE_REASON;});
+    for(const row of mine)await unarchive(row.id,"إعادة سجل مفتوح إلى القوائم بعد أرشفة تلقائية");
+    return mine.length;
+  }
   async function archivePastDays(today=localDateISO()) {
     const shiftTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos"]);
     const rows=await getAll("records");
+    const restored=await restoreOpenFollowUps(rows);
     const candidates=rows.filter(row=>{
-      if(row.is_archived||row.is_deleted||!shiftTypes.has(row.entity_type))return false;
-      const date=recordWorkDate(row);
-      return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date<today;
+      if(row.is_archived||row.is_deleted||!shiftTypes.has(row.entity_type)||isOpenFollowUp(row))return false;
+      // Daily logs go by their work date; closable items by their own date.
+      const date=recordWorkDate(row),when=CLOSED_STATUSES[row.entity_type]?closedItemDate(row):date;
+      return /^\d{4}-\d{2}-\d{2}$/.test(when)&&when<today;
     });
-    if(!candidates.length)return {archived:0,today};
+    if(!candidates.length)return {archived:0,restored,today};
     const d=await openDB(),stamp=now(),prepared=[];
     // Read the sync mode once: asking per record froze the app for large databases.
     const teamMode=(await getTeamContext()).mode==="team";
     for(const old of candidates){
       const row={...old,is_archived:true,archived_at:stamp,updated_at:stamp};
-      const auditItem=makeAudit("archive",old.id,old,row,"أرشفة تلقائية لانتهاء يوم الشفت");
+      const auditItem=makeAudit("archive",old.id,old,row,AUTO_ARCHIVE_REASON);
       const mutation=teamMode?await prepareRecordMutation(row,"archive",{record:row,audit:auditItem},old):null;
       prepared.push({row,auditItem,mutation});
     }
@@ -154,7 +186,7 @@ window.DebooDB = (() => {
       tx.onabort=()=>reject(tx.error||new Error("تم إلغاء الأرشفة التلقائية."));
     });
     scheduleAutoBackup();
-    return {archived:candidates.length,today};
+    return {archived:candidates.length,restored,today};
   }
   async function list(type,opts={}) {
     const data=await all({archived:opts.archived,limit:opts.limit});

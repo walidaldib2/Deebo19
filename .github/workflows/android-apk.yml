@@ -66,6 +66,7 @@ jobs:
           npm audit --audit-level=high
           npm test
           node --check app.js
+          node --check emergency-report.js
           node --check db.js
           node --check qrcode.js
           node --check sw.js
@@ -76,6 +77,21 @@ jobs:
           node --check preferences.js
           node --check native-plugins-entry.js
           node --check biometric-entry.js
+
+      - name: Test reports and archiving in a real browser
+        run: |
+          python3 -m venv /tmp/e2e-venv
+          /tmp/e2e-venv/bin/pip install --quiet playwright==1.63.0
+          /tmp/e2e-venv/bin/python e2e-report-test.py e2e-output
+
+      - name: Upload report test documents
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEEB-Report-Test-Documents
+          path: e2e-output
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Build local PDF reader
         run: npm run build:pdf-tools

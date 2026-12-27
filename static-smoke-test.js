@@ -1,12 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 const root = __dirname;
-const required = ['index.html','app.js','db.js','team-sync.js','style.css','sw.js','manifest.json','icon.svg','qrcode.js','capacitor.config.json','package.json','biometric.bundle.js','prepare-android.js','configure-android-share.js','prepare-android-icons.js','elaraby-logo.jpg'];
+const required = ['index.html','app.js','db.js','team-sync.js','style.css','sw.js','manifest.json','icon.svg','qrcode.js','capacitor.config.json','package.json','biometric.bundle.js','prepare-android.js','configure-android-share.js','prepare-android-icons.js','elaraby-logo.jpg','emergency-report.js','e2e-report-test.py'];
 const missing = required.filter(f => !fs.existsSync(path.join(root,f)));
 if (missing.length) throw new Error('Missing required files: '+missing.join(', '));
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const db = fs.readFileSync(path.join(root,'db.js'),'utf8');
 const app = fs.readFileSync(path.join(root,'app.js'),'utf8');
+// The emergency report module must parse, ship with the app and keep its shared layout wired to both reports.
+const emergency = fs.readFileSync(path.join(root,'emergency-report.js'),'utf8');
+new (require('vm').Script)(emergency, {filename:'emergency-report.js'});
+for (const file of ['index.html','sw.js','prepare-android.js']) {
+  if (!fs.readFileSync(path.join(root,file),'utf8').includes('emergency-report.js')) throw new Error(file+' must ship emergency-report.js');
+}
+for (const text of ['window.EmergencyReports','prepareIncidents','incidentsHtml','تقرير حدث طارئ','تقرير البلاغات والحوادث','صيغة HEIC غير مدعومة']) {
+  if (!emergency.includes(text)) throw new Error('Emergency report module is missing: '+text);
+}
+if (!db.includes('isOpenFollowUp(row)') || !db.includes('restoreOpenFollowUps')) throw new Error('Automatic archiving must keep open tasks, incidents and emergencies active.');
 // Branch follow-up report must fit its ten body rows and footer inside a single named A4 page.
 const branchFitStart=app.indexOf('Final branch-follow-up layout: reserve footer space and fit ten body rows inside its named A4 page.');
 const branchFitEnd=app.indexOf('`+"</style>"));',branchFitStart);
