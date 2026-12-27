@@ -220,6 +220,7 @@ window.EmergencyReports = (() => {
     .er-head{margin:10px 0 2px;color:#0b478f;font-size:.85em;font-weight:900;border-bottom:2px solid #d9bd6c}
     .er-head:first-child{margin-top:0}
     .er-text{margin:0;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;text-align:right}
+    .er-wide .er-text{line-height:2.2}
     .er-photo{margin:8px 0 0;text-align:center}
     .er-photo img{display:block;margin:0 auto;border:1px solid #c9a646;object-fit:contain}
     .er-photo figcaption{font-size:12px;font-weight:800;padding:2px;color:#0b2a4a}
@@ -299,14 +300,15 @@ window.EmergencyReports = (() => {
       const segments = layout.segments;
       const bottom = box.getBoundingClientRect().bottom - 12;
       let rest = segments;
-      for (const size of [22, 20, 18, 17.34]) {
+      if (layout.wide) main.classList.add("er-wide");
+      for (const size of layout.wide ? [18.67] : [22, 20, 18, 17.34]) {
         main.innerHTML = ""; main.style.fontSize = size + "px";
         rest = fillText(main, segments, bottom, layout.bar);
         if (!rest.length) break;
       }
       pages.push(body.innerHTML);
       while (rest.length) {
-        body.innerHTML = '<div class="er-bar">' + esc(layout.bar) + ' (تابع)</div><div class="er-box"><div class="er-main" style="font-size:17.34px"></div></div>';
+        body.innerHTML = '<div class="er-bar">' + esc(layout.bar) + ' (تابع)</div><div class="er-box"><div class="er-main' + (layout.wide ? ' er-wide' : '') + '" style="font-size:' + (layout.wide ? 18.67 : 17.34) + 'px"></div></div>';
         const next = body.querySelector(".er-main"), before = rest.map(s => s.text).join("").length;
         rest = fillText(next, rest, LIMIT - 14, layout.bar);
         if (rest.length && rest.map(s => s.text).join("").length >= before) throw new Error("تعذر توزيع نص التقرير على الصفحات.");
@@ -373,6 +375,7 @@ window.EmergencyReports = (() => {
         p.shift ? `<span>الشفت: ${esc(p.shift)}</span>` : ""
       ].join("");
       const pages = await paginate({
+        wide: true,
         title: "تقرير البلاغات والحوادث", bar: "تفاصيل البلاغ", strip, segments,
         cards: [["date", "تاريخ ووقت البلاغ", [p.incident_date, p.incident_time].filter(Boolean).join(" ") || "—"], ["place", "الفرع / الموقع", p.branch || "—"], ["type", "نوع البلاغ", p.incident_type || "—"]]
       }, images);
