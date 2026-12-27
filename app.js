@@ -1872,15 +1872,29 @@ async function reports(route){
   $("#archivePanel")?.classList.remove("hidden");$("#reportSummary")?.parentElement?.classList.add("hidden");
   const [archived,approved,reportArchives]=await Promise.all([DebooDB.all({archived:true}),DebooDB.approvedReports(),DebooDB.reportArchives().then(async rows=>withoutApprovedCopies(rows,await DebooDB.approvedReports()))]),host=$("#archiveContent");
   reportArchives.forEach(item=>{const snapshot=item.snapshot||item,meta=snapshot.meta||(snapshot.meta={});if(String(snapshot.report_type||item.report_type)==="bike_map"&&!Array.isArray(meta.data)){const bike=String(meta.bike||"").trim(),from=String(snapshot.from_date||item.from_date||""),to=String(snapshot.to_date||item.to_date||""),records=[...data,...archived],seen=new Set();meta.data=records.filter(x=>x.entity_type==="bike_patrols"&&!x.is_deleted&&String(x.payload?.bike||"").trim()===bike).filter(x=>{const d=String(x.payload?.patrol_date||x.created_at||"").slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&!seen.has(x.id)&&seen.add(x.id);}).map(x=>({id:x.id,created_at:x.created_at,payload:x.payload||{}}));}});
-  const typeTitle=type=>({all:"التقرير الشامل",archived_records:"السجلات المؤرشفة",written_reports:"التقرير اليومي",memos:"المذكرة",branch_patrols:"متابعة الفروع",manager_rounds:"مرور المديرين",bike_map:"خرائط الدراجات",bike_patrols:"متابعة مرور الدراجات",bike_custom_gaps:"فترات عدم تسجيل المرور",bike_custom_hours:"أقل ساعات المرور",bike_custom_heat:"الخريطة الحرارية لساعات الذروة",bike_custom_site:"متابعة موقع حسب الساعة",bike_custom_bike:"نشاط دراجة محددة",bike_custom_all:"ملخص شاشة المتابعة الرقابية"}[type]||labels[type]||type);
+  const typeTitle=type=>({all:"التقرير الشامل",emergency_events:"تقرير حدث طارئ",archived_records:"السجلات المؤرشفة",written_reports:"التقرير اليومي",memos:"المذكرة",branch_patrols:"متابعة الفروع",manager_rounds:"مرور المديرين",bike_map:"خرائط الدراجات",bike_patrols:"متابعة مرور الدراجات",bike_custom_gaps:"فترات عدم تسجيل المرور",bike_custom_hours:"أقل ساعات المرور",bike_custom_heat:"الخريطة الحرارية لساعات الذروة",bike_custom_site:"متابعة موقع حسب الساعة",bike_custom_bike:"نشاط دراجة محددة",bike_custom_all:"ملخص شاشة المتابعة الرقابية"}[type]||labels[type]||type);
   const getReportType=item=>String(item.snapshot?.report_type||item.report_type||"all");
   if(archiveReportSelection==="categories"){
    // كل نوع يمكن اختياره في مركز التقارير له قسم مقابل هنا، بالإضافة إلى خرائط الدراجات.
-   const reportTypes=[...new Set([...ARCHIVE_DAY_TYPES,...reportArchives.map(getReportType),...approved.map(getReportType),"all","archived_records","bike_map","bike_patrols"])].filter(type=>type&&type!=="bikes").sort((a,b)=>typeTitle(a).localeCompare(typeTitle(b),"ar"));
+   const reportTypes=[...new Set([...ARCHIVE_DAY_TYPES,...reportArchives.map(getReportType),...approved.map(getReportType),"all","archived_records","bike_map","bike_patrols","emergency_events"])].filter(type=>type&&type!=="bikes").sort((a,b)=>typeTitle(a).localeCompare(typeTitle(b),"ar"));
    host.innerHTML=reportTypes.length?'<p class="muted archive-instruction">اختار نوع التقرير، وبعدها حدد التاريخ لعرض التقارير الخاصة باليوم المطلوب.</p><div class="archive-category-grid">'+reportTypes.map(type=>
     '<button type="button" class="archive-category" data-archive-category="'+esc(type)+'"><strong>'+esc(typeTitle(type))+'</strong><span>عرض التقارير حسب التاريخ</span></button>'
    ).join("")+'</div>':'<div class="empty">لا توجد تقارير أو سجلات مؤرشفة حتى الآن.</div>';
    host.querySelectorAll("[data-archive-category]").forEach(button=>button.onclick=()=>{archiveReportSelection=button.dataset.archiveCategory;showArchive();});
+   return;
+  }
+  if(archiveReportSelection==="emergency_events"){
+   const events=(await DebooDB.allWithArchive()).filter(x=>x.entity_type==="emergency_events"&&!x.is_deleted);
+   const day=archiveReportDateSelection,found=events.filter(x=>String(x.payload?.event_at||"").slice(0,10)===day);
+   const days=[...new Set(events.map(x=>String(x.payload?.event_at||"").slice(0,10)).filter(Boolean))].sort().reverse();
+   host.innerHTML='<div class="archive-category-back"><button type="button" class="secondary" id="archiveBackToTypes">العودة لأنواع التقارير</button></div>'+
+    '<div class="field archive-date-picker"><label for="archiveReportDate">اختار تاريخ التقرير المطلوب</label><input id="archiveReportDate" type="date" value="'+esc(day)+'"></div>'+
+    (days.length?'<p class="muted">أيام فيها تقارير: '+days.slice(0,10).map(d=>'<bdi>'+esc(d)+'</bdi>').join(" • ")+'</p>':'')+
+    (found.length?found.map(x=>'<div class="er-row"><div><b>'+esc(x.payload.report_no)+'</b><br>'+esc(x.payload.event_type)+' — '+esc(x.payload.branch)+'</div><div class="actions"><button type="button" class="primary" data-open-event="'+esc(x.id)+'">فتح التقرير</button></div></div>').join("")
+     :'<div class="empty">'+(day?'لا توجد تقارير حدث طارئ في التاريخ المحدد.':'اختار التاريخ علشان تظهر تقارير اليوم ده.')+'</div>');
+   $("#archiveBackToTypes").onclick=()=>{archiveReportSelection="categories";archiveReportDateSelection="";showArchive();};
+   $("#archiveReportDate").onchange=e=>{archiveReportDateSelection=e.target.value;showArchive();};
+   host.querySelectorAll("[data-open-event]").forEach(b=>b.onclick=()=>window.EmergencyReports.view(b.dataset.openEvent));
    return;
   }
   if(archiveReportSelection!=="archived_records"){
@@ -2147,10 +2161,6 @@ async function openArchivePage(){
  [...area.children].filter(node=>node!==archivePanel).forEach(node=>engine.appendChild(node));
  area.appendChild(engine);
  archivePanel.classList.remove("hidden");
- const eventCount=(await DebooDB.allWithArchive()).filter(x=>x.entity_type==="emergency_events").length;
- if(currentPage!=="archive")return;
- archivePanel.insertAdjacentHTML("afterbegin",'<div class="card"><h3>تقارير حدث طارئ</h3><p class="muted">'+eventCount+' تقرير محفوظ</p><div class="actions"><button type="button" class="primary" id="openEventArchive">فتح تقارير حدث طارئ</button></div></div>');
- $("#openEventArchive").onclick=()=>render("eventArchive");
  if(typeof window.DEebOpenArchive!=="function")throw new Error("تعذر تجهيز وظيفة عرض الأرشيف.");
  await window.DEebOpenArchive();
  const back=$("#closeArchive");

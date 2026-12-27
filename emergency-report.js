@@ -110,6 +110,7 @@ window.EmergencyReports = (() => {
       <div class="field"><label>صور الحدث (حتى ${MAX_PHOTOS})</label>
         <div class="actions"><label class="secondary">🖼️ اختيار صور<input id="erFiles" type="file" accept="image/*" multiple hidden></label>
         <label class="secondary">📷 التقاط صورة<input id="erCamera" type="file" accept="image/*" capture="environment" hidden></label></div>
+        <p class="muted">الصيغ المدعومة: JPG و PNG. صيغة HEIC غير مدعومة.</p>
         <div id="erThumbs" class="er-thumbs"></div></div>
       <div class="actions"><button type="submit" class="primary" id="erSave">حفظ التقرير</button></div>
     </form>`;
@@ -273,7 +274,7 @@ window.EmergencyReports = (() => {
   };
 
   // Lays the report onto real A4 pages in a hidden frame: page one follows the approved design,
-  // long text continues on further pages, and photos beyond the first two get large pages.
+  // long text continues on further pages, and every photo is repeated large after the text.
   async function paginate(record, images) {
     const p = record.payload;
     const frame = document.createElement("iframe");
@@ -316,8 +317,8 @@ window.EmergencyReports = (() => {
         pages.push(body.innerHTML);
       }
       body.innerHTML = "";
-      images.slice(2).forEach((image, i) => {
-        const html = photoFigure(image, i + 2, images.length, PHOTO_W, 820);
+      images.forEach((image, i) => {
+        const html = photoFigure(image, i, images.length, PHOTO_W, 820);
         body.insertAdjacentHTML("beforeend", html);
         const node = body.lastElementChild;
         if (node.getBoundingClientRect().bottom > LIMIT && node.previousElementSibling) {
@@ -440,5 +441,6 @@ window.EmergencyReports = (() => {
       toast("تعذر فتح تقرير الحدث الطارئ: " + (error?.message || error));
     });
   }
-  return { open, buildHtml, listRoute: () => listRoute };
+  const view = id => { currentId = id; listRoute = "archive"; go("eventView"); };
+  return { open, view, buildHtml, listRoute: () => listRoute };
 })();
