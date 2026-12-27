@@ -215,7 +215,6 @@ window.EmergencyReports = (() => {
     .er-box{display:flex;direction:rtl;border:3px solid #d9bd6c;background:#fff;overflow:hidden}
     .er-main{flex:1;min-width:0;padding:10px 16px}
     .er-box.er-plain{border:2px solid #c9a031;border-radius:14px;background:#fdfaf0}
-    .er-plain .er-main{font-weight:700}
     .er-side{flex:0 0 248px;border-right:3px solid #d9bd6c;padding:6px;display:flex;flex-direction:column;justify-content:space-evenly;gap:6px;overflow:hidden}
     .er-side .er-photo{margin:0}
     .er-head{margin:10px 0 2px;color:#0b478f;font-size:.85em;font-weight:900;border-bottom:2px solid #d9bd6c}
@@ -274,7 +273,7 @@ window.EmergencyReports = (() => {
   };
 
   // Lays the report onto real A4 pages in a hidden frame: page one follows the approved design,
-  // long text continues on further pages, and every photo is repeated large after the text.
+  // long text continues on further pages, and photos beyond the first two get large pages.
   async function paginate(record, images) {
     const p = record.payload;
     const frame = document.createElement("iframe");
@@ -288,8 +287,8 @@ window.EmergencyReports = (() => {
       body.innerHTML = `<div class="er-title">تقرير حدث طارئ</div>
         <div class="er-cards">${card("date", "تاريخ ووقت الحدث", String(p.event_at || "").replace("T", " "))}${card("place", "الفرع محل الواقعة", p.branch)}${card("type", "نوع الحدث", p.event_type)}</div>
         <div class="er-strip"><span>رقم التقرير: <bdi>${esc(p.report_no)}</bdi></span><span>الخطورة: <span class="${sevClass(p.severity)}">${esc(p.severity)}</span></span><span>المحرر: ${esc(p.author)}</span><span>حُرر: <bdi>${esc(String(p.written_at || "").replace("T", " "))}</bdi></span></div>
-        ${images.length ? '<div class="er-bar">تفاصيل الحدث</div>' : ""}
-        <div class="er-box${images.length ? "" : " er-plain"}"><div class="er-main"></div></div>`;
+        <div class="er-bar">تفاصيل الحدث</div>
+        <div class="er-box"><div class="er-main"></div></div>`;
       const box = body.querySelector(".er-box"), main = box.querySelector(".er-main");
       const height = Math.floor(LIMIT - box.getBoundingClientRect().top);
       box.style.height = height + "px";
@@ -301,24 +300,22 @@ window.EmergencyReports = (() => {
       const segments = TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title: key === "description" ? "" : title, text: p[key] }));
       const bottom = box.getBoundingClientRect().bottom - 12;
       let rest = segments;
-      for (const size of images.length ? [22, 20, 18, 16, 15] : [16]) {
+      for (const size of [22, 20, 18, 16, 15]) {
         main.innerHTML = ""; main.style.fontSize = size + "px";
         rest = fillText(main, segments, bottom);
         if (!rest.length) break;
       }
       pages.push(body.innerHTML);
       while (rest.length) {
-        body.innerHTML = images.length
-          ? '<div class="er-bar">تفاصيل الحدث (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>'
-          : '<div class="er-box er-plain" style="margin-top:8px;height:' + (LIMIT - 130) + 'px"><div class="er-main" style="font-size:16px"></div></div>';
+        body.innerHTML = '<div class="er-bar">تفاصيل الحدث (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>';
         const next = body.querySelector(".er-main"), before = rest.map(s => s.text).join("").length;
-        rest = fillText(next, rest, images.length ? LIMIT - 14 : body.querySelector(".er-box").getBoundingClientRect().bottom - 12);
+        rest = fillText(next, rest, LIMIT - 14);
         if (rest.length && rest.map(s => s.text).join("").length >= before) throw new Error("تعذر توزيع نص التقرير على الصفحات.");
         pages.push(body.innerHTML);
       }
       body.innerHTML = "";
-      images.forEach((image, i) => {
-        const html = photoFigure(image, i, images.length, PHOTO_W, 820);
+      images.slice(2).forEach((image, i) => {
+        const html = photoFigure(image, i + 2, images.length, PHOTO_W, 820);
         body.insertAdjacentHTML("beforeend", html);
         const node = body.lastElementChild;
         if (node.getBoundingClientRect().bottom > LIMIT && node.previousElementSibling) {
@@ -372,7 +369,7 @@ window.EmergencyReports = (() => {
 
   async function viewPage() {
     area().innerHTML = shell().pageHead("عرض تقرير حدث طارئ",
-      '<button type="button" class="primary" id="erPrint" disabled>طباعة</button><button type="button" class="secondary" id="erPdf" disabled>تصدير PDF</button><button type="button" class="secondary" id="erEdit">تعديل</button><button type="button" class="secondary" id="erDelete">حذف</button>') +
+      '<button type="button" class="primary" id="erPrint" disabled>طباعة</button><button type="button" class="secondary" id="erPdf" disabled>تصدير PDF</button><button type="button" class="secondary" id="erImage" disabled>حفظ كصورة</button><button type="button" class="secondary" id="erEdit">تعديل</button><button type="button" class="secondary" id="erDelete">حذف</button>') +
       '<div class="card" id="erPreview">جارٍ تجهيز التقرير...</div><div class="card"><h3>الصور الأصلية (اضغط للتكبير)</h3><div id="erGallery" class="er-thumbs"></div></div>';
     const record = await getReport(currentId);
     if (!record) { go(listRoute); return; }
@@ -399,7 +396,19 @@ window.EmergencyReports = (() => {
       box.style.height = Math.ceil(height * scale) + "px";
       frame.srcdoc = built.html;
       const print = area().querySelector("#erPrint"), pdf = area().querySelector("#erPdf");
-      print.disabled = pdf.disabled = false;
+      const picture = area().querySelector("#erImage");
+      print.disabled = pdf.disabled = picture.disabled = false;
+      picture.onclick = async () => {
+        const native = window.DEEBNativePlugins?.FileExport;
+        if (!native?.saveHtmlAsImages) { toast("حفظ الصورة يحتاج تطبيق أندرويد."); return; }
+        picture.disabled = true;
+        try {
+          const result = await native.saveHtmlAsImages({ html: built.html, name: "ELARABY-event-" + record.payload.report_no + "-" + Date.now() });
+          if (result?.saved !== true || !(result.count >= 1)) throw new Error("لم يؤكد النظام حفظ الصور.");
+          toast("تم حفظ " + result.count + " صورة في Pictures/DEEB.");
+        } catch (e) { toast("تعذر حفظ الصورة: " + (e?.message || e)); }
+        finally { picture.disabled = false; }
+      };
       print.onclick = async () => {
         print.disabled = true;
         try { await printReport(built.html); toast("تم إرسال التقرير إلى خدمة الطباعة."); }
