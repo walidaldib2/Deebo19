@@ -1,0 +1,388 @@
+/* تقرير «حدث طارئ»: نوع تقرير مستقل. السجل في records والصور الأصلية في attachments. */
+window.EmergencyReports = (() => {
+  "use strict";
+  const TYPE = "emergency_events";
+  const SEVERITIES = ["منخفضة", "متوسطة", "عالية", "حرجة"];
+  const EVENT_TYPES = ["حريق", "سرقة أو محاولة سرقة", "حادث مروري", "إصابة عمل", "اقتحام أو تعدٍّ", "عطل كهربائي", "تسرب مياه", "مشاجرة", "أخرى"];
+  const TEXT_SECTIONS = [["description", "وصف ما حدث"], ["actions", "الإجراءات المتخذة"], ["notified", "الأشخاص والجهات التي تم إبلاغها"], ["notes", "ملاحظات إضافية"]];
+  const MAX_PHOTOS = 12, MAX_PHOTO_BYTES = 15 * 1024 * 1024, PRINT_EDGE = 2480;
+  // A4 at 96dpi. The Android PDF writer cuts every 1123px and system print every 297mm.
+  const PAGE_W = 794, PAGE_H = 1122, PHOTO_W = 718;
+
+  let currentId = null, listRoute = "eventReports";
+  const filters = { text: "", from: "", to: "", branch: "", severity: "" };
+  let objectUrls = [];
+
+  const shell = () => window.DEEBShell;
+  const area = () => document.querySelector("#contentArea");
+  const esc = v => shell().esc(v);
+  const toast = m => shell().toast(m);
+  const go = route => window.DEebRender(route);
+  const url = blob => { const u = URL.createObjectURL(blob); objectUrls.push(u); return u; };
+  const releaseUrls = () => { objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; };
+  const newId = () => crypto.randomUUID ? crypto.randomUUID() : "er-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+  const localStamp = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const showStamp = v => String(v || "").replace("T", " — ");
+  const sevClass = s => "er-sev er-sev-" + Math.max(0, SEVERITIES.indexOf(s));
+
+  async function allReports() {
+    return (await DebooDB.allWithArchive()).filter(r => r.entity_type === TYPE);
+  }
+  async function getReport(id) {
+    return (await allReports()).find(r => r.id === id) || null;
+  }
+  async function photosOf(record) {
+    const items = await DebooDB.attachments(record.id);
+    const order = record.payload.photo_ids || [];
+    return items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+  async function decode(blob) {
+    try { return await createImageBitmap(blob); }
+    catch { throw new Error("تعذرت قراءة الصورة. استخدم صورة JPG أو PNG (صيغة HEIC غير مدعومة)."); }
+  }
+
+  /* ---------- List ---------- */
+  async function listPage(route) {
+    listRoute = route;
+    const inArchive = route === "eventArchive";
+    area().innerHTML = shell().pageHead(inArchive ? "أرشيف تقارير حدث طارئ" : "حدث طارئ",
+      inArchive ? "" : '<button type="button" class="primary" id="erNew">➕ تقرير حدث طارئ جديد</button>') +
+      '<div class="card">جارٍ التحميل...</div>';
+    const records = await allReports();
+    const branches = [...new Set(records.map(r => r.payload.branch).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+    const host = area().querySelector(".card");
+    if (!host) return;
+    host.innerHTML = `<div class="er-filters">
+      <div class="field"><label for="erSearch">بحث</label><input id="erSearch" type="search" placeholder="رقم التقرير أو النوع أو الوصف" value="${esc(filters.text)}"></div>
+      <div class="field"><label for="erFrom">من تاريخ</label><input id="erFrom" type="date" value="${esc(filters.from)}"></div>
+      <div class="field"><label for="erTo">إلى تاريخ</label><input id="erTo" type="date" value="${esc(filters.to)}"></div>
+      <div class="field"><label for="erBranch">الفرع</label><select id="erBranch"><option value="">كل الفروع</option>${branches.map(b => `<option ${b === filters.branch ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></div>
+      <div class="field"><label for="erSeverity">درجة الخطورة</label><select id="erSeverity"><option value="">كل الدرجات</option>${SEVERITIES.map(s => `<option ${s === filters.severity ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+    </div><div id="erRows"></div>`;
+    const draw = () => {
+      const needle = filters.text.trim().toLocaleLowerCase("ar");
+      const shown = records.filter(r => {
+        const p = r.payload, day = String(p.event_at || "").slice(0, 10);
+        return (!filters.from || day >= filters.from) && (!filters.to || day <= filters.to) &&
+          (!filters.branch || p.branch === filters.branch) && (!filters.severity || p.severity === filters.severity) &&
+          (!needle || [p.report_no, p.event_type, p.branch, p.author, ...TEXT_SECTIONS.map(s => p[s[0]])].join(" ").toLocaleLowerCase("ar").includes(needle));
+      }).sort((a, b) => String(b.payload.event_at).localeCompare(String(a.payload.event_at)));
+      host.querySelector("#erRows").innerHTML = shown.length ? shown.map(r => {
+        const p = r.payload;
+        return `<div class="er-row"><div><b>${esc(p.report_no)}</b> <span class="${sevClass(p.severity)}">${esc(p.severity)}</span><br>${esc(p.event_type)} — ${esc(p.branch)}<br><span class="muted">${esc(showStamp(p.event_at))} • ${(p.photo_ids || []).length} صورة</span></div>
+          <div class="actions"><button type="button" class="primary" data-er-view="${esc(r.id)}">عرض</button><button type="button" class="secondary" data-er-edit="${esc(r.id)}">تعديل</button></div></div>`;
+      }).join("") : '<div class="empty">لا توجد تقارير مطابقة.</div>';
+      host.querySelectorAll("[data-er-view]").forEach(b => b.onclick = () => { currentId = b.dataset.erView; go("eventView"); });
+      host.querySelectorAll("[data-er-edit]").forEach(b => b.onclick = () => { currentId = b.dataset.erEdit; go("eventForm"); });
+    };
+    [["#erSearch", "text"], ["#erFrom", "from"], ["#erTo", "to"], ["#erBranch", "branch"], ["#erSeverity", "severity"]].forEach(([sel, key]) => {
+      host.querySelector(sel).oninput = e => { filters[key] = e.target.value; draw(); };
+    });
+    const add = area().querySelector("#erNew");
+    if (add) add.onclick = () => { currentId = null; go("eventForm"); };
+    draw();
+  }
+
+  /* ---------- Form ---------- */
+  async function formPage() {
+    area().innerHTML = shell().pageHead(currentId ? "تعديل تقرير حدث طارئ" : "تقرير حدث طارئ جديد") + '<div class="card">جارٍ التحميل...</div>';
+    const record = currentId ? await getReport(currentId) : null;
+    const p = record ? record.payload : { event_at: localStamp(), written_at: localStamp(), severity: "متوسطة" };
+    const draftId = record ? record.id : newId();
+    const names = [...new Set((await DebooDB.allWithArchive()).filter(r => r.entity_type === "branches").map(r => r.payload.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+    let photos = record ? (await photosOf(record)).map(a => ({ id: a.id, blob: a.blob, name: a.name, isNew: false })) : [];
+    const removed = [];
+    const host = area().querySelector(".card");
+    if (!host) return;
+    const input = (name, label, type = "text", required = true, extra = "") =>
+      `<div class="field"><label for="er_${name}">${label}${required ? " *" : ""}</label><input id="er_${name}" name="${name}" type="${type}" ${required ? "required" : ""} value="${esc(p[name] || "")}" ${extra}></div>`;
+    host.innerHTML = `<form id="erForm">
+      <p class="muted">رقم التقرير: ${esc(p.report_no || "يُنشأ تلقائيًا عند الحفظ")}</p>
+      ${input("event_at", "تاريخ ووقت وقوع الحدث", "datetime-local")}
+      ${input("written_at", "تاريخ ووقت تحرير التقرير", "datetime-local")}
+      ${input("branch", "الفرع أو الموقع", "text", true, 'list="erBranches"')}
+      <datalist id="erBranches">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+      ${input("event_type", "نوع الحدث", "text", true, 'list="erTypes"')}
+      <datalist id="erTypes">${EVENT_TYPES.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+      <div class="field"><label for="er_severity">درجة الخطورة *</label><select id="er_severity" name="severity">${SEVERITIES.map(s => `<option ${s === p.severity ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+      ${input("author", "اسم محرر التقرير")}
+      ${TEXT_SECTIONS.map(([name, label]) => `<div class="field"><label for="er_${name}">${label}${name === "description" ? " *" : ""}</label><textarea id="er_${name}" name="${name}" rows="${name === "description" ? 6 : 3}" ${name === "description" ? "required" : ""}>${esc(p[name] || "")}</textarea></div>`).join("")}
+      <div class="field"><label>صور الحدث (حتى ${MAX_PHOTOS})</label>
+        <div class="actions"><label class="secondary">🖼️ اختيار صور<input id="erFiles" type="file" accept="image/*" multiple hidden></label>
+        <label class="secondary">📷 التقاط صورة<input id="erCamera" type="file" accept="image/*" capture="environment" hidden></label></div>
+        <div id="erThumbs" class="er-thumbs"></div></div>
+      <div class="actions"><button type="submit" class="primary" id="erSave">حفظ التقرير</button></div>
+    </form>`;
+    const draw = () => {
+      releaseUrls();
+      const box = host.querySelector("#erThumbs");
+      box.innerHTML = photos.map((ph, i) => `<figure><img src="${url(ph.blob)}" alt="صورة ${i + 1}" data-er-zoom="${i}"><figcaption>صورة ${i + 1}</figcaption>
+        <div class="actions"><label class="tiny">استبدال<input type="file" accept="image/*" data-er-replace="${i}" hidden></label><button type="button" class="tiny" data-er-remove="${i}">حذف</button></div></figure>`).join("") || '<p class="muted">لا توجد صور مرفقة.</p>';
+      box.querySelectorAll("[data-er-zoom]").forEach(img => img.onclick = () => zoom(img.src));
+      box.querySelectorAll("[data-er-remove]").forEach(b => b.onclick = () => {
+        const [gone] = photos.splice(Number(b.dataset.erRemove), 1);
+        if (!gone.isNew) removed.push(gone.id);
+        draw();
+      });
+      box.querySelectorAll("[data-er-replace]").forEach(el => el.onchange = () => addFiles(el.files, Number(el.dataset.erReplace)));
+    };
+    let reading = Promise.resolve();
+    const addFiles = (list, replaceAt = null) => {
+      const files = [...list];
+      reading = reading.then(async () => {
+        for (const file of files) {
+          try {
+            if (replaceAt === null && photos.length >= MAX_PHOTOS) throw new Error("الحد الأقصى " + MAX_PHOTOS + " صورة في التقرير.");
+            if (file.size > MAX_PHOTO_BYTES) throw new Error("الصورة " + file.name + " أكبر من 15 ميجابايت ولم تُرفق.");
+            (await decode(file)).close();
+            // Read the bytes now: Android can revoke access to the picked file before saving.
+            const blob = new Blob([await file.arrayBuffer()], { type: file.type || "image/jpeg" });
+            const item = { id: newId(), blob, name: file.name || "photo.jpg", isNew: true };
+            if (replaceAt === null) photos.push(item);
+            else { const [old] = photos.splice(replaceAt, 1, item); if (old && !old.isNew) removed.push(old.id); }
+          } catch (e) { toast(e.message); }
+        }
+        draw();
+      });
+    };
+    host.querySelector("#erFiles").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+    host.querySelector("#erCamera").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+    host.querySelector("#erForm").onsubmit = async e => {
+      e.preventDefault();
+      const button = host.querySelector("#erSave");
+      if (button.disabled) return;
+      button.disabled = true; button.textContent = "جارٍ الحفظ...";
+      try {
+        await reading;
+        const payload = { ...p };
+        new FormData(e.target).forEach((v, k) => { payload[k] = String(v).trim(); });
+        for (const key of ["branch", "event_type", "author", "description"]) if (!payload[key]) throw new Error("أكمل الحقول المطلوبة (*).");
+        payload.work_date = payload.event_at.slice(0, 10);
+        payload.photo_ids = photos.map(ph => ph.id);
+        const saved = await DebooDB.saveEventReport(payload, draftId, photos.filter(ph => ph.isNew), removed);
+        navigator.storage?.persist?.().catch(() => {});
+        currentId = saved.id;
+        toast("تم حفظ التقرير " + saved.payload.report_no);
+        go("eventView");
+      } catch (error) {
+        button.disabled = false; button.textContent = "حفظ التقرير";
+        toast("تعذر الحفظ: " + (error?.message || error));
+      }
+    };
+    draw();
+  }
+
+  /* ---------- Printable document ---------- */
+  function readDataURL(blob) {
+    return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+  }
+  // Originals stay untouched in storage. Only the print copy of a very large photo is
+  // resized, to 2480px: the full width of an A4 page at 300dpi.
+  async function printImage(blob) {
+    const bitmap = await decode(blob);
+    const width = bitmap.width, height = bitmap.height, scale = PRINT_EDGE / Math.max(width, height);
+    try {
+      if (scale >= 1) return { src: await readDataURL(blob), width, height };
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+      const context = canvas.getContext("2d");
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return { src: canvas.toDataURL(blob.type === "image/png" ? "image/png" : "image/jpeg", 0.95), width, height };
+    } finally { bitmap.close(); }
+  }
+
+  const PAGE_CSS = `
+    @page{size:A4 portrait;margin:0}
+    *{box-sizing:border-box}
+    html,body{margin:0!important;padding:0!important;background:#fff;font-family:Tahoma,Arial,sans-serif;color:#1d2530;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html body section.sheet.er-page.er-page.er-page{width:${PAGE_W}px!important;height:${PAGE_H}px!important;min-height:0!important;max-width:none!important;margin:0!important;padding:3.765625px 5.8125px 0!important;border:0!important;box-shadow:none!important;overflow:hidden!important;position:relative!important;display:block!important;page-break-after:always;break-after:page}
+    html body section.sheet.er-page.er-page.er-page:last-of-type{page-break-after:auto;break-after:auto}
+    .er-body{padding:0 32px;direction:rtl;text-align:right;display:flow-root}
+    html body .er-body h1{margin:0 0 10px!important;padding:8px!important;font-size:22px!important;line-height:1.5!important;text-align:center}
+    .er-meta{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:10px}
+    .er-meta th,.er-meta td{border:1px solid #A99A62;padding:6px 8px;text-align:right;overflow-wrap:anywhere;vertical-align:top}
+    .er-meta th{width:20%;background:#eef0f3!important;color:#0b2a4a!important}
+    .er-sev{display:inline-block;padding:2px 14px;border-radius:12px;font-weight:900;color:#fff}
+    .er-sev-0{background:#5c6672!important}.er-sev-1{background:#8a7420!important}.er-sev-2{background:#b45309!important}.er-sev-3{background:#8b1026!important}
+    .er-head{margin:10px 0 4px;padding:5px 10px;background:#0b2a4a!important;color:#fff!important;border-right:6px solid #c9a646;font-size:14px;font-weight:800}
+    .er-text{margin:0;padding:2px 6px;font-size:13.5px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+    .er-photo{margin:8px 0 0;text-align:center}
+    .er-photo img{display:block;margin:0 auto;border:1px solid #9aa0a8;object-fit:contain}
+    .er-photo figcaption{font-size:12px;font-weight:800;padding:3px;color:#0b2a4a}
+    .er-foot{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;color:#666;direction:rtl}`;
+
+  const documentShell = sections => shell().reportTemplate('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + PAGE_CSS + '</style></head><body>' + sections + '</body></html>');
+  const pageSection = (body, foot) => '<section class="sheet er-page"><div class="er-body">' + body + '</div><div class="er-foot">' + foot + '</div></section>';
+
+  // Lays blocks onto real A4 pages in a hidden frame, so long text continues and photos never get cut.
+  async function paginate(blocks) {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:" + PAGE_W + "px;height:" + PAGE_H + "px;border:0;visibility:hidden";
+    document.body.appendChild(frame);
+    try {
+      await new Promise(resolve => { frame.onload = resolve; frame.srcdoc = documentShell(pageSection("", "")); });
+      const body = frame.contentDocument.querySelector(".er-body");
+      const limit = PAGE_H - 34;
+      const fits = () => body.getBoundingClientRect().bottom <= limit;
+      const pages = [];
+      const flush = () => { pages.push(body.innerHTML); body.innerHTML = ""; };
+      const add = html => { body.insertAdjacentHTML("beforeend", html); return body.lastElementChild; };
+      for (const block of blocks) {
+        if (block.html) {
+          let node = add(block.html);
+          if (!fits() && node.previousElementSibling) { node.remove(); flush(); add(block.html); }
+          continue;
+        }
+        let words = block.text.split(/(\s+)/), heading = block.title, continued = false;
+        while (words.length) {
+          const before = body.childElementCount;
+          add('<div class="er-head">' + esc(heading + (continued ? " (تابع)" : "")) + '</div>');
+          const text = add('<p class="er-text"></p>');
+          let low = 0, high = words.length;
+          while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+            text.textContent = words.slice(0, middle).join("");
+            if (fits()) low = middle; else high = middle - 1;
+          }
+          if (!low) {
+            if (before) { text.previousElementSibling.remove(); text.remove(); flush(); continue; }
+            low = 1;
+          }
+          text.textContent = words.slice(0, low).join("");
+          words = words.slice(low);
+          if (words.length) { flush(); continued = true; }
+        }
+      }
+      if (body.childElementCount) flush();
+      return pages;
+    } finally { frame.remove(); }
+  }
+
+  async function buildHtml(record) {
+    const p = record.payload, photos = await photosOf(record);
+    const images = [];
+    for (const photo of photos) images.push(await printImage(photo.blob));
+    const cell = (label, value) => `<th>${label}</th><td>${value}</td>`;
+    const blocks = [
+      { html: '<h1 class="report-print-title">تقرير حدث طارئ</h1>' },
+      { html: `<table class="er-meta"><tr>${cell("رقم التقرير", esc(p.report_no))}${cell("درجة الخطورة", `<span class="${sevClass(p.severity)}">${esc(p.severity)}</span>`)}</tr>
+        <tr>${cell("وقت الحدث", esc(showStamp(p.event_at)))}${cell("وقت التحرير", esc(showStamp(p.written_at)))}</tr>
+        <tr>${cell("الفرع / الموقع", esc(p.branch))}${cell("نوع الحدث", esc(p.event_type))}</tr>
+        <tr><th>محرر التقرير</th><td colspan="3">${esc(p.author)}</td></tr></table>` },
+      ...TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title, text: p[key] }))
+    ];
+    images.forEach((image, i) => {
+      const ratio = Math.min(PHOTO_W / image.width, 800 / image.height);
+      const w = Math.floor(image.width * ratio), h = Math.floor(image.height * ratio);
+      blocks.push({ html: `<figure class="er-photo"><img src="%%ERIMG${i}%%" width="${w}" height="${h}" style="width:${w}px;height:${h}px" alt="صورة ${i + 1}"><figcaption>صورة ${i + 1} من ${images.length}</figcaption></figure>` });
+    });
+    const pages = await paginate(blocks);
+    // Photo data goes in after the shared template, whose text replacements must not touch it.
+    const html = documentShell(pages.map((body, i) => pageSection(body, esc(p.report_no) + " — صفحة " + (i + 1) + " من " + pages.length)).join(""))
+      .replace(/%%ERIMG(\d+)%%/g, (_, i) => images[Number(i)].src);
+    return { html, pages: pages.length };
+  }
+
+  /* ---------- View, zoom, print, PDF ---------- */
+  function zoom(src) {
+    const box = document.createElement("div");
+    box.className = "er-zoom";
+    box.innerHTML = '<div class="er-zoom-bar"><button type="button" data-z="1">➕ تكبير</button><button type="button" data-z="-1">➖ تصغير</button><button type="button" data-z="x">إغلاق</button></div><div class="er-zoom-scroll"><img alt="الصورة بالحجم الكامل"></div>';
+    const image = box.querySelector("img");
+    let level = 100;
+    image.src = src;
+    box.querySelectorAll("[data-z]").forEach(b => b.onclick = () => {
+      if (b.dataset.z === "x") { box.remove(); return; }
+      level = Math.min(800, Math.max(100, b.dataset.z === "1" ? level * 2 : level / 2));
+      image.style.width = level + "%";
+    });
+    document.body.appendChild(box);
+  }
+
+  async function printReport(html) {
+    const native = window.DEEBNativePlugins?.FileExport;
+    if (native?.printHtml) {
+      const result = await native.printHtml({ html });
+      if (result?.started !== true) throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");
+      return;
+    }
+    const w = window.open("", "_blank");
+    if (!w) throw new Error("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة.");
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+    setTimeout(() => w.print(), 600);
+  }
+
+  async function viewPage() {
+    area().innerHTML = shell().pageHead("عرض تقرير حدث طارئ",
+      '<button type="button" class="primary" id="erPrint" disabled>طباعة</button><button type="button" class="secondary" id="erPdf" disabled>تصدير PDF</button><button type="button" class="secondary" id="erEdit">تعديل</button><button type="button" class="secondary" id="erDelete">حذف</button>') +
+      '<div class="card" id="erPreview">جارٍ تجهيز التقرير...</div><div class="card"><h3>الصور الأصلية (اضغط للتكبير)</h3><div id="erGallery" class="er-thumbs"></div></div>';
+    const record = await getReport(currentId);
+    if (!record) { go(listRoute); return; }
+    area().querySelector("#erEdit").onclick = () => go("eventForm");
+    area().querySelector("#erDelete").onclick = async () => {
+      if (!confirm("حذف التقرير " + record.payload.report_no + " وصوره نهائيًا؟ لا يمكن التراجع.")) return;
+      try { await DebooDB.deleteEventReport(record.id); currentId = null; toast("تم حذف التقرير وصوره."); go(listRoute); }
+      catch (e) { toast("تعذر الحذف: " + e.message); }
+    };
+    const photos = await photosOf(record);
+    const gallery = area().querySelector("#erGallery");
+    if (!gallery) return;
+    releaseUrls();
+    gallery.innerHTML = photos.map((ph, i) => `<figure><img src="${url(ph.blob)}" alt="صورة ${i + 1}"><figcaption>صورة ${i + 1}</figcaption></figure>`).join("") || '<p class="muted">لا توجد صور.</p>';
+    gallery.querySelectorAll("img").forEach(img => img.onclick = () => zoom(img.src));
+    const preview = area().querySelector("#erPreview");
+    try {
+      const built = await buildHtml(record);
+      if (!preview.isConnected) return;
+      preview.innerHTML = '<div class="er-preview"><iframe title="معاينة التقرير"></iframe></div>';
+      const frame = preview.querySelector("iframe"), box = preview.querySelector(".er-preview");
+      const scale = Math.min(1, box.clientWidth / PAGE_W), height = built.pages * PAGE_H;
+      frame.style.cssText = "width:" + PAGE_W + "px;height:" + height + "px;border:0;transform:scale(" + scale + ");transform-origin:top right";
+      box.style.height = Math.ceil(height * scale) + "px";
+      frame.srcdoc = built.html;
+      const print = area().querySelector("#erPrint"), pdf = area().querySelector("#erPdf");
+      print.disabled = pdf.disabled = false;
+      print.onclick = async () => {
+        print.disabled = true;
+        try { await printReport(built.html); toast("تم إرسال التقرير إلى خدمة الطباعة."); }
+        catch (e) { toast("تعذرت الطباعة: " + (e?.message || e)); }
+        finally { print.disabled = false; }
+      };
+      pdf.onclick = async () => {
+        const native = window.DEEBNativePlugins?.FileExport;
+        if (!native?.saveHtmlAsPdf) { toast("حفظ PDF المباشر يحتاج تطبيق أندرويد."); return; }
+        pdf.disabled = true;
+        try {
+          const result = await native.saveHtmlAsPdf({ html: built.html, name: "ELARABY-event-" + record.payload.report_no + "-" + Date.now() });
+          if (result?.saved !== true) throw new Error("لم يؤكد النظام حفظ PDF.");
+          toast("تم حفظ PDF في Downloads/DEEB.");
+        } catch (e) { toast("تعذر حفظ PDF: " + (e?.message || e)); }
+        finally { pdf.disabled = false; }
+      };
+    } catch (e) {
+      preview.textContent = "تعذر تجهيز التقرير: " + (e?.message || e);
+    }
+  }
+
+  const style = `.er-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+    .er-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #8886}
+    #contentArea .er-sev{display:inline-block;padding:1px 10px;border-radius:12px;color:#fff;font-weight:800;font-size:13px}
+    #contentArea .er-sev-0{background:#5c6672}#contentArea .er-sev-1{background:#8a7420}#contentArea .er-sev-2{background:#b45309}#contentArea .er-sev-3{background:#8b1026}
+    .er-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+    .er-thumbs figure{margin:0;text-align:center}.er-thumbs img{width:100%;height:150px;object-fit:contain;background:#0003;border-radius:8px;cursor:zoom-in}
+    .er-preview{overflow:hidden;direction:rtl}.er-preview iframe{background:#fff}
+    .er-zoom{position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column}
+    .er-zoom-bar{display:flex;justify-content:center;gap:8px;padding:10px}.er-zoom-bar button{padding:10px 16px;font-weight:800}
+    .er-zoom-scroll{flex:1;overflow:auto;touch-action:pan-x pan-y pinch-zoom;direction:ltr}.er-zoom-scroll img{display:block;width:100%;height:auto;max-width:none}`;
+  document.head.insertAdjacentHTML("beforeend", "<style id=\"erStyle\">" + style + "</style>");
+
+  function open(route) {
+    const task = route === "eventForm" ? formPage() : route === "eventView" ? viewPage() : listPage(route);
+    task.catch(error => {
+      console.error("Emergency report:", error);
+      toast("تعذر فتح تقرير الحدث الطارئ: " + (error?.message || error));
+    });
+  }
+  return { open, buildHtml, listRoute: () => listRoute };
+})();

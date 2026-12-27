@@ -319,6 +319,68 @@ window.DebooDB = (() => {
     try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
     return item;
   }
+  // تقرير «حدث طارئ»: the report, its photos and the audit entry are written in one
+  // transaction, so a failure can never leave a report with missing or orphaned photos.
+  async function saveEventReport(payload,id,newPhotos=[],removeIds=[]) {
+    if(!id||!payload||typeof payload!=="object") throw new Error("بيانات التقرير غير صالحة.");
+    if(newPhotos.some(p=>!(p.blob instanceof Blob)||p.blob.size>15*1024*1024)) throw new Error("إحدى الصور غير صالحة أو تتجاوز 15 ميجابايت.");
+    const old=await get("records",id),stamp=now();
+    const row={id,entity_type:"emergency_events",payload:{...payload},branch_id:null,status:"active",is_archived:false,is_deleted:false,created_at:old?.created_at||stamp,updated_at:stamp,created_by:old?.created_by||"local"};
+    const items=newPhotos.map(p=>({id:p.id,record_id:id,name:p.name,type:p.blob.type||"image/jpeg",size:p.blob.size,blob:p.blob,created_at:stamp}));
+    const teamMode=(await getTeamContext()).mode==="team",extra=[];
+    if(teamMode)for(const item of items)extra.push(await prepareRecordMutation({id:item.id,entity_type:"attachments",updated_at:stamp},"attachment",{attachment:{id:item.id,record_id:id,name:item.name,type:item.type,size:item.size,created_at:stamp}}));
+    const mutation=await prepareRecordMutation(row,old?"update":"create",{record:row},old);
+    const d=await openDB();
+    await new Promise((resolve,reject)=>{
+      const names=["records","attachments","audit_logs"];
+      if(mutation)names.push("sync_outbox");
+      const tx=d.transaction(names,"readwrite"),records=tx.objectStore("records");
+      const request=records.index("entity_type").getAll("emergency_events");
+      request.onsuccess=()=>{
+        try{
+          if(!row.payload.report_no){
+            const year=String(row.payload.event_at||stamp).slice(0,4);
+            // Deleted reports keep a marker row, so their numbers are never reused.
+            const last=request.result.reduce((max,r)=>{const m=String(r.payload?.report_no||"").match(/^EV-(\d{4})-(\d+)$/);return m&&m[1]===year?Math.max(max,Number(m[2])):max;},0);
+            row.payload.report_no="EV-"+year+"-"+String(last+1).padStart(4,"0");
+          }
+          records.put(row);
+          removeIds.forEach(photoId=>tx.objectStore("attachments").delete(photoId));
+          items.forEach(item=>tx.objectStore("attachments").put(item));
+          tx.objectStore("audit_logs").put(makeAudit(old?"update":"create",id,old,row,old?"تعديل تقرير حدث طارئ":"إضافة تقرير حدث طارئ"));
+          putRecordMutation(tx,mutation);
+          extra.forEach(m=>putRecordMutation(tx,m));
+        }catch(error){tx.abort();reject(error);}
+      };
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ التقرير وصوره."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حفظ التقرير؛ قد تكون مساحة الهاتف ممتلئة."));
+    });
+    scheduleAutoBackup();
+    return row;
+  }
+  async function deleteEventReport(id) {
+    const old=await get("records",id);
+    if(!old||old.entity_type!=="emergency_events") throw new Error("التقرير غير موجود.");
+    const linked=await attachments(id),stamp=now();
+    const row={...old,is_deleted:true,updated_at:stamp,payload:{report_no:old.payload.report_no,event_at:old.payload.event_at,photo_ids:[]}};
+    const mutation=await prepareRecordMutation(row,"soft_delete",{record:row},old);
+    const d=await openDB();
+    await new Promise((resolve,reject)=>{
+      const names=["records","attachments","audit_logs"];
+      if(mutation)names.push("sync_outbox");
+      const tx=d.transaction(names,"readwrite");
+      tx.objectStore("records").put(row);
+      linked.forEach(item=>tx.objectStore("attachments").delete(item.id));
+      tx.objectStore("audit_logs").put(makeAudit("permanent_delete",id,old,{deleted_attachments:linked.length},"حذف تقرير حدث طارئ وصوره"));
+      putRecordMutation(tx,mutation);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("تعذر حذف التقرير."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حذف التقرير."));
+    });
+    scheduleAutoBackup();
+    return {id,deleted_attachments:linked.length};
+  }
   async function attachments(recordId) {return (await getAll("attachments")).filter(a=>a.record_id===recordId);}
   async function getAttachment(id) {return get("attachments",id);}
   async function approvedReports() { return (await getAll("approved_reports")).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))); }
@@ -991,5 +1053,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,scheduleAutoBackup,allWithArchive,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,scheduleAutoBackup,allWithArchive,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,saveEventReport,deleteEventReport,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();
