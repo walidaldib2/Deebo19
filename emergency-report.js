@@ -237,7 +237,7 @@ window.EmergencyReports = (() => {
   };
 
   // Puts as much of the text as fits above `bottom` into `box` and returns what is left over.
-  function fillText(box, segments, bottom) {
+  function fillText(box, segments, bottom, bar) {
     const fits = () => box.lastElementChild.getBoundingClientRect().bottom <= bottom;
     const rest = segments.map(segment => ({ ...segment }));
     while (rest.length) {
@@ -258,7 +258,7 @@ window.EmergencyReports = (() => {
       }
       text.textContent = words.slice(0, low).join("");
       if (low < words.length) {
-        rest[0] = { title: segment.title ? segment.title.replace(/ \(تابع\)$/, "") + " (تابع)" : "تفاصيل الحدث (تابع)", text: words.slice(low).join("").trim() };
+        rest[0] = { title: segment.title ? segment.title.replace(/ \(تابع\)$/, "") + " (تابع)" : bar + " (تابع)", text: words.slice(low).join("").trim() };
         break;
       }
       rest.shift();
@@ -274,8 +274,7 @@ window.EmergencyReports = (() => {
 
   // Lays the report onto real A4 pages in a hidden frame: page one follows the approved design,
   // long text continues on further pages, and photos beyond the first two get large pages.
-  async function paginate(record, images) {
-    const p = record.payload;
+  async function paginate(layout, images) {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;left:-10000px;top:0;width:" + PAGE_W + "px;height:" + PAGE_H + "px;border:0;visibility:hidden";
     document.body.appendChild(frame);
@@ -284,10 +283,10 @@ window.EmergencyReports = (() => {
       const body = frame.contentDocument.querySelector(".er-body");
       const pages = [];
       const card = (icon, label, value) => `<div class="er-card"><span>${ICONS[icon]}${label}</span><b dir="${icon === "date" ? "ltr" : "rtl"}">${esc(value)}</b></div>`;
-      body.innerHTML = `<div class="er-title">تقرير حدث طارئ</div>
-        <div class="er-cards">${card("date", "تاريخ ووقت الحدث", String(p.event_at || "").replace("T", " "))}${card("place", "الفرع محل الواقعة", p.branch)}${card("type", "نوع الحدث", p.event_type)}</div>
-        <div class="er-strip"><span>رقم التقرير: <bdi>${esc(p.report_no)}</bdi></span><span>الخطورة: <span class="${sevClass(p.severity)}">${esc(p.severity)}</span></span><span>المحرر: ${esc(p.author)}</span><span>حُرر: <bdi>${esc(String(p.written_at || "").replace("T", " "))}</bdi></span></div>
-        <div class="er-bar">تفاصيل الحدث</div>
+      body.innerHTML = `<div class="er-title">${esc(layout.title)}</div>
+        <div class="er-cards">${layout.cards.map(c => card(...c)).join("")}</div>
+        <div class="er-strip">${layout.strip}</div>
+        <div class="er-bar">${esc(layout.bar)}</div>
         <div class="er-box"><div class="er-main"></div></div>`;
       const box = body.querySelector(".er-box"), main = box.querySelector(".er-main");
       const height = Math.floor(LIMIT - box.getBoundingClientRect().top);
@@ -297,19 +296,19 @@ window.EmergencyReports = (() => {
         const slot = Math.floor((height - 18) / side.length) - 24;
         box.insertAdjacentHTML("beforeend", '<div class="er-side">' + side.map((image, i) => photoFigure(image, i, images.length, 228, slot)).join("") + '</div>');
       }
-      const segments = TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title: key === "description" ? "" : title, text: p[key] }));
+      const segments = layout.segments;
       const bottom = box.getBoundingClientRect().bottom - 12;
       let rest = segments;
       for (const size of [22, 20, 18, 16, 15]) {
         main.innerHTML = ""; main.style.fontSize = size + "px";
-        rest = fillText(main, segments, bottom);
+        rest = fillText(main, segments, bottom, layout.bar);
         if (!rest.length) break;
       }
       pages.push(body.innerHTML);
       while (rest.length) {
-        body.innerHTML = '<div class="er-bar">تفاصيل الحدث (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>';
+        body.innerHTML = '<div class="er-bar">' + esc(layout.bar) + ' (تابع)</div><div class="er-box"><div class="er-main" style="font-size:15px"></div></div>';
         const next = body.querySelector(".er-main"), before = rest.map(s => s.text).join("").length;
-        rest = fillText(next, rest, LIMIT - 14);
+        rest = fillText(next, rest, LIMIT - 14, layout.bar);
         if (rest.length && rest.map(s => s.text).join("").length >= before) throw new Error("تعذر توزيع نص التقرير على الصفحات.");
         pages.push(body.innerHTML);
       }
@@ -327,15 +326,75 @@ window.EmergencyReports = (() => {
     } finally { frame.remove(); }
   }
 
+  function eventLayout(p) {
+    return {
+      title: "تقرير حدث طارئ", bar: "تفاصيل الحدث",
+      cards: [["date", "تاريخ ووقت الحدث", String(p.event_at || "").replace("T", " ")], ["place", "الفرع محل الواقعة", p.branch], ["type", "نوع الحدث", p.event_type]],
+      strip: `<span>رقم التقرير: <bdi>${esc(p.report_no)}</bdi></span><span>الخطورة: <span class="${sevClass(p.severity)}">${esc(p.severity)}</span></span><span>المحرر: ${esc(p.author)}</span><span>حُرر: <bdi>${esc(String(p.written_at || "").replace("T", " "))}</bdi></span>`,
+      segments: TEXT_SECTIONS.filter(s => p[s[0]]).map(([key, title]) => ({ title: key === "description" ? "" : title, text: p[key] }))
+    };
+  }
+
   async function buildHtml(record) {
     const photos = await photosOf(record);
     const images = [];
     for (const photo of photos) images.push(await printImage(photo.blob));
-    const pages = await paginate(record, images);
+    const pages = await paginate(eventLayout(record.payload), images);
     // Photo data goes in after the shared template, whose text replacements must not touch it.
     const html = documentShell(pages.map((body, i) => pageSection(body, esc(record.payload.report_no) + " — صفحة " + (i + 1) + " من " + pages.length)).join(""))
       .replace(/%%ERIMG(\d+)%%/g, (_, i) => images[Number(i)].src);
     return { html, pages: pages.length };
+  }
+
+  /* ---------- Incidents report (same design) ---------- */
+  const PRIORITIES = ["منخفض", "متوسط", "مرتفع", "عاجل"];
+  const incidentPages = new Map();
+  const incidentKey = r => r.id + "|" + r.updated_at;
+
+  // Photos are read before the report is composed, so that composing stays immediate.
+  async function prepareIncidents(records) {
+    for (const record of records) {
+      if (record.entity_type !== "incidents" || incidentPages.has(incidentKey(record))) continue;
+      const p = record.payload || {}, images = [], others = [];
+      for (const file of await DebooDB.attachments(record.id)) {
+        if (!String(file.type || file.blob?.type || "").startsWith("image/")) { others.push(file.name || "ملف"); continue; }
+        try { images.push(await printImage(file.blob)); }
+        catch { others.push((file.name || "صورة") + " (صيغة غير مدعومة في الطباعة)"); }
+      }
+      const segments = [
+        ["", p.description], ["الإجراءات المتخذة", p.action_taken],
+        ["الإحداثيات", p.lat && p.lng ? p.lat + ", " + p.lng : ""], ["مرفقات أخرى", others.join("\n")]
+      ].filter(s => s[1]).map(([title, text]) => ({ title, text: String(text) }));
+      const level = PRIORITIES.indexOf(p.priority);
+      const strip = [
+        p.priority ? `<span>الأولوية: <span class="er-sev er-sev-${Math.max(0, level)}">${esc(p.priority)}</span></span>` : "",
+        p.status ? `<span>الحالة: ${esc(p.status)}</span>` : "",
+        p.responsible ? `<span>المسؤول: ${esc(p.responsible)}</span>` : "",
+        p.shift ? `<span>الشفت: ${esc(p.shift)}</span>` : ""
+      ].join("");
+      const pages = await paginate({
+        title: "تقرير البلاغات والحوادث", bar: "تفاصيل البلاغ", strip, segments,
+        cards: [["date", "تاريخ ووقت البلاغ", [p.incident_date, p.incident_time].filter(Boolean).join(" ") || "—"], ["place", "الفرع / الموقع", p.branch || "—"], ["type", "نوع البلاغ", p.incident_type || "—"]]
+      }, images);
+      incidentPages.set(incidentKey(record), { pages, images: images.map(i => i.src) });
+    }
+  }
+
+  // `withPhotos: false` gives the copy kept inside the report archive: the photos stay with
+  // the incident itself, so the archive and the backups do not store them a second time.
+  function incidentsHtml(records, withPhotos = true) {
+    const stamp = r => [r.payload?.incident_date, r.payload?.incident_time].join(" ");
+    const done = [...records].sort((a, b) => stamp(a).localeCompare(stamp(b))).map(r => incidentPages.get(incidentKey(r))).filter(Boolean);
+    const total = done.reduce((n, item) => n + item.pages.length, 0), sources = [];
+    let number = 0;
+    const sections = done.map(item => {
+      const offset = sources.length;
+      sources.push(...item.images);
+      return item.pages.map(body => pageSection(body.replace(/%%ERIMG(\d+)%%/g, (_, i) => "%%ERIMG" + (offset + Number(i)) + "%%"), "صفحة " + (++number) + " من " + total)).join("");
+    }).join("");
+    let html = documentShell(sections);
+    if (!withPhotos) html = html.replace(/<figure class="er-photo">[\s\S]*?<\/figure>/g, '<p class="er-text">صورة محفوظة مع البلاغ</p>');
+    return html.replace(/%%ERIMG(\d+)%%/g, (_, i) => sources[Number(i)]);
   }
 
   /* ---------- View, zoom, print, PDF ---------- */
@@ -451,5 +510,5 @@ window.EmergencyReports = (() => {
     });
   }
   const view = id => { currentId = id; listRoute = "archive"; go("eventView"); };
-  return { open, view, buildHtml, listRoute: () => listRoute };
+  return { open, view, buildHtml, prepareIncidents, incidentsHtml, listRoute: () => listRoute };
 })();

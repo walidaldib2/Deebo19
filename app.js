@@ -1781,11 +1781,12 @@ async function reports(route){
   }
 `+"</style>"));
 
- $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
+ $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:(await prepareReport(d),finalReportHtml(d)),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
  let archivedReportKey="",archivedReportPromise=null;
  const archiveCurrentReport=async()=>{
   const d=get(),type=$("#reportType").value||"all",from=$("#fromDate").value,to=$("#toDate").value;
-  const html=reportCoordinatesOnly(readableReportHtml(printHtml(d)),d);
+  await prepareReport(d);
+  const html=finalReportHtml(d,false);
   const key=[type,from,to,selectedBikeReport||"all",selectedArchivedRecordId||"",selectedArchiveIds.slice().sort().join(","),d.map(x=>x.id+":"+x.updated_at).join("|")].join("::");
   let fingerprint=2166136261;
   for(let i=0;i<key.length;i++){fingerprint^=key.charCodeAt(i);fingerprint=Math.imul(fingerprint,16777619);}
@@ -1795,7 +1796,10 @@ async function reports(route){
   archivedReportPromise=DebooDB.archiveReport({title:(type==="all"?"التقرير الشامل":labels[type]||type),report_type:type,from_date:from,to_date:to,html,dedupe_key:dedupeKey,meta:{record_count:d.length,data:d,selected_bike_report:selectedBikeReport}}).catch(error=>{if(archivedReportKey===key){archivedReportKey="";archivedReportPromise=null;}throw error;});
   return archivedReportPromise;
  };
- const buildArchivedReportHtml=item=>{
+ // The incidents report uses the emergency report design; its photos must be read first.
+ const prepareReport=async d=>{if($("#reportType").value==="incidents")await window.EmergencyReports.prepareIncidents(d);};
+ const finalReportHtml=(d,withPhotos=true)=>$("#reportType").value==="incidents"?window.EmergencyReports.incidentsHtml(d,withPhotos):reportCoordinatesOnly(readableReportHtml(printHtml(d)),d);
+ const buildArchivedReportHtml=async item=>{
   const snapshot=item?.snapshot||item||{},meta=snapshot.meta||{};
   const type=String(snapshot.report_type||item?.report_type||"all");
   if(type==="bike_map"){
@@ -1818,13 +1822,14 @@ async function reports(route){
    source=data.filter(x=>(!type||type==="all"||x.entity_type===type)&&(!from||dayOf(x)>=from)&&(!to||dayOf(x)<=to));
    if(Number.isFinite(Number(meta.record_count))&&source.length!==Number(meta.record_count))return snapshot.html||item?.html||"";
   }
+  if(type==="incidents")await window.EmergencyReports.prepareIncidents(source);
   const oldType=$("#reportType").value,oldFrom=$("#fromDate").value,oldTo=$("#toDate").value,oldBike=selectedBikeReport;
   try{
    $("#reportType").value=type==="all"?"":type;
    $("#fromDate").value=String(snapshot.from_date||item?.from_date||"");
    $("#toDate").value=String(snapshot.to_date||item?.to_date||"");
    selectedBikeReport=String(meta.selected_bike_report||"all");
-   return reportCoordinatesOnly(readableReportHtml(printHtml(source)),source);
+   return finalReportHtml(source);
   }finally{
    $("#reportType").value=oldType;$("#fromDate").value=oldFrom;$("#toDate").value=oldTo;selectedBikeReport=oldBike;
   }
@@ -1852,8 +1857,8 @@ async function reports(route){
   button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ تجهيز الطباعة...";
   try{
    await archiveCurrentReport();
-   const html=readableReportHtml(printHtml(d));
-   const outputHtml=reportCoordinatesOnly(html,d);
+   await prepareReport(d);
+   const outputHtml=finalReportHtml(d);
    const printHtmlOutput=$("#reportType").value==="branch_patrols"?outputHtml.replace("<body>","<body class=\"branch-pdf-mode\">"):outputHtml;
    const native=window.DEEBNativePlugins?.FileExport;
    if(native?.printHtml){const result=await native.printHtml({html:printHtmlOutput});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}
@@ -1862,11 +1867,11 @@ async function reports(route){
   }catch(e){toast("تعذرت طباعة التقرير: "+(e?.message||e));}
   finally{button.disabled=false;button.textContent=oldText;}
  };
- $("#pdfReport").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const button=$("#pdfReport"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsPdf){toast("حفظ PDF المباشر يحتاج تحديث نسخة التطبيق.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{await archiveCurrentReport();const html=reportCoordinatesOnly(readableReportHtml(printHtml(d)),d);const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-report")});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ ملف PDF.");toast("تم حفظ ملف PDF في Downloads/DEEB.");}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
+ $("#pdfReport").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const button=$("#pdfReport"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsPdf){toast("حفظ PDF المباشر يحتاج تحديث نسخة التطبيق.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{await archiveCurrentReport();await prepareReport(d);const html=finalReportHtml(d);const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-report")});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ ملف PDF.");toast("تم حفظ ملف PDF في Downloads/DEEB.");}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  $("#printReport").onclick=async()=>sendReportToPrinter();
  $("#excelReport").onclick=async()=>{const d=get();if(!d.length){toast("لا توجد سجلات للتصدير");return;}const button=$("#excelReport");button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ إنشاء Excel...";try{await archiveCurrentReport();const bytes=createXlsx(rowsForExport(d));await saveBinaryFile("DEEB-report.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes);}catch(e){toast("تعذر إنشاء ملف Excel: "+(e.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  $("#csvReport").onclick=async()=>{const d=get();if(!d.length){toast("لا توجد سجلات للتصدير");return;}try{await archiveCurrentReport();}catch(e){toast("تعذر حفظ التقرير في الأرشيف: "+e.message);return;}const q=v=>"\""+String(v??"").replace(/"/g,'""')+"\"";const csv=rowsForExport(d).map(row=>row.map(q).join(",")).join("\r\n");saveFile("DEEB-report.csv","text/csv;charset=utf-8","\ufeff"+csv);};
- $("#approveReport").onclick=async()=>{try{const d=get();if(!d.length){toast("لا توجد سجلات لاعتمادها");return;}await archiveCurrentReport();await DebooDB.approve({title:"تقرير معتمد",created_at:new Date().toISOString(),report_type:$("#reportType").value,selected_bike_report:selectedBikeReport,from_date:$("#fromDate").value,to_date:$("#toDate").value,html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),data:d});toast("تم حفظ نسخة التقرير المعتمدة محليًا");}catch(e){toast("تعذر اعتماد التقرير: "+e.message);}};
+ $("#approveReport").onclick=async()=>{try{const d=get();if(!d.length){toast("لا توجد سجلات لاعتمادها");return;}await archiveCurrentReport();await DebooDB.approve({title:"تقرير معتمد",created_at:new Date().toISOString(),report_type:$("#reportType").value,selected_bike_report:selectedBikeReport,from_date:$("#fromDate").value,to_date:$("#toDate").value,html:finalReportHtml(d,false),data:d});toast("تم حفظ نسخة التقرير المعتمدة محليًا");}catch(e){toast("تعذر اعتماد التقرير: "+e.message);}};
  let archiveDateSelection="",archiveShiftSelection="",archiveTypeSelection="",archiveBranchSelection="",archiveBikeSelection="",archiveReportSelection="categories",archiveReportDateSelection="",archiveSearchText="",archiveDayBranch="";
  const showArchive=async()=>{
   $("#archivePanel")?.classList.remove("hidden");$("#reportSummary")?.parentElement?.classList.add("hidden");
@@ -1937,24 +1942,25 @@ async function reports(route){
    $("#archiveBackToTypes").onclick=()=>{archiveReportSelection="categories";archiveReportDateSelection="";archiveSearchText="";showArchive();};
    $("#archiveDayBranch")?.addEventListener("change",e=>{archiveDayBranch=e.target.value;showArchive();});
    $("#archiveReportDate").onchange=e=>{archiveReportDateSelection=e.target.value;showArchive();};
-   const buildArchivedRecordsReport=()=>{
+   const buildArchivedRecordsReport=async()=>{
     if(!archivedForDate.length)return "";
+    if(type==="incidents")await window.EmergencyReports.prepareIncidents(archivedForDate);
     const oldType=$("#reportType").value,oldFrom=$("#fromDate").value,oldTo=$("#toDate").value,oldBike=selectedBikeReport;
-    try{$("#reportType").value=type;$("#fromDate").value=selectedDate;$("#toDate").value=selectedDate;selectedBikeReport="all";return reportCoordinatesOnly(readableReportHtml(printHtml(archivedForDate)),archivedForDate);}
+    try{$("#reportType").value=type;$("#fromDate").value=selectedDate;$("#toDate").value=selectedDate;selectedBikeReport="all";return finalReportHtml(archivedForDate);}
     finally{$("#reportType").value=oldType;$("#fromDate").value=oldFrom;$("#toDate").value=oldTo;selectedBikeReport=oldBike;}
    };
    const exportArchivedRecords=async(kind)=>{
-    const html=buildArchivedRecordsReport();if(!html){toast("لا توجد بيانات لإنشاء التقرير.");return;}
+    const html=await buildArchivedRecordsReport();if(!html){toast("لا توجد بيانات لإنشاء التقرير.");return;}
     const native=window.DEEBNativePlugins?.FileExport;if(!native){toast("خدمة حفظ الملفات غير متاحة.");return;}
     try{if(kind==="pdf"&&native.saveHtmlAsPdf){const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-archive-"+type+"-"+selectedDate)});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ PDF.");toast("تم حفظ PDF في Downloads/DEEB.");}
     else if(kind==="image"&&native.saveHtmlAsImages){const result=await native.saveHtmlAsImages({html,name:"DEEB-archive-"+type+"-"+selectedDate});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصور.");toast("تم حفظ صور التقرير في Pictures/DEEB.");}
     else if(native.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة.");toast("تم إرسال التقرير للطباعة.");}else throw new Error("ميزة الحفظ غير متاحة.");}catch(e){toast("تعذر تجهيز التقرير: "+(e?.message||e));}
    };
-   $("#openArchivedDateReport")?.addEventListener("click",()=>openArchivedReportViewer({title:typeTitle(type)+" - "+selectedDate,report_type:type,from_date:selectedDate,to_date:selectedDate,meta:{data:archivedForDate}},buildArchivedRecordsReport()));
+   $("#openArchivedDateReport")?.addEventListener("click",async()=>openArchivedReportViewer({title:typeTitle(type)+" - "+selectedDate,report_type:type,from_date:selectedDate,to_date:selectedDate,meta:{data:archivedForDate}},await buildArchivedRecordsReport()));
    $("#pdfArchivedDateReport")?.addEventListener("click",()=>exportArchivedRecords("pdf"));
    $("#imageArchivedDateReport")?.addEventListener("click",()=>exportArchivedRecords("image"));
    const exportItem=async(item,kind,button)=>{
-    const html=buildArchivedReportHtml(item);
+    const html=await buildArchivedReportHtml(item);
     if(!html){toast("بيانات التقرير المؤرشف غير متاحة.");return;}
     const native=window.DEEBNativePlugins?.FileExport;
     if(!native){toast("خدمة حفظ الملفات غير متاحة.");return;}
@@ -1967,12 +1973,12 @@ async function reports(route){
     }catch(e){toast("تعذر الحفظ: "+(e?.message||e));}
     finally{button.disabled=false;button.textContent=old;}
    };
-   host.querySelectorAll("[data-print-report-archive]").forEach(btn=>btn.onclick=()=>{const item=savedForDate.find(x=>String(x.id)===btn.dataset.printReportArchive);openArchivedReportViewer(item,buildArchivedReportHtml(item));});
+   host.querySelectorAll("[data-print-report-archive]").forEach(btn=>btn.onclick=async()=>{const item=savedForDate.find(x=>String(x.id)===btn.dataset.printReportArchive);openArchivedReportViewer(item,await buildArchivedReportHtml(item));});
    host.querySelectorAll("[data-pdf-report-archive]").forEach(btn=>btn.onclick=()=>exportItem(savedForDate.find(x=>String(x.id)===btn.dataset.pdfReportArchive),"pdf",btn));
    host.querySelectorAll("[data-image-report-archive]").forEach(btn=>btn.onclick=()=>exportItem(savedForDate.find(x=>String(x.id)===btn.dataset.imageReportArchive),"image",btn));
-   host.querySelectorAll("[data-print-approved]").forEach(btn=>btn.onclick=()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.printApproved);openArchivedReportViewer(item,buildArchivedReportHtml(item));});
-   host.querySelectorAll("[data-pdf-approved]").forEach(btn=>btn.onclick=()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.pdfApproved);exportItem(item?{...item,html:buildArchivedReportHtml(item)}:null,"pdf",btn);});
-   host.querySelectorAll("[data-image-approved]").forEach(btn=>btn.onclick=()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.imageApproved);exportItem(item?{...item,html:buildArchivedReportHtml(item)}:null,"image",btn);});
+   host.querySelectorAll("[data-print-approved]").forEach(btn=>btn.onclick=async()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.printApproved);openArchivedReportViewer(item,await buildArchivedReportHtml(item));});
+   host.querySelectorAll("[data-pdf-approved]").forEach(btn=>btn.onclick=()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.pdfApproved);exportItem(item||null,"pdf",btn);});
+   host.querySelectorAll("[data-image-approved]").forEach(btn=>btn.onclick=()=>{const item=approvedForDate.find(x=>String(x.id)===btn.dataset.imageApproved);exportItem(item||null,"image",btn);});
    return;
   }
   const dates=[...new Set(archived.map(dayOf).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
@@ -1988,16 +1994,16 @@ const branches=[...new Set(archived.map(x=>String(x.payload?.branch||x.branch_id
    const archiveFilter=host.querySelector("#archiveReportFilter")?.closest(".field");const archiveFilterSlot=$("#archiveReportFilterSlot");if(archiveFilter&&archiveFilterSlot)archiveFilterSlot.replaceChildren(archiveFilter);
   if(archiveReportSelection==="bike_map"&&!reportArchives.some(x=>x.report_type==="bike_map"))host.insertAdjacentHTML("beforeend", '<div class="empty">لا توجد خرائط دراجات محفوظة حتى الآن. احفظ تقرير الخريطة أولًا.</div>');
   if(archiveReportSelection!=="all"&&archiveReportSelection!=="bike_map"&&!reportArchives.some(x=>x.report_type===archiveReportSelection))host.insertAdjacentHTML("beforeend", '<div class="empty">لا توجد تقارير من النوع المحدد محفوظة حتى الآن.</div>');
-  host.querySelectorAll("[data-print-report-archive]").forEach(btn=>btn.onclick=async()=>{const item=reportArchives.find(x=>x.id===btn.dataset.printReportArchive),html=buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة للطباعة.");return;}try{const native=window.DEEBNativePlugins?.FileExport;if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);}toast("تم تجهيز التقرير من قالب الطباعة الحالي وإرساله للطباعة.");}catch(e){toast("تعذرت طباعة التقرير المؤرشف: "+(e?.message||e));}});
+  host.querySelectorAll("[data-print-report-archive]").forEach(btn=>btn.onclick=async()=>{const item=reportArchives.find(x=>x.id===btn.dataset.printReportArchive),html=await buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة للطباعة.");return;}try{const native=window.DEEBNativePlugins?.FileExport;if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);}toast("تم تجهيز التقرير من قالب الطباعة الحالي وإرساله للطباعة.");}catch(e){toast("تعذرت طباعة التقرير المؤرشف: "+(e?.message||e));}});
    $("#archiveReportFilter")?.addEventListener("change",e=>{archiveReportSelection=e.target.value;showArchive();});
    $("#archiveSearchInput")?.addEventListener("input",async e=>{const position=e.target.selectionStart;archiveSearchText=e.target.value;await showArchive();const next=$("#archiveSearchInput");next?.focus();next?.setSelectionRange(position,position);});
-   const saveArchivedImage=async(item,button)=>{const html=buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة.");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsImages){toast("حفظ الصور متاح من تطبيق DEEB على أندرويد.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ الصور...";try{const result=await native.saveHtmlAsImages({html,name:"DEEB-archive-"+item.id});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصور.");toast("تم حفظ "+result.count+" صورة في Pictures/DEEB.");}catch(e){toast("تعذر حفظ صور التقرير: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
-  const saveArchivedPdf=async(item,button)=>{const html=buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{const native=window.DEEBNativePlugins?.FileExport;if(native?.saveHtmlAsPdf){const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-archive-"+item.id)});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ PDF.");toast("تم حفظ PDF في Downloads/DEEB.");}else if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة.");toast("اختر حفظ PDF من نافذة الطباعة.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);toast("اختر حفظ PDF من نافذة الطباعة.");}}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
+   const saveArchivedImage=async(item,button)=>{const html=await buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة.");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsImages){toast("حفظ الصور متاح من تطبيق DEEB على أندرويد.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ الصور...";try{const result=await native.saveHtmlAsImages({html,name:"DEEB-archive-"+item.id});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ الصور.");toast("تم حفظ "+result.count+" صورة في Pictures/DEEB.");}catch(e){toast("تعذر حفظ صور التقرير: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
+  const saveArchivedPdf=async(item,button)=>{const html=await buildArchivedReportHtml(item);if(!html){toast("بيانات التقرير المؤرشف غير متاحة.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{const native=window.DEEBNativePlugins?.FileExport;if(native?.saveHtmlAsPdf){const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-archive-"+item.id)});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ PDF.");toast("تم حفظ PDF في Downloads/DEEB.");}else if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة.");toast("اختر حفظ PDF من نافذة الطباعة.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);toast("اختر حفظ PDF من نافذة الطباعة.");}}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
   host.querySelectorAll("[data-pdf-report-archive]").forEach(btn=>btn.onclick=()=>saveArchivedPdf(reportArchives.find(x=>x.id===btn.dataset.pdfReportArchive),btn));
   host.querySelectorAll("[data-image-report-archive]").forEach(btn=>btn.onclick=()=>saveArchivedImage(reportArchives.find(x=>x.id===btn.dataset.imageReportArchive),btn));
-  host.querySelectorAll("[data-pdf-approved]").forEach(btn=>{const item=approved.find(x=>x.id===btn.dataset.pdfApproved);const html=item?.snapshot?.html||(Array.isArray(item?.snapshot?.data)?readableReportHtml(reportHTML(item.snapshot.data)):"");btn.onclick=()=>saveArchivedPdf(item?{...item,html}:null,btn);});
-  host.querySelectorAll("[data-image-approved]").forEach(btn=>{const item=approved.find(x=>x.id===btn.dataset.imageApproved);const html=item?.snapshot?.html||(Array.isArray(item?.snapshot?.data)?readableReportHtml(reportHTML(item.snapshot.data)):"");btn.onclick=()=>saveArchivedImage(item?{...item,html}:null,btn);});
-  host.querySelectorAll("[data-print-approved]").forEach(btn=>btn.onclick=async()=>{const item=approved.find(x=>x.id===btn.dataset.printApproved),html=buildArchivedReportHtml(item);if(!html){toast("لا توجد بيانات قابلة للطباعة في هذه النسخة المحفوظة.");return;}try{const native=window.DEEBNativePlugins?.FileExport;if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);}toast("تم إرسال النسخة المحفوظة للطباعة.");}catch(e){toast("تعذرت طباعة النسخة المحفوظة: "+(e?.message||e));}});
+  host.querySelectorAll("[data-pdf-approved]").forEach(btn=>{const item=approved.find(x=>x.id===btn.dataset.pdfApproved);const html=item?.snapshot?.html||(Array.isArray(item?.snapshot?.data)?readableReportHtml(reportHTML(item.snapshot.data)):"");btn.onclick=async()=>saveArchivedPdf(item?(String(item.snapshot?.report_type||item.report_type)==="incidents"?item:{...item,html}):null,btn);});
+  host.querySelectorAll("[data-image-approved]").forEach(btn=>{const item=approved.find(x=>x.id===btn.dataset.imageApproved);const html=item?.snapshot?.html||(Array.isArray(item?.snapshot?.data)?readableReportHtml(reportHTML(item.snapshot.data)):"");btn.onclick=async()=>saveArchivedImage(item?(String(item.snapshot?.report_type||item.report_type)==="incidents"?item:{...item,html}):null,btn);});
+  host.querySelectorAll("[data-print-approved]").forEach(btn=>btn.onclick=async()=>{const item=approved.find(x=>x.id===btn.dataset.printApproved),html=await buildArchivedReportHtml(item);if(!html){toast("لا توجد بيانات قابلة للطباعة في هذه النسخة المحفوظة.");return;}try{const native=window.DEEBNativePlugins?.FileExport;if(native?.printHtml){const result=await native.printHtml({html});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}else{const w=window.open("","_blank");if(!w)throw new Error("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة.");w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);}toast("تم إرسال النسخة المحفوظة للطباعة.");}catch(e){toast("تعذرت طباعة النسخة المحفوظة: "+(e?.message||e));}});
   host.querySelectorAll("[data-select-archive]").forEach(input=>input.addEventListener("change",()=>{const id=input.dataset.selectArchive;if(input.checked&&!selectedArchiveIds.includes(id))selectedArchiveIds.push(id);else selectedArchiveIds=selectedArchiveIds.filter(x=>x!==id);}));
   $("#createSelectedArchiveReport")?.addEventListener("click",()=>{if(!selectedArchiveIds.length){toast("حدد متابعة واحدة على الأقل أولًا.");return;}const selected=archived.filter(x=>selectedArchiveIds.includes(x.id)),dates=selected.map(dayOf).filter(Boolean).sort();selectedArchivedRecordId="";$("#archivePanel").classList.add("hidden");$("#reportSummary").parentElement.classList.remove("hidden");$("#reportType").value="";if(dates.length){$("#fromDate").value=dates[0];$("#toDate").value=dates[dates.length-1];}refreshReport();toast("تم تجهيز تقرير بالمتابعات التي اخترتها.");});
   host.querySelectorAll("[data-print-archived]").forEach(btn=>btn.onclick=()=>{const record=archived.find(x=>x.id===btn.dataset.printArchived);if(!record)return;selectedArchiveIds=[];selectedArchivedRecordId=record.id;const date=dayOf(record);$("#fromDate").value=date;$("#toDate").value=date;$("#reportType").value=record.entity_type;$("#archivePanel").classList.add("hidden");$("#reportSummary").parentElement.classList.remove("hidden");refreshReport();$("#printReport").click();selectedArchivedRecordId="";});
