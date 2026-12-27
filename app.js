@@ -1781,7 +1781,7 @@ async function reports(route){
   }
 `+"</style>"));
 
- $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=await native.saveHtmlAsImages({html:(await prepareReport(d),finalReportHtml(d)),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
+ $("#saveReportImage").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const native=window.DEEBNativePlugins?.FileExport;if(!native||!native.saveHtmlAsImages){toast("حفظ التقرير في معرض الصور متاح من تطبيق DEEB على أندرويد");return;}const button=$("#saveReportImage");button.disabled=true;button.textContent="جارٍ تجهيز الصورة...";try{await archiveCurrentReport();const result=$("#reportType").value==="incidents"?(await prepareReport(d),await native.saveHtmlAsImages({html:finalReportHtml(d),name:"DEEB-report"})):await native.saveHtmlAsImages({html:reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),name:"DEEB-report"});if(result?.saved!==true||!Number.isInteger(result.count)||result.count<1)throw new Error("لم يؤكد النظام حفظ صورة واحدة على الأقل.");toast("تم حفظ "+result.count+" صورة في معرض الصور داخل Pictures/DEEB");}catch(e){toast("تعذر حفظ صورة التقرير: "+(e.message||e));}finally{button.disabled=false;button.textContent="حفظ التقرير صورة";}};
  let archivedReportKey="",archivedReportPromise=null;
  const archiveCurrentReport=async()=>{
   const d=get(),type=$("#reportType").value||"all",from=$("#fromDate").value,to=$("#toDate").value;
@@ -1829,7 +1829,7 @@ async function reports(route){
    $("#fromDate").value=String(snapshot.from_date||item?.from_date||"");
    $("#toDate").value=String(snapshot.to_date||item?.to_date||"");
    selectedBikeReport=String(meta.selected_bike_report||"all");
-   return finalReportHtml(source);
+   return type==="incidents"?finalReportHtml(source):reportCoordinatesOnly(readableReportHtml(printHtml(source)),source);
   }finally{
    $("#reportType").value=oldType;$("#fromDate").value=oldFrom;$("#toDate").value=oldTo;selectedBikeReport=oldBike;
   }
@@ -1857,8 +1857,11 @@ async function reports(route){
   button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ تجهيز الطباعة...";
   try{
    await archiveCurrentReport();
-   await prepareReport(d);
-   const outputHtml=finalReportHtml(d);
+   let outputHtml;
+   if($("#reportType").value==="incidents"){await prepareReport(d);outputHtml=finalReportHtml(d);}
+   else{
+   const html=readableReportHtml(printHtml(d));
+   outputHtml=reportCoordinatesOnly(html,d);}
    const printHtmlOutput=$("#reportType").value==="branch_patrols"?outputHtml.replace("<body>","<body class=\"branch-pdf-mode\">"):outputHtml;
    const native=window.DEEBNativePlugins?.FileExport;
    if(native?.printHtml){const result=await native.printHtml({html:printHtmlOutput});if(result?.started!==true)throw new Error("لم تبدأ خدمة الطباعة على الجهاز.");}
@@ -1867,11 +1870,11 @@ async function reports(route){
   }catch(e){toast("تعذرت طباعة التقرير: "+(e?.message||e));}
   finally{button.disabled=false;button.textContent=oldText;}
  };
- $("#pdfReport").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const button=$("#pdfReport"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsPdf){toast("حفظ PDF المباشر يحتاج تحديث نسخة التطبيق.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{await archiveCurrentReport();await prepareReport(d);const html=finalReportHtml(d);const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-report")});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ ملف PDF.");toast("تم حفظ ملف PDF في Downloads/DEEB.");}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
+ $("#pdfReport").onclick=async()=>{const d=get(),hasBikeReport=$("#reportType").value==="bike_patrols"&&cache.some(x=>x.entity_type==="bikes"&&!x.is_archived);if(!d.length&&!hasBikeReport){toast("لا توجد سجلات في الفترة المحددة");return;}const button=$("#pdfReport"),native=window.DEEBNativePlugins?.FileExport;if(!native?.saveHtmlAsPdf){toast("حفظ PDF المباشر يحتاج تحديث نسخة التطبيق.");return;}button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ حفظ PDF...";try{await archiveCurrentReport();await prepareReport(d);const html=$("#reportType").value==="incidents"?finalReportHtml(d):reportCoordinatesOnly(readableReportHtml(printHtml(d)),d);const result=await native.saveHtmlAsPdf({html,name:exportName("DEEB-report")});if(result?.saved!==true)throw new Error("لم يؤكد النظام حفظ ملف PDF.");toast("تم حفظ ملف PDF في Downloads/DEEB.");}catch(e){toast("تعذر حفظ PDF: "+(e?.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  $("#printReport").onclick=async()=>sendReportToPrinter();
  $("#excelReport").onclick=async()=>{const d=get();if(!d.length){toast("لا توجد سجلات للتصدير");return;}const button=$("#excelReport");button.disabled=true;const oldText=button.textContent;button.textContent="جارٍ إنشاء Excel...";try{await archiveCurrentReport();const bytes=createXlsx(rowsForExport(d));await saveBinaryFile("DEEB-report.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes);}catch(e){toast("تعذر إنشاء ملف Excel: "+(e.message||e));}finally{button.disabled=false;button.textContent=oldText;}};
  $("#csvReport").onclick=async()=>{const d=get();if(!d.length){toast("لا توجد سجلات للتصدير");return;}try{await archiveCurrentReport();}catch(e){toast("تعذر حفظ التقرير في الأرشيف: "+e.message);return;}const q=v=>"\""+String(v??"").replace(/"/g,'""')+"\"";const csv=rowsForExport(d).map(row=>row.map(q).join(",")).join("\r\n");saveFile("DEEB-report.csv","text/csv;charset=utf-8","\ufeff"+csv);};
- $("#approveReport").onclick=async()=>{try{const d=get();if(!d.length){toast("لا توجد سجلات لاعتمادها");return;}await archiveCurrentReport();await DebooDB.approve({title:"تقرير معتمد",created_at:new Date().toISOString(),report_type:$("#reportType").value,selected_bike_report:selectedBikeReport,from_date:$("#fromDate").value,to_date:$("#toDate").value,html:finalReportHtml(d,false),data:d});toast("تم حفظ نسخة التقرير المعتمدة محليًا");}catch(e){toast("تعذر اعتماد التقرير: "+e.message);}};
+ $("#approveReport").onclick=async()=>{try{const d=get();if(!d.length){toast("لا توجد سجلات لاعتمادها");return;}await archiveCurrentReport();await DebooDB.approve({title:"تقرير معتمد",created_at:new Date().toISOString(),report_type:$("#reportType").value,selected_bike_report:selectedBikeReport,from_date:$("#fromDate").value,to_date:$("#toDate").value,html:$("#reportType").value==="incidents"?finalReportHtml(d,false):reportCoordinatesOnly(readableReportHtml(printHtml(d)),d),data:d});toast("تم حفظ نسخة التقرير المعتمدة محليًا");}catch(e){toast("تعذر اعتماد التقرير: "+e.message);}};
  let archiveDateSelection="",archiveShiftSelection="",archiveTypeSelection="",archiveBranchSelection="",archiveBikeSelection="",archiveReportSelection="categories",archiveReportDateSelection="",archiveSearchText="",archiveDayBranch="";
  const showArchive=async()=>{
   $("#archivePanel")?.classList.remove("hidden");$("#reportSummary")?.parentElement?.classList.add("hidden");
