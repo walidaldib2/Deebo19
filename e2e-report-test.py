@@ -239,6 +239,52 @@ try:
         text = page.inner_text("#contentArea")
         check("archive: open tasks remain listed", "مهمة جارية" in text and "أرشفها الإصدار السابق" in text and "مهمة مكتملة" not in text)
 
+        # Memo: the day, date, shift, time and approver typed in the app reach the printed page.
+        go(page, "writing")
+        page.click('.subnav button[data-type="memos"]')
+        page.click("#addRecord")
+        form = page.locator("#contentArea form:has([name=report_text])")
+        body = "سطر من نص المذكرة المكتوب من داخل التطبيق. " * 12
+        form.locator("[name=report_date]").fill("2026-12-28")
+        form.locator("[name=shift]").select_option("مسائي")
+        form.locator("[name=prepared_by]").fill("محرر")
+        form.locator("[name=memo_time]").fill("14:35")
+        form.locator("[name=approver_name]").fill("اسم معتمد تجريبي")
+        form.locator("[name=report_text]").fill(body)
+        form.locator("button[type=submit], button:not([type])").first.click()
+        page.wait_for_timeout(1500)
+
+        def memo_print():
+            go(page, "reportMemos")
+            page.wait_for_selector("#printReport")
+            n = page.evaluate("__out.print.length")
+            page.evaluate("()=>document.querySelector('#printReport').click()")
+            page.wait_for_function(f"__out.print.length>{n}", timeout=30000)
+            return page.evaluate("__out.print.at(-1)")
+
+        def measure(html, name="memo.pdf"):
+            sheet = browser.new_page(viewport={"width": 794, "height": 1123})
+            sheet.set_content(html)
+            sheet.emulate_media(media="print")
+            sheet.wait_for_timeout(700)
+            got = sheet.evaluate("""()=>{const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width}};
+              return {text:document.body.innerText,logo:box('.memo-page .elaraby-wordmark'),when:box('.memo-when'),title:box('.memo-title'),
+              staff:box('.memo-staff'),approve:box('.memo-approve'),sign:box('.memo-sign'),body:box('.memo-page .report-body'),titles:document.querySelectorAll('.memo-title').length}}""")
+            got["pages"] = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", sheet.pdf(path=os.path.join(OUT, name), prefer_css_page_size=True, print_background=True)))
+            sheet.close()
+            return got
+
+        m = measure(memo_print())
+        check("memo: day, date, shift, time and approver come from the app", all(v in m["text"] for v in ["الاثنين", "٢٠٢٦", "مسائي", "14:35", "اسم معتمد تجريبي"]), m["text"][:200])
+        check("memo: one A4 page, one title", m["pages"] == 1 and m["titles"] == 1, str(m["pages"]))
+        check("memo: signature blocks level and opposite", abs(m["staff"]["t"] - m["approve"]["t"]) < 2 and m["staff"]["l"] > m["approve"]["r"], str((m["staff"], m["approve"])))
+        check("memo: date block under the logo, text clear of title and signatures", m["when"]["t"] >= m["logo"]["b"] - 2 and m["body"]["t"] >= max(m["title"]["b"], m["when"]["b"]) - 2 and m["body"]["b"] <= m["sign"]["t"] + 2, str((m["logo"], m["when"], m["title"], m["body"])))
+        page.evaluate("async t=>{const r=(await DebooDB.allWithArchive()).find(x=>x.entity_type==='memos'&&x.payload.approver_name);await DebooDB.save('memos',{...r.payload,report_text:t},r.id)}", body * 12)
+        page.reload()
+        page.wait_for_timeout(2500)
+        long = measure(memo_print(), "memo-long.pdf")
+        check("memo: long text continues on more pages, signatures after the text", long["pages"] > 1 and long["body"]["b"] <= long["sign"]["t"] + 2, str(long["pages"]))
+
         # The eight main sections open.
         go(page, "landing")
         tiles = page.eval_on_selector_all("#mainTiles [data-page]", "n=>n.map(x=>x.dataset.page)")
