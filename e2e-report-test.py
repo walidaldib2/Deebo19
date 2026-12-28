@@ -342,6 +342,30 @@ try:
             m = measure(print_of(route), kind + "-long")
             check(f"{kind}: long text on more pages, nothing lost or cut", m["pages"] == m["pdf"] > 1 and m["inside"] and squash(m["body"]) == squash(long_text) and m["approve"] == 1, str((m["pages"], m["pdf"], m["inside"])))
 
+        # Saving as images cuts every 1123px with print rules on: each page must start on a cut.
+        long_html = print_of("reportMemos")
+        sheet = browser.new_page(viewport={"width": 794, "height": 1123})
+        sheet.set_content(long_html.replace("@media print", "@media all"))
+        sheet.wait_for_timeout(500)
+        tops = sheet.evaluate("()=>[...document.querySelectorAll('.doc-page')].map(p=>p.getBoundingClientRect().top+scrollY)")
+        check("image export: every page starts where the picture is cut", len(tops) > 1 and all(abs(t - i * 1123) < 1 for i, t in enumerate(tops)), str(tops))
+        sheet.close()
+
+        # One chosen memo prints alone.
+        page.evaluate("""async()=>{const d=new Date(),day=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+            await DebooDB.save('memos',{report_date:day,memo_time:'09:15',report_text:'مذكرة منفردة للاختيار'})}""")
+        page.reload()
+        page.wait_for_timeout(2500)
+        go(page, "reportMemos")
+        page.wait_for_selector("#recordPick option:nth-child(2)", state="attached", timeout=30000)
+        value = page.evaluate("()=>[...document.querySelectorAll('#recordPick option')].find(o=>o.textContent.includes('مذكرة منفردة')).value")
+        page.select_option("#recordPick", value)
+        n = page.evaluate("__out.print.length")
+        page.evaluate("()=>document.querySelector('#printReport').click()")
+        page.wait_for_function(f"__out.print.length>{n}", timeout=30000)
+        one = page.evaluate("__out.print.at(-1)")
+        check("one chosen memo is printed alone", one.count('class="doc-page"') == 1 and "مذكرة منفردة للاختيار" in one and "فقرة رقم" not in one)
+
         # "Save as Word": every report screen gives a .docx carrying its own text.
         def word_of(route, button, name):
             go(page, route)
