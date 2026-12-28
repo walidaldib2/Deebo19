@@ -225,7 +225,26 @@ const elarabyReportTemplate=source=>{
   img,svg{max-width:100%!important}
  }
 
- `;
+ 
+ /* Motorcycle report, approved white design: white paper, blue frames, black ruled table. */
+ html body .bike-sheet-section:has(table.bike-table){background:#fff!important;border:0!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-ar,html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{color:#0A4A9A!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{border-bottom:2px solid #0A4A9A!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-ar{font-size:16pt!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{font-size:11.5pt!important}
+ html body .bike-sheet-section:has(table.bike-table) :is(.elaraby-division,.elaraby-division-detail){font-size:12pt!important;text-align:center!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-division,html body .bike-sheet-section:has(table.bike-table) .elaraby-division-detail{color:#000!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-report-heading,html body .bike-sheet-section:has(table.bike-table) .report-title-wrap{background:#fff!important;border:0!important;box-shadow:none!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-report-heading h1{background:#fff!important;background-image:none!important;color:#0A4A9A!important;border:2px solid #0A4A9A!important;border-radius:999px!important;box-shadow:none!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-report-heading h1:before,html body .bike-sheet-section:has(table.bike-table) .bike-report-heading h1:after{background:repeating-linear-gradient(180deg,#0A4A9A 0 4px,#fff 4px 8px)!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-section-title{background:#fff!important;color:#0A4A9A!important;border:2px solid #0A4A9A!important;border-radius:0!important;box-shadow:none!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta{gap:0!important;border-top:1px solid #000!important;border-right:1px solid #000!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta>div{background:#fff!important;border:0!important;border-left:1px solid #000!important;border-bottom:1px solid #000!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta :is(span,b){color:#000!important}
+ html body .bike-sheet-section:has(table.bike-table) table.bike-table{border:1px solid #000!important}
+ html body .bike-sheet-section:has(table.bike-table) table.bike-table tr :is(th,td){background:#fff!important;color:#000!important;border:1px solid #000!important}
+ html body .bike-sheet-section:has(table.bike-table) :is(.report-foot,.foot,.footer){color:#000!important;border:0!important}
+`;
  if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
  else html=html.replace(/<\/head>/i,'<style>'+css+'</style></head>');
  html=html.replace(/تم إنشاء (?:هذا )?التقرير بواسطة/g,'تم الانتهاء بالتقرير بواسطة');

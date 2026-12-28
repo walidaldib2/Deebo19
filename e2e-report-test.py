@@ -399,6 +399,18 @@ try:
                 page.evaluate("()=>{const f=document.querySelector('#fromDate');if(f)f.value='2000-01-01'}")
                 word_of(route, "#pdfReport", "other-" + route)
 
+        # The motorcycle report prints in the approved white design.
+        sheet = browser.new_page(viewport={"width": 794, "height": 1123})
+        sheet.set_content(print_of("reportBikes"))
+        sheet.emulate_media(media="print")
+        sheet.wait_for_timeout(500)
+        looks = sheet.evaluate("""()=>{const c=(s,k)=>[...document.querySelectorAll(s)].map(e=>getComputedStyle(e)[k]);
+            return [...c('.bike-table th, .bike-table td, .bike-meta>div, .bike-report-heading h1, .bike-section-title','backgroundColor')]}""")
+        check("motorcycle report: every cell and banner is white", len(looks) > 10 and set(looks) == {"rgb(255, 255, 255)"}, str(set(looks)))
+        sheet.screenshot(path=os.path.join(OUT, "bikes-print.png"), full_page=True)
+        sheet.pdf(path=os.path.join(OUT, "bikes-print.pdf"), prefer_css_page_size=True, print_background=True)
+        sheet.close()
+
         # The eight main sections open.
         go(page, "landing")
         tiles = page.eval_on_selector_all("#mainTiles [data-page]", "n=>n.map(x=>x.dataset.page)")
