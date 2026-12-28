@@ -1641,7 +1641,7 @@ function officialDocument(records,type){
  const numeric={day:"2-digit",month:"2-digit",year:"numeric"};
  const line=(label,sep,value)=>"<p>"+label+" "+sep+" "+(value?esc(value):dots)+"</p>";
  const BOTTOM=1028; // lowest point for content, inside what a phone's system print keeps on one sheet
- const shell=elarabyReportTemplate('<!doctype html><html lang="ar" dir="rtl" data-official-doc="1"><head><meta charset="utf-8"><meta name="viewport" content="width=794"><title>ELARABY</title></head><body><div class="brand"><div class="brand-left"><div class="brand-name">DEEB</div><div class="official-tag">تقارير رسمي</div></div><div class="brand-tag">نظام متابعة التشغيل والدوريات</div></div></body></html>')
+ const shell=elarabyReportTemplate('<!doctype html><html lang="ar" dir="rtl" data-official-doc="1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELARABY</title></head><body><div class="brand"><div class="brand-left"><div class="brand-name">DEEB</div><div class="official-tag">تقارير رسمي</div></div><div class="brand-tag">نظام متابعة التشغيل والدوريات</div></div></body></html>')
   .replace("</head>",()=>"<style>"+OFFICIAL_CSS+"</style></head>");
  const frame=document.createElement("iframe");
  frame.style.cssText="position:fixed;left:-10000px;top:0;width:794px;height:1122px;border:0;visibility:hidden";

@@ -271,6 +271,8 @@ public class FileExportPlugin extends Plugin {
     int contentHeightCss=Math.max(cssPageHeight,view.getContentHeight());
     int contentHeightPx=(int)Math.ceil(contentHeightCss*density);
     view.layout(0,0,widthPx,contentHeightPx);
+    // Draw from the top of the document: a scrolled WebView cuts the masthead off the first page.
+    view.scrollTo(0,0);
     int pageCount=(int)Math.ceil((double)contentHeightCss/cssPageHeight);
     if(pageCount<1||pageCount>100)throw new Exception("عدد صفحات التقرير غير صالح ("+pageCount+").");
     int pageWidth=cssPageWidth>794?842:595;
