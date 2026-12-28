@@ -41,6 +41,8 @@
       const doc = frame.contentDocument, win = frame.contentWindow;
       await Promise.all([...doc.images].map(image => image.decode().catch(() => {})));
       const media = [];
+      let cellDepth = 0; // inside a table: single spacing and at most 11pt, so a row stays one line
+      const spacer = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="160" w:lineRule="exact"/></w:pPr></w:p>';
       const style = el => win.getComputedStyle(el);
       const hidden = el => { const s = style(el); return s.display === "none" || s.visibility === "hidden" || /^(SCRIPT|STYLE|NOSCRIPT|BUTTON)$/.test(el.tagName); };
 
@@ -64,7 +66,7 @@
       }
 
       function run(text, el) {
-        const s = style(el), bold = Number(s.fontWeight) >= 600, color = rgb(s.color), size = Math.max(20, Math.round(parseFloat(s.fontSize) * 1.65));
+        const s = style(el), bold = Number(s.fontWeight) >= 600, color = rgb(s.color), size = Math.min(cellDepth ? 22 : 40, Math.max(20, Math.round(parseFloat(s.fontSize) * 1.65)));
         const arabic = /[\u0590-\u08ff]/.test(text);
         return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Simplified Arabic"/>' + (bold ? "<w:b/><w:bCs/>" : "") + (color ? '<w:color w:val="' + color + '"/>' : "") + '<w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>' + (arabic || s.direction === "rtl" ? "<w:rtl/>" : "") + '</w:rPr><w:t xml:space="preserve">' + xml(text) + "</w:t></w:r>";
       }
@@ -74,7 +76,7 @@
         let align = s.textAlign;
         // In a right-to-left paragraph Word reads "left" as the reading start, i.e. the right edge.
         align = align === "center" ? "center" : align === "justify" ? "both" : (align === "end" || align === (rtl ? "left" : "right")) ? "right" : "left";
-        return "<w:p><w:pPr>" + (rtl ? "<w:bidi/>" : "") + '<w:spacing w:after="40"/>' + extra + '<w:jc w:val="' + align + '"/></w:pPr>' + runs + "</w:p>";
+        return "<w:p><w:pPr>" + (rtl ? "<w:bidi/>" : "") + '<w:spacing w:before="0" w:after="' + (cellDepth ? 0 : 60) + '" w:line="240" w:lineRule="auto"/>' + extra + '<w:jc w:val="' + align + '"/></w:pPr>' + runs + "</w:p>";
       }
 
       const isInline = node => node.nodeType === 3 || (node.nodeType === 1 && (node.tagName === "BR" || /^inline/.test(style(node).display) && !/^(IMG|CANVAS|TABLE|SVG)$/i.test(node.tagName) && !node.querySelector("img,canvas,table,svg,div,p")));
@@ -95,7 +97,7 @@
 
       const borders = on => ["top", "left", "bottom", "right", "insideH", "insideV"].map(side => "<w:" + side + (on ? ' w:val="single" w:sz="6" w:color="000000"/>' : ' w:val="nil"/>')).join("");
       function makeTable(widths, rows, bordered, rtl, extra = "") {
-        return "<w:tbl><w:tblPr>" + extra + (rtl ? "<w:bidiVisual/>" : "") + '<w:tblW w:w="' + widths.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:tblBorders>' + borders(bordered) + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + widths.map(w => '<w:gridCol w:w="' + w + '"/>').join("") + "</w:tblGrid>" + rows.join("") + "</w:tbl>";
+        return "<w:tbl><w:tblPr>" + extra + (rtl ? "<w:bidiVisual/>" : "") + '<w:tblW w:w="' + widths.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:tblBorders>' + borders(bordered) + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' + widths.map(w => '<w:gridCol w:w="' + w + '"/>').join("") + "</w:tblGrid>" + rows.join("") + "</w:tbl>";
       }
       const cell = (width, content, props = "") => '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/>' + props + "</w:tcPr>" + (content && content.endsWith("</w:p>") ? content : content + "<w:p/>") + "</w:tc>";
       const share = (sizes, total) => { const sum = sizes.reduce((a, b) => a + b, 0) || 1; return sizes.map(n => Math.max(200, Math.round(total * n / sum))); };
@@ -116,7 +118,11 @@
         if (!columns) return "";
         const measured = Array(columns).fill(0);
         grid.forEach(row => row.forEach((slot, c) => { if (slot && slot.td.colSpan === 1) measured[c] = Math.max(measured[c], slot.td.getBoundingClientRect().width); }));
-        const widths = share(measured.map(n => n || el.getBoundingClientRect().width / columns), total), out = [];
+        // Columns follow their longest text more than their on-screen width, so long values stay on one line.
+        const longest = Array(columns).fill(4);
+        grid.forEach(row => row.forEach((slot, c) => { if (slot && slot.td.colSpan === 1) longest[c] = Math.max(longest[c], Math.min(60, slot.td.textContent.trim().length)); }));
+        const onScreen = share(measured.map(n => n || el.getBoundingClientRect().width / columns), total), byText = share(longest, total);
+        const widths = share(onScreen.map((n, i) => n * 0.3 + byText[i] * 0.7), total), out = [];
         for (let r = 0; r < rows.length; r++) {
           let cells = "";
           for (let c = 0; c < columns; c++) {
@@ -126,16 +132,18 @@
             const span = slot.td.colSpan, width = widths.slice(c, c + span).reduce((a, b) => a + b, 0);
             const fill = rgb(style(slot.td).backgroundColor) || rgb(style(rows[r]).backgroundColor);
             const props = (span > 1 ? '<w:gridSpan w:val="' + span + '"/>' : "") + (slot.td.rowSpan > 1 ? (slot.first ? '<w:vMerge w:val="restart"/>' : "<w:vMerge/>") : "") + (fill && fill !== "FFFFFF" ? '<w:shd w:val="clear" w:fill="' + fill + '"/>' : "") + '<w:vAlign w:val="center"/>';
+            cellDepth++;
             cells += cell(width, slot.first ? await children(slot.td, width - 216) : "", props);
+            cellDepth--;
           }
           out.push("<w:tr>" + (rows[r].parentNode.tagName === "THEAD" ? "<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>" : "") + cells + "</w:tr>");
         }
-        return makeTable(widths, out, true, style(el).direction === "rtl") + "<w:p/>";
+        return makeTable(widths, out, true, style(el).direction === "rtl") + spacer;
       }
 
       async function masthead(el, total) {
         const company = el.querySelector(".elaraby-company"), logo = el.querySelector(".elaraby-wordmark img");
-        const half = Math.floor(total / 2), image = logo ? picture(logo, 190, Math.round(190 * logo.naturalHeight / logo.naturalWidth)) : "";
+        const half = Math.round(total * 0.62), image = logo ? picture(logo, 190, Math.round(190 * logo.naturalHeight / logo.naturalWidth)) : "";
         // Right-to-left table: company block on the right, wordmark on the left.
         return makeTable([half, total - half], ["<w:tr>" + cell(half, company ? await children(company, half - 216) : "") + cell(total - half, '<w:p><w:pPr><w:jc w:val="left"/></w:pPr>' + image + "</w:p>") + "</w:tr>"], false, true);
       }
@@ -177,10 +185,17 @@
           for (const row of visualRows(group)) {
             if (row.items.length === 1) { out += await block(row.items[0], total); continue; }
             const items = row.items.slice().sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left);
+            // A label and its value that share a box become one line, not a table inside a table.
+            if (items.every(n => !n.querySelector("img,table,canvas,svg,div,p") && !/^(IMG|TABLE|CANVAS|SVG|DIV|P)$/i.test(n.tagName) || n.textContent.trim().length < 40 && !n.querySelector("img,table,canvas,svg") && !(parseFloat(style(n).borderTopWidth) > 0))) {
+              out += paragraph(items[0], items.map(n => inlineRuns(n.childNodes, n)).join(run("   ", items[0])));
+              continue;
+            }
             const widths = share(items.map(n => n.getBoundingClientRect().width), total);
             const cells = [];
+            cellDepth++;
             for (let i = 0; i < items.length; i++) cells.push(cell(widths[i], await block(items[i], widths[i] - 216)));
-            out += makeTable(widths, ["<w:tr>" + cells.join("") + "</w:tr>"], items.every(n => parseFloat(style(n).borderTopWidth) > 0), true) + "<w:p/>";
+            cellDepth--;
+            out += makeTable(widths, ["<w:tr>" + cells.join("") + "</w:tr>"], items.every(n => parseFloat(style(n).borderTopWidth) > 0), true) + spacer;
           }
           group = [];
         };
@@ -199,9 +214,9 @@
         const finish = async () => {
           let carry = "";
           for (const p of text) {
-            if (p.classList.contains("doc-gap")) { out += "<w:p/>"; continue; }
+            if (p.classList.contains("doc-gap")) continue; // every paragraph already gets the same spacing
             if (p.dataset.split) { carry += p.textContent + " "; continue; }
-            out += "<w:p><w:pPr><w:bidi/><w:spacing w:after=\"120\"/><w:ind w:firstLine=\"567\"/><w:jc w:val=\"both\"/></w:pPr>" + run(carry + p.textContent, p) + "</w:p>";
+            out += "<w:p><w:pPr><w:bidi/><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"336\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"567\"/><w:jc w:val=\"both\"/></w:pPr>" + run(carry + p.textContent, p) + "</w:p>";
             carry = "";
           }
           text = [];
@@ -222,7 +237,7 @@
             out += await masthead(header, textTwips);
             out += makeTable([textTwips - 2800, 2800], ["<w:tr>" + cell(textTwips - 2800, "") + cell(2800, await children(page.querySelector(".doc-when"), 2600)) + "</w:tr>"], false, true);
             const title = page.querySelector(".doc-title");
-            out += paragraph(title, inlineRuns(title.childNodes, title));
+            out += paragraph(title, inlineRuns(title.childNodes, title)) + "<w:p/>";
           }
           text.push(...page.querySelectorAll(".doc-body p"));
           foot = page.querySelector(".doc-foot") || foot;

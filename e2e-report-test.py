@@ -387,7 +387,8 @@ try:
             return text
 
         page.evaluate("""async()=>{const d=new Date(),day=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10),base={date:day,report_date:day,patrol_date:day,round_date:day,shift:'صباحي',time:'10:00',patrol_time:'10:00',branch:'فرع تجريبي',branch_name:'فرع تجريبي',site:'موقع تجريبي',manager_name:'مدير تجريبي',rider_name:'راكب تجريبي',bike_code:'B1',code:'B1',bike_number:'7',bike:'7',notes:'ملاحظة تجريبية',latitude:30.05,longitude:31.23};
-            for(const type of ['branch_patrols','manager_rounds','bikes','bike_patrols'])await DebooDB.save(type,{...base});}""")
+            for(const type of ['branch_patrols','manager_rounds','bikes','bike_patrols'])await DebooDB.save(type,{...base});
+            for(let i=1;i<=13;i++)await DebooDB.save('bike_patrols',{...base,site:'مركز خدمه المهندسين',patrol_time:'0'+(i%10)+':20',lat:30.052492,lng:31.193639});}""")
         page.reload()
         page.wait_for_timeout(2500)
         for kind, route, _ in types:
