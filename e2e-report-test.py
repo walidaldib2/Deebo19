@@ -251,6 +251,8 @@ try:
         form.locator("[name=prepared_by]").fill("محرر")
         form.locator("[name=memo_time]").fill("14:35")
         form.locator("[name=approver_name]").fill("اسم معتمد تجريبي")
+        for field, value in [("officer_name", "مسؤول تجريبي"), ("supervisor_name", "مشرف تجريبي"), ("section_manager_name", "مدير قسم تجريبي")]:
+            form.locator(f"[name={field}]").fill(value)
         form.locator("[name=report_text]").fill(body)
         form.locator("button[type=submit], button:not([type])").first.click()
         page.wait_for_timeout(1500)
@@ -276,7 +278,7 @@ try:
             return got
 
         m = measure(memo_print())
-        check("memo: day, date, shift, time and approver come from the app", all(v in m["text"] for v in [weekday, year, "مسائي", "14:35", "اسم معتمد تجريبي"]), m["text"][:200])
+        check("memo: day, date, shift, time and approver come from the app", all(v in m["text"] for v in [weekday, year, "مسائي", "14:35", "اسم معتمد تجريبي", "مسؤول تجريبي", "مشرف تجريبي", "مدير قسم تجريبي", "تحرير في : " + m["text"].split("التاريخ / ")[1][:4]]), m["text"][:200])
         check("memo: one A4 page, one title", m["pages"] == 1 and m["titles"] == 1, str(m["pages"]))
         check("memo: signature blocks level and opposite", abs(m["staff"]["t"] - m["approve"]["t"]) < 2 and m["staff"]["l"] > m["approve"]["r"], str((m["staff"], m["approve"])))
         check("memo: date block under the logo, text clear of title and signatures", m["when"]["t"] >= m["logo"]["b"] - 2 and m["body"]["t"] >= max(m["title"]["b"], m["when"]["b"]) - 2 and m["body"]["b"] <= m["sign"]["t"] + 2, str((m["logo"], m["when"], m["title"], m["body"])))
