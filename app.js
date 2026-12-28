@@ -1671,7 +1671,7 @@ function officialDocument(records,type){
      const words=text.split(/(\s+)/);let low=0,high=words.length;
      while(low<high){const middle=Math.ceil((low+high)/2);paragraph.textContent=words.slice(0,middle).join("");if(fits(limit))low=middle;else high=middle-1;}
      const kept=words.slice(0,low).join("").trim();
-     if(!kept)paragraph.remove();else{paragraph.textContent=kept;rest[0]=words.slice(low).join("").trim();}
+     if(!kept)paragraph.remove();else{paragraph.textContent=kept;paragraph.dataset.split="1";rest[0]=words.slice(low).join("").trim();}
      break;
     }
     return rest;

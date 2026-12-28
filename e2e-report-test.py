@@ -4,7 +4,11 @@ Runs the app as it is in Google Chrome against a real IndexedDB. Android's print
 services are replaced by a stub that records the document the app hands to them.
 Usage: python3 e2e-report-test.py [output-directory]
 """
-import base64, functools, hashlib, json, os, re, shutil, sys, tempfile, threading
+import base64
+import io
+import zipfile
+from xml.etree import ElementTree
+import functools, hashlib, json, os, re, shutil, sys, tempfile, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
@@ -337,6 +341,38 @@ try:
         for kind, route, _ in types:
             m = measure(print_of(route), kind + "-long")
             check(f"{kind}: long text on more pages, nothing lost or cut", m["pages"] == m["pdf"] > 1 and m["inside"] and squash(m["body"]) == squash(long_text) and m["approve"] == 1, str((m["pages"], m["pdf"], m["inside"])))
+
+        # "Save as Word": every report screen gives a .docx carrying its own text.
+        def word_of(route, button, name):
+            go(page, route)
+            page.wait_for_selector(button + " + button[data-word-export]", timeout=30000)
+            page.evaluate("()=>{window.__saved=null}")
+            page.evaluate("s=>document.querySelector(s+' + button[data-word-export]').click()", button)
+            try:
+                page.wait_for_function("window.__saved&&window.__saved.length", timeout=60000)
+            except Exception:
+                check(f"word: {name} is saved", False, page.inner_text("#toast"))
+                return ""
+            data = b"".join(base64.b64decode(x) for x in page.evaluate("window.__saved"))
+            with open(os.path.join(OUT, name + ".docx"), "wb") as f:
+                f.write(data)
+            z = zipfile.ZipFile(io.BytesIO(data))
+            root = ElementTree.fromstring(z.read("word/document.xml"))
+            text = "".join(t.text or "" for t in root.iter() if t.tag.endswith("}t"))
+            check(f"word: {name} is saved as a readable document", z.testzip() is None and len(text) > 20, f"{len(data) // 1024} KB")
+            return text
+
+        page.evaluate("""async()=>{const d=new Date(),day=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10),base={date:day,report_date:day,patrol_date:day,round_date:day,shift:'صباحي',time:'10:00',patrol_time:'10:00',branch:'فرع تجريبي',branch_name:'فرع تجريبي',site:'موقع تجريبي',manager_name:'مدير تجريبي',rider_name:'راكب تجريبي',bike_code:'B1',code:'B1',bike_number:'7',bike:'7',notes:'ملاحظة تجريبية',latitude:30.05,longitude:31.23};
+            for(const type of ['branch_patrols','manager_rounds','bikes','bike_patrols'])await DebooDB.save(type,{...base});}""")
+        page.reload()
+        page.wait_for_timeout(2500)
+        for kind, route, _ in types:
+            check(f"word: {kind} carries all of its text", squash(long_text) in squash(word_of(route, "#pdfReport", kind)))
+        for route in ["reportBranches", "reportTasks", "reportBikes", "reportIncidents", "reportManagers"]:
+            go(page, route)
+            if page.query_selector("#pdfReport"):
+                page.evaluate("()=>{const f=document.querySelector('#fromDate');if(f)f.value='2000-01-01'}")
+                word_of(route, "#pdfReport", "other-" + route)
 
         # The eight main sections open.
         go(page, "landing")
