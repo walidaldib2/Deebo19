@@ -246,67 +246,69 @@
         return out;
       }
 
-      // The motorcycle report has its own Word layout, matching the printed sheet: title banner, data boxes, gold-ruled table.
-      const BIKE = { navy: "05458F", gold: "A99A62", cream: "FAF0E1", stripe: "F5F0E6", width: 11106 };
+      // The motorcycle report has its own Word layout: white paper, blue frames and black ruled table, so it copies cleanly.
+      const BIKE = { blue: "0A4A9A", width: 11106 };
       function banner(height, draw) {
         const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = height;
         const g = canvas.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 1600, height); g.direction = "rtl"; g.textBaseline = "middle";
         draw(g);
-        return '<w:p><w:pPr><w:spacing w:before="0" w:after="40" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>' + picture(canvas, 736, Math.round(736 * height / 1600), 740) + "</w:p>";
+        return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>' + picture(canvas, 738, Math.round(738 * height / 1600), 740) + "</w:p>";
       }
-      const pill = (g, x, y, w, h) => { const r = h / 2; g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); g.lineTo(x + r, y + h); g.arc(x + r, y + r, r, Math.PI / 2, -Math.PI / 2); g.fill(); };
-      const titleBanner = text => banner(176, g => {
-        for (const x of [0, 1548]) for (let y = 16, i = 0; i < 6; i++, y += 11) { g.fillStyle = i % 2 ? "#A99A62" : "#E9D69A"; g.fillRect(x, y, 52, 11); }
-        g.fillStyle = "#C9AA55"; pill(g, 46, 0, 1508, 170); g.fillStyle = "#05458F"; pill(g, 52, 6, 1496, 154);
-        g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 72px Arial, sans-serif"; g.fillText(text, 800, 86);
+      const titleBanner = text => banner(170, g => {
+        g.fillStyle = g.strokeStyle = "#" + BIKE.blue;
+        for (const x of [0, 1548]) for (let i = 0; i < 4; i++) g.fillRect(x, 40 + i * 24, 52, 14);
+        g.lineWidth = 7; g.beginPath(); g.moveTo(137, 8); g.lineTo(1463, 8); g.arc(1463, 83, 75, -Math.PI / 2, Math.PI / 2); g.lineTo(137, 158); g.arc(137, 83, 75, Math.PI / 2, -Math.PI / 2); g.stroke();
+        g.textAlign = "center"; g.font = "bold 70px Arial, sans-serif"; g.fillText(text, 800, 86);
       });
-      const sectionBar = text => banner(100, g => {
-        g.fillStyle = "#A99A62"; g.fillRect(0, 0, 1600, 100); g.fillStyle = "#05458F"; g.fillRect(0, 0, 1590, 100);
-        g.fillStyle = "#fff"; g.textAlign = "right"; g.font = "bold 42px Arial, sans-serif"; g.fillText(text, 1548, 54);
+      const sectionBar = text => banner(90, g => {
+        g.fillStyle = g.strokeStyle = "#" + BIKE.blue; g.lineWidth = 6; g.strokeRect(3, 3, 1594, 90);
+        g.textAlign = "right"; g.font = "bold 42px Arial, sans-serif"; g.fillText(text, 1560, 48);
       });
       const word = (text, size, color) => '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:bCs/><w:color w:val="' + color + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>' + (/[\u0590-\u08ff]/.test(text) ? "<w:rtl/>" : "") + '</w:rPr><w:t xml:space="preserve">' + xml(text) + "</w:t></w:r>";
-      const line = (runs, jc = "center") => '<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="' + jc + '"/></w:pPr>' + runs + "</w:p>";
-      const boxed = (width, content, fill) => '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/><w:tcBorders>' + ["top", "left", "bottom", "right"].map(side => "<w:" + side + (fill ? ' w:val="single" w:sz="10" w:color="' + BIKE.gold + '"/>' : ' w:val="nil"/>')).join("") + "</w:tcBorders>" + (fill ? '<w:shd w:val="clear" w:fill="' + fill + '"/>' : "") + '<w:vAlign w:val="center"/></w:tcPr>' + content + "</w:tc>";
+      const line = (runs, jc = "center", extra = "") => '<w:p><w:pPr>' + extra + '<w:bidi/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="' + jc + '"/></w:pPr>' + runs + "</w:p>";
+      const boxed = (width, content, ruled) => '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/><w:tcBorders>' + ["top", "left", "bottom", "right"].map(side => "<w:" + side + (ruled ? ' w:val="single" w:sz="8" w:color="000000"/>' : ' w:val="nil"/>')).join("") + '</w:tcBorders><w:vAlign w:val="center"/></w:tcPr>' + content + "</w:tc>";
       const tall = (height, header) => '<w:trPr><w:cantSplit/><w:trHeight w:val="' + height + '" w:hRule="atLeast"/>' + (header ? "<w:tblHeader/>" : "") + "</w:trPr>";
       const clean = el => (el?.textContent || "").replace(/\s+/g, " ").trim();
 
       async function bikeSheet(sheet) {
         let out = "";
         const header = sheet.querySelector(".elaraby-official-header") || doc.querySelector(".elaraby-official-header");
-        if (header) out += await masthead(header, BIKE.width, 270) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="300" w:lineRule="exact"/></w:pPr></w:p>';
+        if (header) {
+          const logo = header.querySelector(".elaraby-wordmark img"), half = Math.floor(BIKE.width / 2);
+          const lines = selector => clean(header.querySelector(selector));
+          const rule = '<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="4" w:color="' + BIKE.blue + '"/></w:pBdr>';
+          const company = line(word(lines(".elaraby-company-ar"), 30, BIKE.blue)) + line(word(lines(".elaraby-company-en"), 22, BIKE.blue), "center", rule)
+            + line(word(lines(".elaraby-division"), 22, "000000")) + line(word(lines(".elaraby-division-detail"), 20, "000000"));
+          const image = logo ? picture(logo, 270, Math.round(270 * logo.naturalHeight / logo.naturalWidth), 370) : "";
+          out += makeTable([half, BIKE.width - half], ["<w:tr>" + boxed(half, company) + boxed(BIKE.width - half, line(image)) + "</w:tr>"], false, true) + spacer;
+        }
         const title = sheet.querySelector(".bike-report-heading h1, h1");
-        if (title) out += titleBanner(clean(title));
+        if (title) out += titleBanner(clean(title)) + spacer;
         const meta = sheet.querySelector(".bike-meta");
         if (meta) {
           const bar = sheet.querySelector(".bike-section-title");
           if (bar) out += sectionBar(clean(bar));
-          const gap = 80, box = Math.floor((BIKE.width - gap * 2) / 3), widths = [box, gap, box, gap, BIKE.width - gap * 2 - box * 2];
+          const third = Math.floor(BIKE.width / 3), widths = [third, third, BIKE.width - third * 2];
           const items = [...meta.children], rows = [];
           for (let i = 0; i < items.length; i += 3) {
-            const tallRow = i === 0;
             const cells = items.slice(i, i + 3).map((item, column) => {
               const label = clean(item.querySelector("span")), value = clean(item.querySelector("b"));
-              const content = column === 1 && tallRow ? line(word(label, 26, "000000")) + line(word(value, 26, "000000")) : line(word(label + "  " + value, 26, "000000"));
-              return boxed(widths[column * 2], content, BIKE.cream);
+              return boxed(widths[column], column === 1 && i === 0 ? line(word(label, 26, "000000")) + line(word(value, 26, "000000")) : line(word(label + "  " + value, 26, "000000")), true);
             });
-            if (rows.length) rows.push("<w:tr>" + '<w:trPr><w:trHeight w:val="' + gap + '" w:hRule="exact"/></w:trPr>' + widths.map(w => boxed(w, spacer, "")).join("") + "</w:tr>");
-            rows.push("<w:tr>" + tall(tallRow ? 900 : 560) + cells.map((c, column) => (column ? boxed(gap, line(""), "") : "") + c).join("") + "</w:tr>");
+            rows.push("<w:tr>" + tall(i === 0 ? 760 : 520) + cells.join("") + "</w:tr>");
           }
-          out += makeTable(widths, rows, false, true) + spacer;
+          out += makeTable(widths, rows, true, true) + spacer;
         }
         const data = sheet.querySelector("table.bike-table, table");
         if (data) {
           const rows = [...data.rows].filter(row => !hidden(row)), columns = rows[0]?.cells.length || 0;
           const widths = share(columns === 3 ? [34, 18, 48] : Array(columns).fill(1), BIKE.width);
-          out += makeTable(widths, rows.map((row, r) => {
-            const head = r === 0;
-            return "<w:tr>" + tall(head ? 540 : 445, head) + [...row.cells].map((td, c) => boxed(widths[c], line(word(clean(td), head ? 26 : 23, head ? "FFFFFF" : "000000")), head ? BIKE.navy : r % 2 ? "FFFFFF" : BIKE.stripe)).join("") + "</w:tr>";
-          }), false, true) + spacer;
+          out += makeTable(widths, rows.map((row, r) => "<w:tr>" + tall(r === 0 ? 540 : 445, r === 0) + [...row.cells].map((td, c) => boxed(widths[c], line(word(clean(td), r === 0 ? 26 : 23, "000000")), true)).join("") + "</w:tr>"), true, true) + spacer;
         }
         const foot = sheet.querySelector(".report-foot, .footer, .foot");
         if (foot) {
           const parts = [...foot.children].map(clean).filter(Boolean), half = Math.floor(BIKE.width / 2);
-          if (parts.length === 2) out += makeTable([half, BIKE.width - half], ["<w:tr>" + boxed(half, line(word(parts[0], 24, "000000"), "left"), "") + boxed(BIKE.width - half, line(word(parts[1], 24, "000000"), "right"), "") + "</w:tr>"], false, true);
+          if (parts.length === 2) out += makeTable([half, BIKE.width - half], ["<w:tr>" + boxed(half, line(word(parts[0], 24, "000000"), "left")) + boxed(BIKE.width - half, line(word(parts[1], 24, "000000"), "right")) + "</w:tr>"], false, true);
           else out += line(word(clean(foot), 24, "000000"));
         }
         return out;
