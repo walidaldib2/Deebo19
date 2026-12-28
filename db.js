@@ -153,7 +153,7 @@ window.DebooDB = (() => {
     return mine.length;
   }
   async function archivePastDays(today=localDateISO()) {
-    const shiftTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos"]);
+    const shiftTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos","general_reports"]);
     const rows=await getAll("records");
     const restored=await restoreOpenFollowUps(rows);
     const candidates=rows.filter(row=>{
@@ -213,7 +213,7 @@ window.DebooDB = (() => {
     const old=id?await get("records",id):null;
     if(id&&!old) throw new Error("السجل المطلوب تعديله غير موجود.");
     const savedPayload={...payload};
-    const operationalTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos"]);
+    const operationalTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos","general_reports"]);
     if(operationalTypes.has(type)){
       const workDate=recordWorkDate({entity_type:type,payload:savedPayload,created_at:old?.created_at||now()});
       if(workDate)savedPayload.work_date=workDate;
