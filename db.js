@@ -122,21 +122,53 @@ window.DebooDB = (() => {
     const date=String(payload.work_date||payload.patrol_date||payload.incident_date||payload.report_date||payload.absence_date||payload.handover_date||payload.emergency_date||payload.task_date||"").trim();
     return shift&&/^\d{4}-\d{2}-\d{2}$/.test(date)?{shift_name:shift,shift_key:date+"|"+shift}:{};
   }
+  // Tasks, incidents and emergencies follow their status, not the calendar: they stay in the
+  // active lists until closed. A missing or unknown status counts as open.
+  const CLOSED_STATUSES={tasks:["مكتملة","ملغاة"],incidents:["مغلق"],emergencies:["منتهية"]};
+  const AUTO_ARCHIVE_REASON="أرشفة تلقائية لانتهاء يوم الشفت";
+  function isOpenFollowUp(row) {
+    const closed=CLOSED_STATUSES[row.entity_type];
+    return !!closed&&!closed.includes(String(row.payload?.status||"").trim());
+  }
+  // The date of a closed item is its own due or event date; the creation date is never used.
+  // Without any such date, the day of its last change (when it was closed) decides.
+  function closedItemDate(row) {
+    const p=row.payload||{};
+    const own={tasks:[p.due_date,p.start_date],incidents:[p.incident_date],emergencies:[p.emergency_date]}[row.entity_type]||[];
+    return String([...own,p.work_date,String(row.updated_at||"").slice(0,10)].find(v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||"")))||"");
+  }
+  // Open items that an earlier version archived on its own come back to the active lists.
+  // Items the user archived by hand are left where they are.
+  async function restoreOpenFollowUps(rows) {
+    const hidden=rows.filter(row=>row.is_archived&&!row.is_deleted&&isOpenFollowUp(row));
+    if(!hidden.length)return 0;
+    const ids=new Set(hidden.map(row=>row.id)),latest=new Map();
+    for(const log of await getAll("audit_logs")){
+      if(!ids.has(log.record_id)||(log.action!=="archive"&&log.action!=="unarchive"))continue;
+      const seen=latest.get(log.record_id);
+      if(!seen||String(log.created_at)>=String(seen.created_at))latest.set(log.record_id,log);
+    }
+    const mine=hidden.filter(row=>{const log=latest.get(row.id);return log&&log.action==="archive"&&log.reason===AUTO_ARCHIVE_REASON;});
+    for(const row of mine)await unarchive(row.id,"إعادة سجل مفتوح إلى القوائم بعد أرشفة تلقائية");
+    return mine.length;
+  }
   async function archivePastDays(today=localDateISO()) {
-    const shiftTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos"]);
+    const shiftTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos","general_reports"]);
     const rows=await getAll("records");
+    const restored=await restoreOpenFollowUps(rows);
     const candidates=rows.filter(row=>{
-      if(row.is_archived||row.is_deleted||!shiftTypes.has(row.entity_type))return false;
-      const date=recordWorkDate(row);
-      return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date<today;
+      if(row.is_archived||row.is_deleted||!shiftTypes.has(row.entity_type)||isOpenFollowUp(row))return false;
+      // Daily logs go by their work date; closable items by their own date.
+      const date=recordWorkDate(row),when=CLOSED_STATUSES[row.entity_type]?closedItemDate(row):date;
+      return /^\d{4}-\d{2}-\d{2}$/.test(when)&&when<today;
     });
-    if(!candidates.length)return {archived:0,today};
+    if(!candidates.length)return {archived:0,restored,today};
     const d=await openDB(),stamp=now(),prepared=[];
     // Read the sync mode once: asking per record froze the app for large databases.
     const teamMode=(await getTeamContext()).mode==="team";
     for(const old of candidates){
       const row={...old,is_archived:true,archived_at:stamp,updated_at:stamp};
-      const auditItem=makeAudit("archive",old.id,old,row,"أرشفة تلقائية لانتهاء يوم الشفت");
+      const auditItem=makeAudit("archive",old.id,old,row,AUTO_ARCHIVE_REASON);
       const mutation=teamMode?await prepareRecordMutation(row,"archive",{record:row,audit:auditItem},old):null;
       prepared.push({row,auditItem,mutation});
     }
@@ -154,7 +186,7 @@ window.DebooDB = (() => {
       tx.onabort=()=>reject(tx.error||new Error("تم إلغاء الأرشفة التلقائية."));
     });
     scheduleAutoBackup();
-    return {archived:candidates.length,today};
+    return {archived:candidates.length,restored,today};
   }
   async function list(type,opts={}) {
     const data=await all({archived:opts.archived,limit:opts.limit});
@@ -181,7 +213,7 @@ window.DebooDB = (() => {
     const old=id?await get("records",id):null;
     if(id&&!old) throw new Error("السجل المطلوب تعديله غير موجود.");
     const savedPayload={...payload};
-    const operationalTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos"]);
+    const operationalTypes=new Set(["daily_rosters","branch_patrols","bike_patrols","manager_rounds","incidents","written_reports","absences","handovers","emergencies","tasks","memos","general_reports"]);
     if(operationalTypes.has(type)){
       const workDate=recordWorkDate({entity_type:type,payload:savedPayload,created_at:old?.created_at||now()});
       if(workDate)savedPayload.work_date=workDate;
@@ -318,6 +350,68 @@ window.DebooDB = (() => {
     await new Promise((resolve,reject)=>{const tx=d.transaction(mutation?["attachments","audit_logs","sync_outbox"]:["attachments","audit_logs"],"readwrite");tx.objectStore("attachments").put(item);tx.objectStore("audit_logs").put(auditItem);putRecordMutation(tx,mutation);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("فشل حفظ المرفق وسجل المراجعة."));tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حفظ المرفق."));});
     try{await createAutoBackup();}catch(error){console.warn("DEEB automatic backup:",error);}
     return item;
+  }
+  // تقرير «حدث طارئ»: the report, its photos and the audit entry are written in one
+  // transaction, so a failure can never leave a report with missing or orphaned photos.
+  async function saveEventReport(payload,id,newPhotos=[],removeIds=[]) {
+    if(!id||!payload||typeof payload!=="object") throw new Error("بيانات التقرير غير صالحة.");
+    if(newPhotos.some(p=>!(p.blob instanceof Blob)||p.blob.size>15*1024*1024)) throw new Error("إحدى الصور غير صالحة أو تتجاوز 15 ميجابايت.");
+    const old=await get("records",id),stamp=now();
+    const row={id,entity_type:"emergency_events",payload:{...payload},branch_id:null,status:"active",is_archived:false,is_deleted:false,created_at:old?.created_at||stamp,updated_at:stamp,created_by:old?.created_by||"local"};
+    const items=newPhotos.map(p=>({id:p.id,record_id:id,name:p.name,type:p.blob.type||"image/jpeg",size:p.blob.size,blob:p.blob,created_at:stamp}));
+    const teamMode=(await getTeamContext()).mode==="team",extra=[];
+    if(teamMode)for(const item of items)extra.push(await prepareRecordMutation({id:item.id,entity_type:"attachments",updated_at:stamp},"attachment",{attachment:{id:item.id,record_id:id,name:item.name,type:item.type,size:item.size,created_at:stamp}}));
+    const mutation=await prepareRecordMutation(row,old?"update":"create",{record:row},old);
+    const d=await openDB();
+    await new Promise((resolve,reject)=>{
+      const names=["records","attachments","audit_logs"];
+      if(mutation)names.push("sync_outbox");
+      const tx=d.transaction(names,"readwrite"),records=tx.objectStore("records");
+      const request=records.index("entity_type").getAll("emergency_events");
+      request.onsuccess=()=>{
+        try{
+          if(!row.payload.report_no){
+            const year=String(row.payload.event_at||stamp).slice(0,4);
+            // Deleted reports keep a marker row, so their numbers are never reused.
+            const last=request.result.reduce((max,r)=>{const m=String(r.payload?.report_no||"").match(/^EV-(\d{4})-(\d+)$/);return m&&m[1]===year?Math.max(max,Number(m[2])):max;},0);
+            row.payload.report_no="EV-"+year+"-"+String(last+1).padStart(4,"0");
+          }
+          records.put(row);
+          removeIds.forEach(photoId=>tx.objectStore("attachments").delete(photoId));
+          items.forEach(item=>tx.objectStore("attachments").put(item));
+          tx.objectStore("audit_logs").put(makeAudit(old?"update":"create",id,old,row,old?"تعديل تقرير حدث طارئ":"إضافة تقرير حدث طارئ"));
+          putRecordMutation(tx,mutation);
+          extra.forEach(m=>putRecordMutation(tx,m));
+        }catch(error){tx.abort();reject(error);}
+      };
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ التقرير وصوره."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حفظ التقرير؛ قد تكون مساحة الهاتف ممتلئة."));
+    });
+    scheduleAutoBackup();
+    return row;
+  }
+  async function deleteEventReport(id) {
+    const old=await get("records",id);
+    if(!old||old.entity_type!=="emergency_events") throw new Error("التقرير غير موجود.");
+    const linked=await attachments(id),stamp=now();
+    const row={...old,is_deleted:true,updated_at:stamp,payload:{report_no:old.payload.report_no,event_at:old.payload.event_at,photo_ids:[]}};
+    const mutation=await prepareRecordMutation(row,"soft_delete",{record:row},old);
+    const d=await openDB();
+    await new Promise((resolve,reject)=>{
+      const names=["records","attachments","audit_logs"];
+      if(mutation)names.push("sync_outbox");
+      const tx=d.transaction(names,"readwrite");
+      tx.objectStore("records").put(row);
+      linked.forEach(item=>tx.objectStore("attachments").delete(item.id));
+      tx.objectStore("audit_logs").put(makeAudit("permanent_delete",id,old,{deleted_attachments:linked.length},"حذف تقرير حدث طارئ وصوره"));
+      putRecordMutation(tx,mutation);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("تعذر حذف التقرير."));
+      tx.onabort=()=>reject(tx.error||new Error("تم إلغاء حذف التقرير."));
+    });
+    scheduleAutoBackup();
+    return {id,deleted_attachments:linked.length};
   }
   async function attachments(recordId) {return (await getAll("attachments")).filter(a=>a.record_id===recordId);}
   async function getAttachment(id) {return get("attachments",id);}
@@ -991,5 +1085,5 @@ window.DebooDB = (() => {
   async function setSyncCursor(value) { return writeSyncState("sync_cursor",value); }
   async function auxSyncCursor() { return (await readSyncState("aux_sync_cursor"))?.value||null; }
   async function setAuxSyncCursor(value) { return writeSyncState("aux_sync_cursor",value); }
-  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,scheduleAutoBackup,allWithArchive,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
+  return {init,configured,list,all,previewLocalTeamMigration,migrateLocalDataToTeam,archivePastDays,purgeExpiredDeleted,getRecord:(id)=>get("records",id),save,archive,deleteDocument,unarchive,softDelete,restoreDeleted,audit,approve,approvedReports,archiveReport,reportArchives,backup,exportBackupToFile,restore,createAutoBackup,scheduleAutoBackup,allWithArchive,automaticBackups,restoreAutoBackup,downloadBlob,handoverHistory,saveAttachment,saveEventReport,deleteEventReport,attachments,getAttachment,deviceIdentity,setTeamContext,clearTeamContext,getTeamContext,enqueueSyncMutation,pendingSyncMutations,syncQueueForPush,markSyncMutationSynced,getSyncMutation,rebasePendingRecordMutations,retrySyncMutation,addSyncConflict,resolveSyncConflict,setRecordServerRevision,applyRemoteSyncPage,applyRemoteAuxData,saveRemoteAttachment,syncStatus,syncCursor,setSyncCursor,auxSyncCursor,setAuxSyncCursor,local:true};
 })();

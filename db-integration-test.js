@@ -451,6 +451,32 @@ async function main() {
   assert.equal(editedArchivedRoster.is_archived, true, "Editing an archived shift must not unarchive it");
   assert.equal((await db.getRecord(yesterdayRoster.id)).payload.work_date, "2026-11-21", "Editing must preserve the original work date");
 
+  // Open tasks, incidents and emergencies must survive the day change; closed ones are archived.
+  const followUps = {};
+  for (const [name, type, payload] of [
+    ["openTask", "tasks", { title: "مهمة جارية", status: "جارية", due_date: "2026-11-01" }],
+    ["lateTask", "tasks", { title: "مهمة متأخرة", status: "متأخرة", due_date: "2026-11-01" }],
+    ["noStatus", "tasks", { title: "مهمة بلا حالة", due_date: "2026-11-01" }],
+    ["doneTask", "tasks", { title: "مهمة مكتملة", status: "مكتملة", due_date: "2026-11-01" }],
+    ["futureTask", "tasks", { title: "مكتملة قبل موعدها", status: "مكتملة", due_date: "2027-01-01" }],
+    ["openIncident", "incidents", { description: "قيد المعالجة", status: "قيد المعالجة", incident_date: "2026-11-01" }],
+    ["closedIncident", "incidents", { description: "مغلق", status: "مغلق", incident_date: "2026-11-01" }],
+    ["openEmergency", "emergencies", { case_type: "حريق", status: "قيد التعامل", work_date: "2026-11-01" }],
+    ["doneEmergency", "emergencies", { case_type: "حريق", status: "منتهية", work_date: "2026-11-01" }]
+  ]) followUps[name] = (await db.save(type, payload)).id;
+  const total = (await db.allWithArchive()).length;
+  await db.archivePastDays("2026-11-22");
+  await db.archivePastDays("2026-11-23");
+  const activeIds = new Set((await db.all()).map(x => x.id));
+  for (const name of ["openTask", "lateTask", "noStatus", "futureTask", "openIncident", "openEmergency"]) assert.ok(activeIds.has(followUps[name]), name + " must stay active");
+  for (const name of ["doneTask", "closedIncident", "doneEmergency"]) assert.ok(!activeIds.has(followUps[name]), name + " must be archived");
+  assert.equal((await db.allWithArchive()).length, total, "Archiving must not delete records");
+  await db.archive(followUps.openTask, "أرشفة تلقائية لانتهاء يوم الشفت");
+  await db.archive(followUps.openIncident, "أرشفة يدوية");
+  assert.equal((await db.archivePastDays("2026-11-24")).restored, 1, "Only automatically archived open items come back");
+  assert.equal((await db.getRecord(followUps.openTask)).is_archived, false);
+  assert.equal((await db.getRecord(followUps.openIncident)).is_archived, true);
+
   console.log("PASS: IndexedDB integration — branch CRUD/archive, dynamic bike patrols and backup restore, handover versions, report approval, attachments, and daily automatic backups.");
 }
 

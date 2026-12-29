@@ -7,6 +7,8 @@ const CORE = [
   "./elaraby-theme.css",
   "./elaraby-logo.jpg",
   "./app.js",
+  "./emergency-report.js",
+  "./word-export.js",
   "./db.js",
   "./team-sync.js",
   "./qrcode.js",

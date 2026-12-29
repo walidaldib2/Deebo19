@@ -6,6 +6,8 @@ const output = path.join(root, "www");
 const assets = [
   "index.html",
   "app.js",
+  "emergency-report.js",
+  "word-export.js",
   "db.js",
   "team-sync.js",
   "qrcode.js",
