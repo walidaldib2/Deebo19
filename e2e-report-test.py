@@ -409,6 +409,10 @@ try:
         check("motorcycle report: every cell and banner is white", len(looks) > 10 and set(looks) == {"rgb(255, 255, 255)"}, str(set(looks)))
         sheet.screenshot(path=os.path.join(OUT, "bikes-print.png"), full_page=True)
         sheet.pdf(path=os.path.join(OUT, "bikes-print.pdf"), prefer_css_page_size=True, print_background=True)
+        with open(os.path.join(OUT, "bikes-print.pdf"), "rb") as f:
+            bike_pages = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", f.read()))
+        bottom = sheet.evaluate("()=>Math.max(...[...document.querySelectorAll('.bike-sheet-section .report-foot, .bike-sheet-section table')].map(e=>e.getBoundingClientRect().bottom))")
+        check("motorcycle report: one A4 page, clear of the bottom edge", bike_pages == 1 and bottom <= 1062, f"{bike_pages} page, bottom {bottom:.0f}px")
         sheet.close()
 
         # The eight main sections open.

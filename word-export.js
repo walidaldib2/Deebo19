@@ -258,7 +258,7 @@
         g.fillStyle = g.strokeStyle = "#" + BIKE.blue;
         for (const x of [0, 1548]) for (let i = 0; i < 4; i++) g.fillRect(x, 40 + i * 24, 52, 14);
         g.lineWidth = 7; g.beginPath(); g.moveTo(137, 8); g.lineTo(1463, 8); g.arc(1463, 83, 75, -Math.PI / 2, Math.PI / 2); g.lineTo(137, 158); g.arc(137, 83, 75, Math.PI / 2, -Math.PI / 2); g.stroke();
-        g.textAlign = "center"; g.font = "bold 70px Arial, sans-serif"; g.fillText(text, 800, 86);
+        g.textAlign = "center"; g.font = "bold 84px Arial, sans-serif"; g.fillText(text, 800, 86);
       });
       const sectionBar = text => banner(90, g => {
         g.fillStyle = g.strokeStyle = "#" + BIKE.blue; g.lineWidth = 6; g.strokeRect(3, 3, 1594, 90);
@@ -277,9 +277,9 @@
           const logo = header.querySelector(".elaraby-wordmark img"), half = Math.floor(BIKE.width / 2);
           const lines = selector => clean(header.querySelector(selector));
           const rule = '<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="4" w:color="' + BIKE.blue + '"/></w:pBdr>';
-          const company = line(word(lines(".elaraby-company-ar"), 30, BIKE.blue)) + line(word(lines(".elaraby-company-en"), 22, BIKE.blue), "center", rule)
-            + line(word(lines(".elaraby-division"), 22, "000000")) + line(word(lines(".elaraby-division-detail"), 20, "000000"));
-          const image = logo ? picture(logo, 270, Math.round(270 * logo.naturalHeight / logo.naturalWidth), 370) : "";
+          const company = line(word(lines(".elaraby-company-ar"), 34, BIKE.blue)) + line(word(lines(".elaraby-company-en"), 23, BIKE.blue), "center", rule)
+            + line(word(lines(".elaraby-division"), 25, "000000")) + line(word(lines(".elaraby-division-detail"), 25, "000000"));
+          const image = logo ? picture(logo, 287, Math.round(287 * logo.naturalHeight / logo.naturalWidth), 370) : "";
           out += makeTable([half, BIKE.width - half], ["<w:tr>" + boxed(half, company) + boxed(BIKE.width - half, line(image)) + "</w:tr>"], false, true) + spacer;
         }
         const title = sheet.querySelector(".bike-report-heading h1, h1");
@@ -303,7 +303,7 @@
         if (data) {
           const rows = [...data.rows].filter(row => !hidden(row)), columns = rows[0]?.cells.length || 0;
           const widths = share(columns === 3 ? [34, 18, 48] : Array(columns).fill(1), BIKE.width);
-          out += makeTable(widths, rows.map((row, r) => "<w:tr>" + tall(r === 0 ? 540 : 445, r === 0) + [...row.cells].map((td, c) => boxed(widths[c], line(word(clean(td), r === 0 ? 26 : 23, "000000")), true)).join("") + "</w:tr>"), true, true) + spacer;
+          out += makeTable(widths, rows.map((row, r) => "<w:tr>" + tall(r === 0 ? 540 : 425, r === 0) + [...row.cells].map((td, c) => boxed(widths[c], line(word(clean(td), r === 0 ? 26 : 23, "000000")), true)).join("") + "</w:tr>"), true, true) + spacer;
         }
         const foot = sheet.querySelector(".report-foot, .footer, .foot");
         if (foot) {

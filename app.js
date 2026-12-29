@@ -230,9 +230,6 @@ const elarabyReportTemplate=source=>{
  html body .bike-sheet-section:has(table.bike-table){background:#fff!important;border:0!important}
  html body .bike-sheet-section:has(table.bike-table) .elaraby-company-ar,html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{color:#0A4A9A!important}
  html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{border-bottom:2px solid #0A4A9A!important}
- html body .bike-sheet-section:has(table.bike-table) .elaraby-company-ar{font-size:16pt!important}
- html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{font-size:11.5pt!important}
- html body .bike-sheet-section:has(table.bike-table) :is(.elaraby-division,.elaraby-division-detail){font-size:12pt!important;text-align:center!important}
  html body .bike-sheet-section:has(table.bike-table) .elaraby-division,html body .bike-sheet-section:has(table.bike-table) .elaraby-division-detail{color:#000!important}
  html body .bike-sheet-section:has(table.bike-table) .bike-report-heading,html body .bike-sheet-section:has(table.bike-table) .report-title-wrap{background:#fff!important;border:0!important;box-shadow:none!important}
  html body .bike-sheet-section:has(table.bike-table) .bike-report-heading h1{background:#fff!important;background-image:none!important;color:#0A4A9A!important;border:2px solid #0A4A9A!important;border-radius:999px!important;box-shadow:none!important}
@@ -244,6 +241,25 @@ const elarabyReportTemplate=source=>{
  html body .bike-sheet-section:has(table.bike-table) table.bike-table{border:1px solid #000!important}
  html body .bike-sheet-section:has(table.bike-table) table.bike-table tr :is(th,td){background:#fff!important;color:#000!important;border:1px solid #000!important}
  html body .bike-sheet-section:has(table.bike-table) :is(.report-foot,.foot,.footer){color:#000!important;border:0!important}
+ /* Sizes and spacing measured from the approved sheet (A4). */
+ html body .bike-sheet-section:has(table.bike-table){box-sizing:border-box!important;width:210mm!important;max-width:210mm!important;min-width:0!important;margin:0!important;padding:4mm 1.6mm 0!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-official-header{height:32mm!important;min-height:0!important;margin:0 0 4mm!important;padding:2mm 6mm 0 6.8mm!important;align-items:flex-start!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-wordmark{flex:0 0 105mm!important;width:105mm!important;height:20mm!important;margin-top:2mm!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company{flex:0 0 80mm!important;max-width:80mm!important;line-height:1.25!important;text-align:center!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-ar{font-size:16pt!important;white-space:nowrap!important;line-height:7mm!important;text-align:center!important}
+ html body .bike-sheet-section:has(table.bike-table) .elaraby-company-en{font-size:11.5pt!important;line-height:5mm!important;text-align:center!important;white-space:nowrap!important;padding-bottom:1.5mm!important;margin-bottom:1.5mm!important}
+ html body .bike-sheet-section:has(table.bike-table) :is(.elaraby-division,.elaraby-division-detail){font-size:12.5pt!important;line-height:6mm!important;text-align:center!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-report-heading{margin:0 0 7mm!important;padding:0 7.4mm!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-report-heading h1{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;height:20mm!important;min-height:0!important;margin:0!important;padding:0!important;font-size:30pt!important;line-height:1.2!important;overflow:visible!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-section-title{box-sizing:border-box!important;height:11mm!important;line-height:10mm!important;margin:0!important;padding:0 6mm!important;font-size:17pt!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta{margin:0 0 4.5mm!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta>div{box-sizing:border-box!important;height:18.5mm!important;min-height:0!important;padding:0 1mm!important;font-size:14pt!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta>div:nth-child(n+4){height:12mm!important}
+ html body .bike-sheet-section:has(table.bike-table) .bike-meta :is(span,b){font-size:14pt!important;line-height:1.35!important}
+ html body .bike-sheet-section:has(table.bike-table) table.bike-table{margin:0!important;border-collapse:collapse!important}
+ html body .bike-sheet-section:has(table.bike-table) table.bike-table th{height:9.5mm!important;padding:0 1mm!important;font-size:14pt!important;line-height:1.3!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tbody tr td{height:7.1mm!important;padding:0 1mm!important;font-size:12.5pt!important;line-height:1.2!important;white-space:nowrap!important}
+ html body .bike-sheet-section:has(table.bike-table) :is(.report-foot,.foot,.footer){margin:2.5mm 0 0!important;padding:0 2mm!important;font-size:12.5pt!important}
 `;
  if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
  else html=html.replace(/<\/head>/i,'<style>'+css+'</style></head>');
