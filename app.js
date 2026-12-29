@@ -260,6 +260,14 @@ const elarabyReportTemplate=source=>{
  html body .bike-sheet-section:has(table.bike-table) table.bike-table th{height:9.5mm!important;padding:0 1mm!important;font-size:14pt!important;line-height:1.3!important}
  html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tbody tr td{height:7.1mm!important;padding:0 1mm!important;font-size:12.5pt!important;line-height:1.2!important;white-space:nowrap!important}
  html body .bike-sheet-section:has(table.bike-table) :is(.report-foot,.foot,.footer){margin:2.5mm 0 0!important;padding:0 2mm!important;font-size:12.5pt!important}
+ /* Phone fonts run wider than desktop ones: keep the coordinates well inside their column. */
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table{table-layout:fixed!important;width:100%!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tr>:nth-child(1){width:31%!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tr>:nth-child(2){width:14%!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tr>:nth-child(3){width:55%!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) table.bike-table tbody tr td:nth-child(3){font-size:11.5pt!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) .elaraby-company .elaraby-company-en{font-size:11pt!important}
+ html body .bike-sheet-section.bike-sheet-section:has(table.bike-table) h2.bike-section-title{display:flex!important;align-items:center!important;justify-content:flex-start!important;line-height:1.2!important}
 `;
  if(/<\/style>/i.test(html)) html=html.replace(/<\/style>/i,css+'</style>');
  else html=html.replace(/<\/head>/i,'<style>'+css+'</style></head>');

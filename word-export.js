@@ -302,7 +302,7 @@
         const data = sheet.querySelector("table.bike-table, table");
         if (data) {
           const rows = [...data.rows].filter(row => !hidden(row)), columns = rows[0]?.cells.length || 0;
-          const widths = share(columns === 3 ? [34, 18, 48] : Array(columns).fill(1), BIKE.width);
+          const widths = share(columns === 3 ? [31, 14, 55] : Array(columns).fill(1), BIKE.width);
           out += makeTable(widths, rows.map((row, r) => "<w:tr>" + tall(r === 0 ? 540 : 425, r === 0) + [...row.cells].map((td, c) => boxed(widths[c], line(word(clean(td), r === 0 ? 26 : 23, "000000")), true)).join("") + "</w:tr>"), true, true) + spacer;
         }
         const foot = sheet.querySelector(".report-foot, .footer, .foot");

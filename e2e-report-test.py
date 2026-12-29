@@ -413,6 +413,9 @@ try:
             bike_pages = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", f.read()))
         bottom = sheet.evaluate("()=>Math.max(...[...document.querySelectorAll('.bike-sheet-section .report-foot, .bike-sheet-section table')].map(e=>e.getBoundingClientRect().bottom))")
         check("motorcycle report: one A4 page, clear of the bottom edge", bike_pages == 1 and bottom <= 1062, f"{bike_pages} page, bottom {bottom:.0f}px")
+        spare = sheet.evaluate("""()=>Math.min(...[...document.querySelectorAll('.bike-table tbody td')].filter(td=>td.textContent.trim()).map(td=>{
+            const r=document.createRange();r.selectNodeContents(td);return 1-r.getBoundingClientRect().width/td.getBoundingClientRect().width}))""")
+        check("motorcycle report: at least 10% spare width in every cell for wider phone fonts", spare >= 0.1, f"{spare:.0%}")
         sheet.close()
 
         # The eight main sections open.
